@@ -24,7 +24,7 @@ function moduleUrl(file) {
 }
 const { createManagerData, MOCK_USERS } = await import(moduleUrl('scripts/fixtures/manager.ts'))
 const { applyManagerCommand } = await import(moduleUrl('src/api/manager/rules.ts'))
-const { dashboard, tableCode, tableForOrder } = await import(
+const { dashboard, reservationTables, tableCode, tableForOrder } = await import(
   moduleUrl('src/api/manager/selectors.ts')
 )
 const { businessDay } = await import(moduleUrl('src/api/manager/dates.ts'))
@@ -485,6 +485,48 @@ test('reservation move rejects wrong status or area, honours the buffer and noti
     reason: 'Khách muốn khu vực yên tĩnh',
   })
   assert.ok(next.outbox.some((m) => m.kind === 'TABLE_REASSIGNED' && m.audience === 'RECEPTIONIST'))
+})
+test('combined tables are listed, hold every table and can be moved to one table', () => {
+  const d = seed()
+  const r = d.reservations.find((r) => r.id === 'RS0041')
+  const big = d.tables.find((t) => t.id === 'B10')
+  Object.assign(big, { areaId: 'A', status: 'AVAILABLE', seats: 8, sessionId: undefined })
+  Object.assign(r, { guests: 8, tableId: 'A10', tableIds: ['A10', 'A11'] })
+  d.reservations = d.reservations.filter((o) => o === r || !o.tableIds?.includes('B10'))
+  assert.equal(reservationTables(d, r), `${tableCode(d, 'A10')} + ${tableCode(d, 'A11')}`)
+  assert.throws(
+    () =>
+      execute(d, {
+        type: 'table.update',
+        id: 'A11',
+        code: 'A11',
+        seats: 4,
+        areaId: 'A',
+        inactive: false,
+      }),
+    /lịch giữ/,
+  )
+  assert.throws(
+    () =>
+      execute(d, {
+        type: 'reservation.move',
+        id: 'RS0041',
+        tableId: 'A10',
+        reason: 'Gộp về một bàn',
+      }),
+    /không đủ/,
+  )
+  const next = execute(d, {
+    type: 'reservation.move',
+    id: 'RS0041',
+    tableId: 'B10',
+    reason: 'Gộp đoàn về một bàn lớn',
+  })
+  const moved = next.reservations.find((x) => x.id === 'RS0041')
+  assert.deepEqual(moved.tableIds, ['B10'])
+  assert.ok(
+    next.outbox.some((m) => m.title.includes(`${tableCode(d, 'A10')} + ${tableCode(d, 'A11')}`)),
+  )
 })
 test('manager seed covers every notification kind in the contract', () => {
   const kinds = new Set(seed().notifications.map((n) => n.kind))

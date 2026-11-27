@@ -1,7 +1,7 @@
 import { WorkspaceSummary } from '../../components/manager/WorkspaceSummary'
 import { useState } from 'react'
 import { time } from '../../api/manager/dates'
-import { employeeName } from '../../api/manager/selectors'
+import { employeeName, reservationTableIds, reservationTables } from '../../api/manager/selectors'
 import { useManagerUser } from '../../api/manager/auth'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { managerPath } from '../../routes/managerRouter'
@@ -34,7 +34,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
   const areaToEdit = d.areas.find((a) => a.id === editingArea)
   const table = d.tables.find((t) => t.id === selected)
   const session = d.sessions.find((s) => s.id === table?.sessionId)
-  const bookings = d.reservations.filter((r) => r.tableId === selected)
+  const bookings = d.reservations.filter((r) => reservationTableIds(r).includes(selected))
   return (
     <>
       <PageHeading
@@ -173,6 +173,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
               bookings.map((r) => (
                 <Link className="m-booking-line" key={r.id} to={managerPath('reservations', r.id)}>
                   {time(r.at)}–{time(r.until)} · {r.customer}
+                  {reservationTableIds(r).length > 1 && ` · ghép ${reservationTables(d, r)}`}
                   <Status value={r.status} />
                 </Link>
               ))

@@ -1,6 +1,6 @@
 import { businessDay, dayAt } from './dates'
 import type { ManagerCommand, ManagerData, ManagerUser, Permission } from './types'
-import { tableCode } from './selectors'
+import { reservationTableIds, reservationTables } from './selectors'
 
 export class ManagerError extends Error {
   readonly field?: string
@@ -91,7 +91,12 @@ export function applyManagerCommand(
         'Bàn phải sẵn sàng trước khi điều chỉnh.',
         'tableId',
       )
-      requireValue(r.tableId !== t.id, 'Hãy chọn bàn khác với bàn hiện tại.', 'tableId')
+      const held = reservationTableIds(r)
+      requireValue(
+        !(held.length === 1 && held[0] === t.id),
+        'Hãy chọn bàn khác với bàn hiện tại.',
+        'tableId',
+      )
       requireValue(
         t.seats >= r.guests,
         `Bàn ${t.code} chỉ có ${t.seats} ghế, không đủ cho ${r.guests} khách.`,
@@ -109,7 +114,7 @@ export function applyManagerCommand(
         !data.reservations.some(
           (other) =>
             other.id !== r.id &&
-            other.tableId === t.id &&
+            reservationTableIds(other).includes(t.id) &&
             ['CONFIRMED', 'ARRIVED', 'SEATED'].includes(other.status) &&
             overlap(from, to, other.at, other.until),
         ),
@@ -122,11 +127,12 @@ export function applyManagerCommand(
         'reason',
       )
       const reason = command.reason.trim()
-      text = `Điều chỉnh ${r.id}: ${tableCode(data, r.tableId)} → ${t.code}. ${reason}`
+      const oldTables = reservationTables(data, r)
+      text = `Điều chỉnh ${r.id}: ${oldTables} → ${t.code}. ${reason}`
       entityId = r.id
       for (const [audience, staffId] of [
         ['RECEPTIONIST', r.employeeId],
-        ['WAITER', data.sessions.find((s) => s.tableId === r.tableId)?.waiterId],
+        ['WAITER', data.sessions.find((s) => held.includes(s.tableId))?.waiterId],
       ] as const) {
         if (staffId)
           data.outbox.unshift({
@@ -134,12 +140,13 @@ export function applyManagerCommand(
             kind: 'TABLE_REASSIGNED',
             audience,
             staffId,
-            title: `Đổi bàn ${r.id}: ${tableCode(data, r.tableId)} → ${t.code}`,
+            title: `Đổi bàn ${r.id}: ${oldTables} → ${t.code}`,
             body: reason,
             at,
           })
       }
       r.tableId = t.id
+      r.tableIds = [t.id]
       break
     }
     case 'table.update': {
@@ -150,7 +157,9 @@ export function applyManagerCommand(
         'Bàn đang có phiên phục vụ hoặc đang dọn; không thể đổi bố trí.',
       )
       requireValue(
-        !data.reservations.some((r) => r.tableId === t.id && activeReservation(r.status)),
+        !data.reservations.some(
+          (r) => reservationTableIds(r).includes(t.id) && activeReservation(r.status),
+        ),
         'Bàn còn lịch giữ, hãy xử lý đặt bàn trước khi đổi bố trí.',
       )
       requireValue(

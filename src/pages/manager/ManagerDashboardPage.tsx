@@ -4,7 +4,7 @@ import {
   dashboard,
   employeeName,
   orderCode,
-  tableCode,
+  reservationTables,
   tableForOrder,
 } from '../../api/manager/selectors'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
@@ -55,7 +55,7 @@ export default function ManagerDashboardPage() {
     ...d.reservations.filter(isLate).map((r) => ({
       id: r.id,
       title: `${r.customer} trễ giờ nhận bàn`,
-      description: `${r.code ?? r.id} · Bàn ${tableCode(d, r.tableId)} · ${time(r.at)}`,
+      description: `${r.code ?? r.id} · Bàn ${reservationTables(d, r)} · ${time(r.at)}`,
       path: managerPath('reservations', r.id),
       icon: 'users' as const,
       tone: 'warning',
@@ -285,7 +285,7 @@ export default function ManagerDashboardPage() {
                 <td className="m-num">{time(r.at)}</td>
                 <td>{r.guests} khách</td>
                 <td>
-                  <span className="m-table-code">{tableCode(d, r.tableId)}</span>
+                  <span className="m-table-code">{reservationTables(d, r)}</span>
                 </td>
                 <td>
                   <Status
