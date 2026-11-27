@@ -1523,6 +1523,132 @@
   color: var(--color-plum);
 }
 
+/* Duplicate booking warning: always a centred modal, also on phones */
+
+html:has(.bk-dup-dialog[open]) {
+  overflow: hidden;
+}
+
+.bk-dup-dialog {
+  width: min(440px, calc(100% - 32px));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: #fff;
+  color: var(--color-dark);
+  box-shadow: 0 24px 60px rgb(40 0 0 / 25%);
+}
+
+.bk-dup-dialog::backdrop {
+  background: rgb(40 0 0 / 55%);
+  backdrop-filter: blur(3px);
+}
+
+.bk-dup-dialog[open] {
+  animation: bk-dup-in 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes bk-dup-in {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+}
+
+.bk-dup-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 24px 24px;
+  text-align: center;
+}
+
+.bk-dup-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.bk-dup-panel h2 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.bk-dup-panel p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.bk-dup-code {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px dashed color-mix(in srgb, var(--color-plum) 35%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-plum) 5%, transparent);
+}
+
+.bk-dup-code span {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.bk-dup-code strong {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-plum);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-dup-panel .bk-dup-hint {
+  font-size: 13px;
+}
+
+.bk-dup-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.bk-dup-actions .sb-catering-submit {
+  margin-top: 0;
+  text-align: center;
+  text-decoration: none;
+}
+
+.bk-dup-secondary {
+  padding: 12px 28px;
+  border: 1px solid color-mix(in srgb, var(--color-plum) 30%, transparent);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-plum);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bk-dup-secondary:disabled {
+  opacity: 0.6;
+}
+
+.bk-dup-actions .bk-link {
+  align-self: center;
+}
+
 /* Pre-order summary & portion coverage */
 
 .bk-summary {

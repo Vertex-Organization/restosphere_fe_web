@@ -169,6 +169,13 @@ export const BOOKING_COPY = {
     lookup: 'Tra cứu trạng thái đặt bàn',
     onlineClosed:
       'Hệ thống đang tạm ngừng nhận đặt bàn trực tuyến. Vui lòng liên hệ trực tiếp qua số hotline.',
+    duplicateTitle: 'Bạn đã có lịch đặt trùng giờ',
+    duplicateText: 'Số điện thoại này đã có một lịch đặt trùng khung giờ bạn chọn.',
+    duplicateLookupHint:
+      'Tra cứu bằng mã đặt bàn đã gửi qua email hoặc tin nhắn để xem, đổi hoặc hủy lịch cũ.',
+    duplicateView: 'Xem lịch đã đặt',
+    duplicateBookAnyway: 'Vẫn đặt thêm lịch mới',
+    duplicateBack: 'Quay lại chỉnh thông tin',
   },
   en: {
     eyebrow: 'Pre-order Menu',
@@ -266,5 +273,12 @@ export const BOOKING_COPY = {
     lookup: 'Check reservation status',
     onlineClosed:
       'Online reservations are temporarily paused. Please contact us directly via our hotline.',
+    duplicateTitle: 'You already have a booking at this time',
+    duplicateText: 'This phone number already has a booking that overlaps the time you chose.',
+    duplicateLookupHint:
+      'Look it up with the reservation code you received by email or message to view, change or cancel it.',
+    duplicateView: 'View my booking',
+    duplicateBookAnyway: 'Book another table anyway',
+    duplicateBack: 'Go back and edit',
   },
 } satisfies Record<Language, unknown>

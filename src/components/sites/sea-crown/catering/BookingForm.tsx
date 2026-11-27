@@ -2,9 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Dish } from '../../../../api/menu/types'
 import { ApiError } from '../../../../api/client'
 import { reservationService, type ReservationSettings } from '../../../../api/reservations/service'
-import type { Reservation } from '../../../../api/reservations/types'
+import type { Reservation, ReservationRequest } from '../../../../api/reservations/types'
 import { MenuIcon } from '../menu/MenuIcons'
 import DepositPanel from './DepositPanel'
+import { DuplicateBookingDialog } from './DuplicateBookingDialog'
+import { overlappingBooking, rememberBooking } from './bookingMemory'
 import type { Language } from '../siteData'
 import {
   BOOKING_COPY,
@@ -160,6 +162,10 @@ export function BookingForm({
     setFailedField('')
   }
   const [done, setDone] = useState<Reservation | null>(null)
+  const [duplicate, setDuplicate] = useState<{
+    request: ReservationRequest
+    detail: string
+  } | null>(null)
   const [copied, setCopied] = useState(false)
 
   const slots = availableSlots(date, guests, settings)
@@ -187,6 +193,35 @@ export function BookingForm({
     }
   }
 
+  async function send(request: ReservationRequest) {
+    setSending(true)
+    clearFailure()
+    try {
+      const reservation = await reservationService.create(request)
+      rememberBooking({
+        code: reservation.code,
+        phone: reservation.phone,
+        startsAt: reservation.startsAt,
+        durationMinutes: reservation.durationMinutes,
+      })
+      setDuplicate(null)
+      setDone(reservation)
+      onCartClear()
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : undefined
+      if (apiError?.status === 409 && apiError.field === 'duplicate' && !request.confirmDuplicate) {
+        setDuplicate({ request, detail: apiError.detail ?? '' })
+        return
+      }
+      setDuplicate(null)
+      // Server reasons are Vietnamese; the English page keeps its own generic copy.
+      setFailed(language === 'vi' && apiError?.detail ? apiError.detail : t.failed)
+      setFailedField(apiError?.field ?? '')
+    } finally {
+      setSending(false)
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!onlineAllowed || sending) return
@@ -197,31 +232,18 @@ export function BookingForm({
     }
     const form = new FormData(event.currentTarget)
     const text = (name: string) => String(form.get(name) ?? '').trim()
-    setSending(true)
-    clearFailure()
-    try {
-      const reservation = await reservationService.create({
-        date,
-        time,
-        guests,
-        areaId: area,
-        durationMinutes: DURATION_MINUTES,
-        name: text('name'),
-        phone: text('phone'),
-        email: text('email') || undefined,
-        note: text('note') || undefined,
-        items: chosen.map((d) => ({ dishId: d.id, quantity: cart[d.id] })),
-      })
-      setDone(reservation)
-      onCartClear()
-    } catch (error) {
-      // Server reasons are Vietnamese; the English page keeps its own generic copy.
-      const apiError = error instanceof ApiError ? error : undefined
-      setFailed(language === 'vi' && apiError?.detail ? apiError.detail : t.failed)
-      setFailedField(apiError?.field ?? '')
-    } finally {
-      setSending(false)
-    }
+    await send({
+      date,
+      time,
+      guests,
+      areaId: area,
+      durationMinutes: DURATION_MINUTES,
+      name: text('name'),
+      phone: text('phone'),
+      email: text('email') || undefined,
+      note: text('note') || undefined,
+      items: chosen.map((d) => ({ dishId: d.id, quantity: cart[d.id] })),
+    })
   }
 
   async function copyBookingCode(code: string) {
@@ -709,6 +731,25 @@ export function BookingForm({
           </div>
         </div>
       </fieldset>
+      <DuplicateBookingDialog
+        open={!!duplicate}
+        detail={duplicate?.detail ?? ''}
+        booking={
+          duplicate
+            ? overlappingBooking(
+                duplicate.request.phone,
+                duplicate.request.date,
+                duplicate.request.time,
+                DURATION_MINUTES,
+                settings?.timezone ?? TIME_ZONE,
+              )
+            : undefined
+        }
+        sending={sending}
+        language={language}
+        onBookAnyway={() => duplicate && send({ ...duplicate.request, confirmDuplicate: true })}
+        onClose={() => setDuplicate(null)}
+      />
     </form>
   )
 }
