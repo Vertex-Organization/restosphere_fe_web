@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  bookingSlots,
+  isLunch,
+  sessionRange,
+} from '../src/components/sites/sea-crown/catering/bookingSlots.ts'
+
+const times = (open, close) => bookingSlots(open, close, 120).map((s) => s.time)
+
+test('slots run every 30 minutes from opening to 120 minutes before closing', () => {
+  const slots = times(10 * 60, 23 * 60)
+  assert.equal(slots[0], '10:00')
+  assert.equal(slots.at(-1), '21:00')
+  assert.equal(slots.length, 23)
+  assert.deepEqual(times(8 * 60, 12 * 60), ['08:00', '08:30', '09:00', '09:30', '10:00'])
+})
+
+test('an opening time off the half hour starts at the next half hour', () => {
+  assert.deepEqual(times(10 * 60 + 15, 13 * 60), ['10:30', '11:00'])
+})
+
+test('overnight opening keeps slots past midnight in order', () => {
+  const slots = bookingSlots(17 * 60, 26 * 60, 120)
+  assert.equal(slots.at(-1).time, '00:00')
+  assert.equal(slots.at(-1).minutes, 24 * 60)
+  assert.ok(slots.every((s) => !isLunch(s)))
+})
+
+test('too short an opening gives no slot; unreadable hours keep the former grid', () => {
+  assert.deepEqual(times(10 * 60, 11 * 60 + 30), [])
+  const fallback = times(undefined, undefined)
+  assert.equal(fallback[0], '10:00')
+  assert.equal(fallback.at(-1), '21:30')
+})
+
+test('session labels follow the slots actually offered', () => {
+  const slots = bookingSlots(11 * 60, 22 * 60, 120)
+  assert.equal(sessionRange(slots.filter(isLunch)), '11:00 – 14:30')
+  assert.equal(sessionRange(slots.filter((s) => !isLunch(s))), '15:00 – 20:00')
+  assert.equal(sessionRange([]), '')
+})
