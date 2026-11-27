@@ -7,6 +7,9 @@ export interface ReservationSettings {
   tableHoldMinutes: number
   bufferMinutes: number
   noShowMinutes: number
+  /** Online parties of at least this size must book `largeGroupNoticeHours` ahead. */
+  largeGroupGuests: number
+  largeGroupNoticeHours: number
   /** Opening window in minutes from local midnight; close may exceed 1440 for overnight. Absent = no limit. */
   openMinutes?: number
   closeMinutes?: number

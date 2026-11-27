@@ -68,13 +68,16 @@ const SHOWN_INLINE = [
 ]
 const minutesOf = (slot: string) => Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3))
 
-/** Slots inside the restaurant's opening hours (arrival + duration); today's slots need at least an hour's notice. */
-function availableSlots(date: string, settings?: ReservationSettings | null) {
+const dayMinutes = (date: string) => (Date.parse(`${date}T00:00:00Z`) / 86_400_000) * 1440
+
+/** Slots inside the restaurant's opening hours (arrival + duration); an hour's notice, or the large-group notice. */
+function availableSlots(date: string, guests: number, settings?: ReservationSettings | null) {
   const now = restaurantNow(settings?.timezone)
   const open = settings?.openMinutes,
     close = settings?.closeMinutes
-  const [h, m] = now.time.split(':').map(Number)
-  const earliest = date === now.date ? h * 60 + m + 60 : 0
+  const largeGroup = !!settings && guests >= settings.largeGroupGuests
+  const notice = largeGroup ? settings.largeGroupNoticeHours * 60 : 60
+  const earliest = dayMinutes(now.date) + minutesOf(now.time) + notice - dayMinutes(date)
   return SLOTS.filter((slot) => {
     let start = minutesOf(slot)
     if (start < earliest) return false
@@ -116,7 +119,7 @@ export function BookingForm({
   const t = BOOKING_COPY[language]
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
   const today = restaurantNow(settings?.timezone).date
-  const initialSlots = availableSlots(today, settings)
+  const initialSlots = availableSlots(today, guests, settings)
   const [date, setDate] = useState(today)
   const [picked, setTime] = useState(() =>
     initialSlots.includes('18:30') ? '18:30' : (initialSlots[0] ?? ''),
@@ -159,7 +162,7 @@ export function BookingForm({
   const [done, setDone] = useState<Reservation | null>(null)
   const [copied, setCopied] = useState(false)
 
-  const slots = availableSlots(date, settings)
+  const slots = availableSlots(date, guests, settings)
   // Settings arrive after the first render; a picked time outside opening hours falls back to a valid slot.
   const time = slots.includes(picked)
     ? picked
@@ -178,7 +181,7 @@ export function BookingForm({
 
   function handleDateChange(nextDate: string) {
     setDate(nextDate)
-    const nextSlots = availableSlots(nextDate, settings)
+    const nextSlots = availableSlots(nextDate, guests, settings)
     if (!nextSlots.includes(time)) {
       setTime(nextSlots.includes('18:30') ? '18:30' : (nextSlots[0] ?? ''))
     }
@@ -440,7 +443,11 @@ export function BookingForm({
               </div>
 
               {!slots.length ? (
-                <p className="bk-error">{t.noSlots}</p>
+                <p className="bk-error">
+                  {settings && guests >= settings.largeGroupGuests
+                    ? t.largeGroupNotice(settings.largeGroupGuests, settings.largeGroupNoticeHours)
+                    : t.noSlots}
+                </p>
               ) : (
                 <div className="bk-time-sessions">
                   {lunchSlots.length > 0 && (

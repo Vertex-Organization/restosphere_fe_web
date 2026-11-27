@@ -111,7 +111,9 @@ export const BOOKING_COPY = {
     bookingTitle: 'Giữ bàn cho bữa tiệc của bạn',
     bookingIntro:
       'Chọn ngày giờ, số lượng khách và không gian ngồi yêu thích. Nhà hàng sẽ liên hệ xác nhận vị trí bàn cùng thực đơn đặt trước.',
-    bookingNote: 'Tiệc từ 20 khách hoặc phòng VIP riêng vui lòng đặt trước ít nhất 1 ngày.',
+    bookingNote: 'Đoàn từ 20 khách hoặc phòng VIP riêng vui lòng đặt trước ít nhất 24 giờ.',
+    largeGroupNotice: (guests: number, hours: number) =>
+      `Đoàn từ ${guests} khách cần đặt trước ít nhất ${hours} giờ, vui lòng chọn ngày khác.`,
     date: 'Ngày dùng tiệc',
     time: 'Khung giờ đến',
     lunchSession: 'Ca trưa (10:00 – 14:30)',
@@ -206,7 +208,9 @@ export const BOOKING_COPY = {
     bookingIntro:
       'Select your preferred date, arrival time, party size and seating zone. Our host team will call back to confirm your table and pre-ordered menu.',
     bookingNote:
-      'Parties of 20+ guests or VIP private rooms require at least 1 day advance notice.',
+      'Parties of 20+ guests or VIP private rooms require at least 24 hours advance notice.',
+    largeGroupNotice: (guests: number, hours: number) =>
+      `Parties of ${guests}+ guests must book at least ${hours} hours ahead. Please choose another date.`,
     date: 'Event date',
     time: 'Arrival time',
     lunchSession: 'Lunch service (10:00 – 14:30)',
