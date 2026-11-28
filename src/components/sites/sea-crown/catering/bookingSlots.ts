@@ -27,6 +27,21 @@ export function bookingSlots(
   return slots
 }
 
+export function slotDate(date: string, slot: Slot) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + Math.floor(slot.minutes / 1440) * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+}
+
+export function isBookableSlot(
+  date: string,
+  slot: Slot,
+  settings?: { lastBookableDate?: string } | null,
+) {
+  if (!Number.isFinite(Date.parse(`${date}T00:00:00Z`))) return false
+  return !settings?.lastBookableDate || slotDate(date, slot) <= settings.lastBookableDate
+}
+
 export const isLunch = (slot: Slot) => slot.minutes < LUNCH_ENDS
 
 /** "10:00 – 14:30" for the slots shown in one session. */

@@ -2,9 +2,21 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   bookingSlots,
+  isBookableSlot,
+  slotDate,
   isLunch,
   sessionRange,
 } from '../src/components/sites/sea-crown/catering/bookingSlots.ts'
+
+test('overnight slots check their actual calendar date for the booking window', () => {
+  const midnight = { time: '00:00', minutes: 1440 }
+  const evening = { time: '23:30', minutes: 1410 }
+  const settings = { lastBookableDate: '2026-12-31' }
+  assert.equal(isBookableSlot('', midnight, settings), false)
+  assert.equal(slotDate('2026-12-31', midnight), '2027-01-01')
+  assert.equal(isBookableSlot('2026-12-31', midnight, settings), false)
+  assert.equal(isBookableSlot('2026-12-31', evening, settings), true)
+})
 
 const times = (open, close) => bookingSlots(open, close, 120).map((s) => s.time)
 

@@ -39,6 +39,8 @@ export interface AdminSettings {
   tableHoldMinutes: number
   noShowMinutes: number
   bufferMinutes: number
+  /** Guests and staff can book up to the end of today + this many days (restaurant timezone). */
+  bookingWindowDays: number
   billing: {
     serviceChargePercent: number
     vatPercent: number
@@ -57,6 +59,7 @@ export interface DiscountLimits {
   cashierDiscountPercent: number
   managerApprovalLimit: number
 }
+
 
 export interface AuditLog {
   id: string

@@ -171,6 +171,12 @@ export default function AdminSettingsPage() {
     )
       return setMessage('Số phút no-show từ 5 đến 120, số phút đệm từ 0 đến 60.')
     if (
+      !Number.isInteger(settings.bookingWindowDays) ||
+      settings.bookingWindowDays < 1 ||
+      settings.bookingWindowDays > 365
+    )
+      return setMessage('Số ngày được đặt trước là số nguyên từ 1 đến 365.')
+    if (
       settings.billing.serviceChargePercent < 0 ||
       settings.billing.serviceChargePercent > 30 ||
       settings.billing.vatPercent < 0 ||
@@ -293,6 +299,27 @@ export default function AdminSettingsPage() {
                 max={60}
                 value={settings.bufferMinutes}
                 onChange={(event) => update('bufferMinutes', Number(event.target.value))}
+              />
+            </label>
+          </div>
+          <div className="a-setting-row">
+            <div>
+              <h3>Đặt trước tối đa (ngày)</h3>
+              <p>
+                Áp dụng cho web, điện thoại và tại quầy. Ví dụ 7 ngày: hôm nay 26/11 thì đặt được
+                đến hết 03/12.
+              </p>
+            </div>
+            <label className="a-compact-field">
+              <span className="a-sr-only">Số ngày được đặt trước</span>
+              <input
+                className="a-input"
+                type="number"
+                min={1}
+                max={365}
+                step={1}
+                value={settings.bookingWindowDays}
+                onChange={(event) => update('bookingWindowDays', Number(event.target.value))}
               />
             </label>
           </div>

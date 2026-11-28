@@ -7,7 +7,14 @@ import { MenuIcon } from '../menu/MenuIcons'
 import DepositPanel from './DepositPanel'
 import { DuplicateBookingDialog } from './DuplicateBookingDialog'
 import { overlappingBooking, rememberBooking } from './bookingMemory'
-import { bookingSlots, isLunch, sessionRange, type Slot } from './bookingSlots'
+import {
+  bookingSlots,
+  isBookableSlot,
+  isLunch,
+  sessionRange,
+  slotDate,
+  type Slot,
+} from './bookingSlots'
 import type { Language } from '../siteData'
 import {
   BOOKING_COPY,
@@ -74,18 +81,17 @@ function availableSlots(date: string, guests: number, settings?: ReservationSett
   const notice = largeGroup ? settings.largeGroupNoticeHours * 60 : 60
   const earliest = dayMinutes(now.date) + minutesOf(now.time) + notice - dayMinutes(date)
   return bookingSlots(settings?.openMinutes, settings?.closeMinutes, DURATION_MINUTES).filter(
-    (slot) => slot.minutes >= earliest,
+    (slot) => slot.minutes >= earliest && isBookableSlot(date, slot, settings),
   )
 }
 
+const beyondWindow = (date: string, settings?: ReservationSettings | null) =>
+  !!settings?.lastBookableDate && date > settings.lastBookableDate
+
+const dayMonthYear = (isoDate: string) => isoDate.split('-').reverse().join('/')
+
 const defaultTime = (slots: Slot[]) =>
   slots.find((s) => s.time === '18:30')?.time ?? slots[0]?.time ?? ''
-
-/** A slot past midnight (overnight opening) belongs to the next calendar day. */
-function slotDate(date: string, slot: Slot) {
-  if (slot.minutes < 1440) return date
-  return new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
-}
 
 const AREA_ICON = (
   <svg
@@ -409,9 +415,13 @@ export function BookingForm({
                   id="bk-date"
                   type="date"
                   min={today}
+                  max={settings?.lastBookableDate}
                   value={date}
                   onChange={(e) => handleDateChange(e.target.value)}
                 />
+                {settings?.lastBookableDate && (
+                  <p>{t.bookingWindow(dayMonthYear(settings.lastBookableDate))}</p>
+                )}
                 {fieldError('date')}
               </div>
 
@@ -457,9 +467,11 @@ export function BookingForm({
 
               {!slots.length ? (
                 <p className="bk-error">
-                  {settings && guests >= settings.largeGroupGuests
-                    ? t.largeGroupNotice(settings.largeGroupGuests, settings.largeGroupNoticeHours)
-                    : t.noSlots}
+                  {settings && beyondWindow(date, settings)
+                    ? t.beyondWindow(dayMonthYear(settings.lastBookableDate))
+                    : settings && guests >= settings.largeGroupGuests
+                      ? t.largeGroupNotice(settings.largeGroupGuests, settings.largeGroupNoticeHours)
+                      : t.noSlots}
                 </p>
               ) : (
                 <div className="bk-time-sessions">

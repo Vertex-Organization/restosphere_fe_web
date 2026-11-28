@@ -10,6 +10,9 @@ export interface ReservationSettings {
   /** Online parties of at least this size must book `largeGroupNoticeHours` ahead. */
   largeGroupGuests: number
   largeGroupNoticeHours: number
+  bookingWindowDays: number
+  /** Last date (yyyy-MM-dd, restaurant timezone) a booking may start on. */
+  lastBookableDate: string
   /** Opening window in minutes from local midnight; close may exceed 1440 for overnight. Absent = no limit. */
   openMinutes?: number
   closeMinutes?: number

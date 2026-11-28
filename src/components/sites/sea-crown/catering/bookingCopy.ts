@@ -119,6 +119,9 @@ export const BOOKING_COPY = {
     lunchSession: (range: string) => `Ca trưa (${range})`,
     dinnerSession: (range: string) => `Ca tối (${range})`,
     noSlots: 'Hôm nay đã hết giờ nhận đặt bàn trực tuyến, vui lòng chọn ngày khác.',
+    bookingWindow: (lastDate: string) => `Nhận đặt bàn đến hết ngày ${lastDate}.`,
+    beyondWindow: (lastDate: string) =>
+      `Nhà hàng chỉ nhận đặt bàn đến hết ngày ${lastDate}, vui lòng chọn ngày sớm hơn.`,
     guests: 'Số lượng khách',
     guestUnit: 'khách',
     fewer: 'Bớt một khách',
@@ -223,6 +226,9 @@ export const BOOKING_COPY = {
     lunchSession: (range: string) => `Lunch service (${range})`,
     dinnerSession: (range: string) => `Dinner service (${range})`,
     noSlots: 'No more online slots available for today. Please choose another date.',
+    bookingWindow: (lastDate: string) => `Bookings are accepted up to ${lastDate}.`,
+    beyondWindow: (lastDate: string) =>
+      `Bookings are only accepted up to ${lastDate}. Please choose an earlier date.`,
     guests: 'Party size',
     guestUnit: 'guests',
     fewer: 'One guest fewer',
