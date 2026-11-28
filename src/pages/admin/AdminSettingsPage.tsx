@@ -127,15 +127,30 @@ function DiscountLimitsCard({ source }: { source: DiscountLimits }) {
 
 const dayMonthYear = (isoDate: string) => isoDate.split('-').reverse().join('/')
 
+const addDays = (isoDate: string, days: number) => {
+  const date = new Date(`${isoDate}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 const closedRange = (day: Pick<ClosedDay, 'startDate' | 'endDate'>) =>
   day.startDate === day.endDate
     ? dayMonthYear(day.startDate)
     : `${dayMonthYear(day.startDate)} – ${dayMonthYear(day.endDate)}`
 
 /** Separate from the online switch: a closed day blocks bookings on every channel, staff included. */
-function ClosedDaysCard({ source, timezone }: { source: ClosedDay[]; timezone: string }) {
+function ClosedDaysCard({
+  source,
+  timezone,
+  bookingWindowDays,
+}: {
+  source: ClosedDay[]
+  timezone: string
+  bookingWindowDays: number
+}) {
   const { execute } = useAdminData()
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: timezone })
+  const firstClosable = addDays(today, bookingWindowDays + 1)
   const empty = { startDate: '', endDate: '', reason: '' }
   const [form, setForm] = useState(empty)
   const [message, setMessage] = useState('')
@@ -186,6 +201,7 @@ function ClosedDaysCard({ source, timezone }: { source: ClosedDay[]; timezone: s
         <div>
           <h3>Thêm ngày nghỉ</h3>
           <p>
+            Chỉ khai từ ngày {dayMonthYear(firstClosable)} trở đi, ngoài khoảng khách đang đặt được.
             Bỏ trống "Đến ngày" nếu chỉ nghỉ một ngày. Không thêm được nếu còn lịch đặt đang hoạt
             động trong khoảng này.
           </p>
@@ -196,7 +212,7 @@ function ClosedDaysCard({ source, timezone }: { source: ClosedDay[]; timezone: s
             <input
               className="a-input"
               type="date"
-              min={today}
+              min={firstClosable}
               aria-label="Nghỉ từ ngày"
               value={form.startDate}
               onChange={(event) => change('startDate', event.target.value)}
@@ -207,7 +223,7 @@ function ClosedDaysCard({ source, timezone }: { source: ClosedDay[]; timezone: s
             <input
               className="a-input"
               type="date"
-              min={form.startDate || today}
+              min={form.startDate || firstClosable}
               aria-label="Đến ngày"
               value={form.endDate}
               onChange={(event) => change('endDate', event.target.value)}
@@ -472,7 +488,11 @@ export default function AdminSettingsPage() {
           </div>
         </SectionCard>
         {data?.closedDays && (
-          <ClosedDaysCard source={data.closedDays} timezone={settings.timezone} />
+          <ClosedDaysCard
+            source={data.closedDays}
+            timezone={source.timezone}
+            bookingWindowDays={source.bookingWindowDays}
+          />
         )}
         <SectionCard
           icon="cash"
