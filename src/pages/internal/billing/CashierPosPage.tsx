@@ -214,24 +214,37 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
               {visible.map((row) => {
                 const look = tileLook(row, now)
                 const amount = row.status === 'PAID' ? row.total : row.remaining
+                const codes = row.tableCode.split(' + ')
                 return (
                   <button
                     key={row.billId}
                     type="button"
                     data-bill={row.billId}
-                    className={`c-tile c-tile--${look.tone}`}
+                    className={`c-tile c-tile--${look.tone}${row.merged ? ' c-tile--merged' : ''}`}
                     aria-current={row.billId === shownId ? 'true' : undefined}
                     onClick={() => select(row.billId)}
-                    aria-label={`Bàn ${row.tableCode}, ${look.text}, ${formatVnd(amount)}`}
+                    aria-label={`Bàn ${row.tableCode}${row.merged ? ' (ghép bàn)' : ''}, ${look.text}, ${formatVnd(amount)}`}
                   >
                     <span className="c-tile-top">
-                      <span className="c-tile-table">{row.tableCode}</span>
+                      <span className="c-tile-table">
+                        {codes[0]}
+                        {row.merged && (
+                          <span className="k-badge k-badge--neutral c-merged-badge">
+                            +{codes.length - 1} bàn
+                          </span>
+                        )}
+                      </span>
                       {look.time && (
                         <span className={`c-tile-time c-tile-time--${look.timeTone}`}>
                           {look.time}
                         </span>
                       )}
                     </span>
+                    {row.merged && (
+                      <span className="c-tile-merged" title={`Ghép: ${codes.join(' · ')}`}>
+                        Ghép: {codes.join(' · ')}
+                      </span>
+                    )}
                     <span className="c-tile-amount">{formatVnd(amount)}</span>
                     <span className="c-tile-state">
                       <Icon name={look.icon} size={13} />
