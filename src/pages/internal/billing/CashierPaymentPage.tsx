@@ -12,7 +12,13 @@ import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon, type IconName } from '../../../components/billing/Icon'
 import { QrCode } from '../../../components/billing/QrCode'
 import { buildVietQr } from '../../../api/billing/vietqr'
-import { Alert, CopyButton, MoneyInput, PaymentStatusBadge } from '../../../components/billing/ui'
+import {
+  Alert,
+  CopyButton,
+  Dialog,
+  MoneyInput,
+  PaymentStatusBadge,
+} from '../../../components/billing/ui'
 import { formatTime } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
@@ -395,7 +401,19 @@ function PendingPayos({ payment, user }: { payment: Payment; user: CashierStaff 
   const { run, isPending } = useCashierSnapshot()
   const [error, setError] = useState('')
   const busy = isPending(`pay:${payment.billId}`)
+  const [confirming, setConfirming] = useState(false)
   const canCreate = hasPermission(user, 'payments.create')
+
+  const cancel = async () => {
+    if (busy) return
+    const outcome = await run({ type: 'cancel-payos-link', billId: payment.billId }, [
+      `pay:${payment.billId}`,
+    ])
+    if (outcome && !outcome.ok) {
+      setConfirming(false)
+      setError(outcome.error)
+    }
+  }
 
   const refresh = async () => {
     if (busy) return
@@ -447,17 +465,51 @@ function PendingPayos({ payment, user }: { payment: Payment; user: CashierStaff 
           In bill có QR
         </Link>
         {canCreate && (
-          <button
-            type="button"
-            className="k-btn k-btn--primary"
-            disabled={busy}
-            aria-busy={busy}
-            onClick={() => void refresh()}
-          >
-            Kiểm tra lại
-          </button>
+          <>
+            <button
+              type="button"
+              className="k-btn k-btn--outline"
+              disabled={busy}
+              onClick={() => setConfirming(true)}
+            >
+              Hủy QR
+            </button>
+            <button
+              type="button"
+              className="k-btn k-btn--primary"
+              disabled={busy}
+              aria-busy={busy}
+              onClick={() => void refresh()}
+            >
+              Kiểm tra lại
+            </button>
+          </>
         )}
       </div>
+      {confirming && (
+        <Dialog
+          title="Hủy mã QR payOS"
+          onClose={() => setConfirming(false)}
+          onSubmit={() => void cancel()}
+          footer={
+            <>
+              <button type="button" className="k-btn" onClick={() => setConfirming(false)}>
+                Giữ mã QR
+              </button>
+              <button
+                type="submit"
+                className="k-btn k-btn--primary"
+                disabled={busy}
+                aria-busy={busy}
+              >
+                {busy ? 'Đang hủy…' : 'Hủy QR'}
+              </button>
+            </>
+          }
+        >
+          <p>Hủy mã QR này? Khách sẽ không quét để trả được nữa. Mã giảm giá đã áp vẫn giữ.</p>
+        </Dialog>
+      )}
     </div>
   )
 }

@@ -337,19 +337,18 @@ async function load(): Promise<CashierData> {
     config,
     me,
     deposits,
-  ] =
-    await Promise.all([
-      get<CashierData>('workspaces/cashier'),
-      get<BillDto[] | null>('cashier/bills'),
-      get<PaymentDto[] | null>('cashier/payments'),
-      get<ShiftDto[] | null>('cashier/shifts'),
-      get<ScheduledShift[] | null>('cashier/scheduled-shifts'),
-      get<RequestDto[] | null>('cashier/requests'),
-      get<NotificationDto[] | null>('cashier/notifications'),
-      get<ConfigDto>('cashier/config'),
-      get<MeDto>('cashier/me'),
-      get<PendingDeposit[] | null>('cashier/deposits/pending'),
-    ])
+  ] = await Promise.all([
+    get<CashierData>('workspaces/cashier'),
+    get<BillDto[] | null>('cashier/bills'),
+    get<PaymentDto[] | null>('cashier/payments'),
+    get<ShiftDto[] | null>('cashier/shifts'),
+    get<ScheduledShift[] | null>('cashier/scheduled-shifts'),
+    get<RequestDto[] | null>('cashier/requests'),
+    get<NotificationDto[] | null>('cashier/notifications'),
+    get<ConfigDto>('cashier/config'),
+    get<MeDto>('cashier/me'),
+    get<PendingDeposit[] | null>('cashier/deposits/pending'),
+  ])
   return {
     ...snapshot,
     bills: (bills ?? []).map(toBill),
@@ -443,6 +442,11 @@ export const cashierService: CashierService = {
         ref = command.paymentId
         summary = 'Đã kiểm tra lại với payOS'
         break
+      case 'cancel-payos-link':
+        await post(`cashier/bills/${id(command.billId)}/payos-link/cancel`)
+        ref = command.billId
+        summary = 'Đã hủy mã QR payOS'
+        break
       case 'pay-manual-transfer':
         ref = (
           await post<{ id: string }>(
@@ -462,10 +466,13 @@ export const cashierService: CashierService = {
         break
       case 'deposit-cash':
         ref = (
-          await post<{ id: string }>(`cashier/reservations/${id(command.reservationId)}/deposit/cash`, {
-            tendered: command.tendered,
-            idempotencyKey: command.idempotencyKey,
-          })
+          await post<{ id: string }>(
+            `cashier/reservations/${id(command.reservationId)}/deposit/cash`,
+            {
+              tendered: command.tendered,
+              idempotencyKey: command.idempotencyKey,
+            },
+          )
         ).id
         summary = 'Đã thu cọc tiền mặt'
         break

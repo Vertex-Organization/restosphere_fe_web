@@ -367,6 +367,7 @@ export type CashierCommand =
     }
   | { type: 'create-payos-link'; billId: string; billVersion: number }
   | { type: 'refresh-payment'; paymentId: string }
+  | { type: 'cancel-payos-link'; billId: string }
   | {
       type: 'pay-manual-transfer'
       billId: string

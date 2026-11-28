@@ -426,3 +426,21 @@ test('paid tab only lists bills paid since the open shift, or since midnight wit
   midnight.setHours(0, 0, 0, 0)
   assert.equal(none, midnight.getTime())
 })
+
+test('cancelling the pending payOS link frees the bill and keeps its discount', () => {
+  const d = seed()
+  d.shifts = d.shifts.filter((s) => s.cashierId !== cashier || s.status === 'OPEN')
+  const pending = d.payments.find((p) => p.method === 'PAYOS' && p.status === 'PENDING')
+  assert.ok(pending, 'seed has a pending payOS payment')
+  const bill = d.bills.find((b) => b.id === pending.billId)
+  const before = { discount: bill.discount, version: bill.version }
+  const next = run(d, { type: 'cancel-payos-link', billId: bill.id })
+  const after = next.bills.find((b) => b.id === bill.id)
+  assert.equal(next.payments.find((p) => p.id === pending.id).status, 'CANCELLED')
+  assert.equal(after.discount, before.discount)
+  assert.equal(after.version, before.version + 1)
+  assert.throws(
+    () => run(next, { type: 'cancel-payos-link', billId: bill.id }),
+    /không có mã QR payOS đang chờ/,
+  )
+})

@@ -607,6 +607,19 @@ export function applyCashierCommand(
       return finish(data, `${payment.code} vẫn đang chờ khách thanh toán`, payment.id)
     }
 
+    case 'cancel-payos-link': {
+      requirePermission(actor, 'payments.create', 'Tài khoản không có quyền thu tiền.')
+      const view = findView(data, command.billId)
+      const pending = data.payments.filter(
+        (p) => p.billId === view.bill.id && p.method === 'PAYOS' && p.status === 'PENDING',
+      )
+      if (view.bill.status === 'PAID' || !pending.length)
+        throw new CashierError('CONFLICT', 'Hóa đơn không có mã QR payOS đang chờ thanh toán.')
+      for (const p of pending) p.status = 'CANCELLED'
+      touch(view.bill, at, actor.id, `Hủy QR payOS (${pending[0].code})`)
+      return finish(data, 'Đã hủy mã QR payOS', pending[0].id)
+    }
+
     case 'deposit-cash':
     case 'deposit-manual-transfer':
       throw new CashierError('INVALID', 'Thu cọc chỉ thực hiện được qua máy chủ.')
