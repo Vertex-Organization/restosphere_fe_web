@@ -88,6 +88,9 @@ function availableSlots(date: string, guests: number, settings?: ReservationSett
 const beyondWindow = (date: string, settings?: ReservationSettings | null) =>
   !!settings?.lastBookableDate && date > settings.lastBookableDate
 
+const closedOn = (date: string, settings?: ReservationSettings | null) =>
+  settings?.closedDays?.find((d) => d.startDate <= date && date <= d.endDate)
+
 const dayMonthYear = (isoDate: string) => isoDate.split('-').reverse().join('/')
 
 const defaultTime = (slots: Slot[]) =>
@@ -467,11 +470,16 @@ export function BookingForm({
 
               {!slots.length ? (
                 <p className="bk-error">
-                  {settings && beyondWindow(date, settings)
-                    ? t.beyondWindow(dayMonthYear(settings.lastBookableDate))
-                    : settings && guests >= settings.largeGroupGuests
-                      ? t.largeGroupNotice(settings.largeGroupGuests, settings.largeGroupNoticeHours)
-                      : t.noSlots}
+                  {settings && closedOn(date, settings)
+                    ? t.closedDay(dayMonthYear(date), closedOn(date, settings)?.reason ?? '')
+                    : settings && beyondWindow(date, settings)
+                      ? t.beyondWindow(dayMonthYear(settings.lastBookableDate))
+                      : settings && guests >= settings.largeGroupGuests
+                        ? t.largeGroupNotice(
+                            settings.largeGroupGuests,
+                            settings.largeGroupNoticeHours,
+                          )
+                        : t.noSlots}
                 </p>
               ) : (
                 <div className="bk-time-sessions">

@@ -4,20 +4,22 @@ import type {
   AdminSettings,
   AdminUser,
   AuditLog,
+  ClosedDay,
   DiscountLimits,
   RestaurantProfile,
 } from './types'
 
 export const adminService: AdminService = {
   async load(signal) {
-    const [users, restaurant, settings, discountLimits, auditLogs] = await Promise.all([
+    const [users, restaurant, settings, discountLimits, closedDays, auditLogs] = await Promise.all([
       authenticatedRequest<AdminUser[]>('admin/employees', { signal }),
       authenticatedRequest<RestaurantProfile>('admin/restaurant', { signal }),
       authenticatedRequest<AdminSettings>('admin/settings', { signal }),
       authenticatedRequest<DiscountLimits>('admin/settings/discount-limits', { signal }),
+      authenticatedRequest<ClosedDay[]>('admin/settings/closed-days', { signal }),
       adminService.auditLogs({ limit: 200 }, signal),
     ])
-    return { users, restaurant, settings, discountLimits, auditLogs }
+    return { users, restaurant, settings, discountLimits, closedDays, auditLogs }
   },
   auditLogs(filters, signal) {
     const query = new URLSearchParams()
@@ -44,10 +46,13 @@ export const adminService: AdminService = {
       return adminService.load()
     }
     if (command.type === 'user.role') {
-      await authenticatedRequest<AdminUser>(`admin/employees/${encodeURIComponent(command.id)}/role`, {
-        method: 'PATCH',
-        body: JSON.stringify({ role: command.role }),
-      })
+      await authenticatedRequest<AdminUser>(
+        `admin/employees/${encodeURIComponent(command.id)}/role`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ role: command.role }),
+        },
+      )
       return adminService.load()
     }
     if (command.type === 'settings.update') {
@@ -83,6 +88,20 @@ export const adminService: AdminService = {
         method: 'PUT',
         body: JSON.stringify(command.limits),
       })
+      return adminService.load()
+    }
+    if (command.type === 'closedDay.create') {
+      await authenticatedRequest<ClosedDay>('admin/settings/closed-days', {
+        method: 'POST',
+        body: JSON.stringify(command.closedDay),
+      })
+      return adminService.load()
+    }
+    if (command.type === 'closedDay.delete') {
+      await authenticatedRequest<void>(
+        `admin/settings/closed-days/${encodeURIComponent(command.id)}`,
+        { method: 'DELETE' },
+      )
       return adminService.load()
     }
     // Compile error here means a new AdminCommand was added without a handler.

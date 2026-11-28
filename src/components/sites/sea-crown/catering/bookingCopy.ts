@@ -120,6 +120,8 @@ export const BOOKING_COPY = {
     dinnerSession: (range: string) => `Ca tối (${range})`,
     noSlots: 'Hôm nay đã hết giờ nhận đặt bàn trực tuyến, vui lòng chọn ngày khác.',
     bookingWindow: (lastDate: string) => `Nhận đặt bàn đến hết ngày ${lastDate}.`,
+    closedDay: (date: string, reason: string) =>
+      `Nhà hàng nghỉ ngày ${date}${reason ? ` (${reason})` : ''}, vui lòng chọn ngày khác.`,
     beyondWindow: (lastDate: string) =>
       `Nhà hàng chỉ nhận đặt bàn đến hết ngày ${lastDate}, vui lòng chọn ngày sớm hơn.`,
     guests: 'Số lượng khách',
@@ -227,6 +229,8 @@ export const BOOKING_COPY = {
     dinnerSession: (range: string) => `Dinner service (${range})`,
     noSlots: 'No more online slots available for today. Please choose another date.',
     bookingWindow: (lastDate: string) => `Bookings are accepted up to ${lastDate}.`,
+    closedDay: (date: string, reason: string) =>
+      `The restaurant is closed on ${date}${reason ? ` (${reason})` : ''}. Please choose another date.`,
     beyondWindow: (lastDate: string) =>
       `Bookings are only accepted up to ${lastDate}. Please choose an earlier date.`,
     guests: 'Party size',

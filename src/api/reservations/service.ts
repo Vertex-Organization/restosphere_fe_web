@@ -13,6 +13,8 @@ export interface ReservationSettings {
   bookingWindowDays: number
   /** Last date (yyyy-MM-dd, restaurant timezone) a booking may start on. */
   lastBookableDate: string
+  /** Upcoming closed ranges (inclusive yyyy-MM-dd); no booking may start on them. */
+  closedDays: { startDate: string; endDate: string; reason: string }[]
   /** Opening window in minutes from local midnight; close may exceed 1440 for overnight. Absent = no limit. */
   openMinutes?: number
   closeMinutes?: number

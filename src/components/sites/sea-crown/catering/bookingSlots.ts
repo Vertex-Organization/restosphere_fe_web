@@ -36,10 +36,17 @@ export function slotDate(date: string, slot: Slot) {
 export function isBookableSlot(
   date: string,
   slot: Slot,
-  settings?: { lastBookableDate?: string } | null,
+  settings?: {
+    lastBookableDate?: string
+    closedDays?: { startDate: string; endDate: string }[]
+  } | null,
 ) {
   if (!Number.isFinite(Date.parse(`${date}T00:00:00Z`))) return false
-  return !settings?.lastBookableDate || slotDate(date, slot) <= settings.lastBookableDate
+  const day = slotDate(date, slot)
+  return (
+    (!settings?.lastBookableDate || day <= settings.lastBookableDate) &&
+    !settings?.closedDays?.some((closed) => closed.startDate <= day && day <= closed.endDate)
+  )
 }
 
 export const isLunch = (slot: Slot) => slot.minutes < LUNCH_ENDS
