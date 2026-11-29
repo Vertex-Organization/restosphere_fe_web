@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
+import type { ReservationSettings } from '../../../api/reservations/service'
 import { useMenuData } from '../../../hooks/useMenuData'
 import { BookingForm } from './catering/BookingForm'
 import { BOOKING_COPY, type Cart } from './catering/bookingCopy'
@@ -132,6 +133,7 @@ export default function CateringPage({ language }: { language: Language }) {
   // Pre-ordered dishes and guest count, shared by the dish picker and the booking form.
   const [cart, setCart] = useState<Cart>({})
   const [guests, setGuests] = useState(4)
+  const [settings, setSettings] = useState<ReservationSettings | null>(null)
   const setQuantity = (dishId: string, quantity: number) =>
     setCart((current) => {
       const next = { ...current }
@@ -200,7 +202,12 @@ export default function CateringPage({ language }: { language: Language }) {
             <span className="sb-catering-eyebrow">{b.bookingEyebrow}</span>
             <h2 id="bk-booking-title">{b.bookingTitle}</h2>
             <p>{b.bookingIntro}</p>
-            <p className="bk-booking-note">{b.bookingNote}</p>
+            {settings && (
+              <p className="bk-booking-note">
+                {b.bookingNote(settings.groupGuestThreshold)}{' '}
+                {b.bookingWindow(settings.bookingWindowDays)}
+              </p>
+            )}
           </header>
           <div className="bk-booking-card">
             <BookingForm
@@ -211,6 +218,7 @@ export default function CateringPage({ language }: { language: Language }) {
               onGuestsChange={setGuests}
               onCartChange={setQuantity}
               onCartClear={() => setCart({})}
+              onSettings={setSettings}
             />
           </div>
           <div className="bk-footer-divider" aria-hidden="true">

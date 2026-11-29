@@ -9,7 +9,10 @@ import type { Language } from '../siteData'
 import {
   BOOKING_COPY,
   cartGuestCoverage,
+  addDays,
   cartTotal,
+  dateIssue,
+  depositAmount,
   formatMoney,
   formatQuantity,
   stepOf,
@@ -24,6 +27,7 @@ type BookingFormProps = {
   onGuestsChange: (guests: number) => void
   onCartChange: (dishId: string, quantity: number) => void
   onCartClear: () => void
+  onSettings?: (settings: ReservationSettings) => void
 }
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh'
@@ -112,6 +116,7 @@ export function BookingForm({
   onGuestsChange,
   onCartChange,
   onCartClear,
+  onSettings,
 }: BookingFormProps) {
   const t = BOOKING_COPY[language]
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
@@ -131,6 +136,7 @@ export function BookingForm({
       .then((value) => {
         if (active) {
           setSettings(value)
+          onSettings?.(value)
         }
       })
       .catch((error: unknown) => {
@@ -142,7 +148,7 @@ export function BookingForm({
     return () => {
       active = false
     }
-  }, [])
+  }, [onSettings])
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState('')
   const [failedField, setFailedField] = useState('')
@@ -175,6 +181,15 @@ export function BookingForm({
   const [minCovered, maxCovered] = cartGuestCoverage(cart, dishes)
   const hasFoodInCart = chosen.some((d) => d.serves)
   const setGuestCount = (value: number) => onGuestsChange(Math.round(value) || 0)
+  const lastDay = settings ? addDays(today, settings.bookingWindowDays) : today
+  const dayIssue = settings ? dateIssue(date, today, lastDay, settings.closedDays) : null
+  const dayError =
+    dayIssue === 'closed'
+      ? t.closedDay(date)
+      : dayIssue === 'range'
+        ? t.dateRange(today, lastDay)
+        : ''
+  const deposit = settings ? depositAmount(total, guests, settings) : 0
 
   function handleDateChange(nextDate: string) {
     setDate(nextDate)
@@ -186,8 +201,8 @@ export function BookingForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!onlineAllowed || sending) return
-    if (chosen.length > 0 && !acceptedPolicy) {
+    if (!onlineAllowed || sending || dayError) return
+    if (deposit > 0 && !acceptedPolicy) {
       setFailed(t.depositPolicyNeeded)
       setFailedField('depositPolicy')
       return
@@ -393,9 +408,17 @@ export function BookingForm({
                   id="bk-date"
                   type="date"
                   min={today}
+                  max={lastDay}
                   value={date}
+                  aria-invalid={!!dayError}
+                  aria-describedby={dayError ? 'bk-date-error' : undefined}
                   onChange={(e) => handleDateChange(e.target.value)}
                 />
+                {dayError && (
+                  <p id="bk-date-error" className="bk-error" role="alert">
+                    {dayError}
+                  </p>
+                )}
                 {fieldError('date')}
               </div>
 
@@ -670,16 +693,16 @@ export function BookingForm({
             {fieldError('items')}
           </section>
 
-          {chosen.length > 0 && (
+          {settings && deposit > 0 && (
             <div className="bk-policy">
-              <p className="bk-summary-note">{t.depositNotice}</p>
+              <p className="bk-summary-note">{t.depositNotice(deposit, settings)}</p>
               <label className="bk-check">
                 <input
                   type="checkbox"
                   checked={acceptedPolicy}
                   onChange={(event) => setAcceptedPolicy(event.target.checked)}
                 />
-                <span>{t.depositPolicy}</span>
+                <span>{t.depositPolicy(settings)}</span>
               </label>
               {fieldError('depositPolicy')}
             </div>
@@ -694,7 +717,7 @@ export function BookingForm({
             <button
               className="sb-catering-submit"
               type="submit"
-              disabled={sending || !onlineAllowed || !slots.length}
+              disabled={sending || !onlineAllowed || !slots.length || !!dayError}
             >
               {sending ? t.submitting : t.submit}
             </button>

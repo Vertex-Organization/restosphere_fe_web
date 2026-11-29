@@ -11,6 +11,11 @@ export interface ReservationSettings {
   openMinutes?: number
   closeMinutes?: number
   areas: { id: string; name: string }[]
+  bookingWindowDays: number
+  depositRatePercent: number
+  groupGuestThreshold: number
+  groupDepositAmount: number
+  closedDays: string[]
 }
 
 // Reservation endpoints return Vietnamese, customer-safe reasons; surface them instead of the generic message.

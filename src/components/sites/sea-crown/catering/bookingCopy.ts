@@ -1,4 +1,5 @@
 import type { Dish, Localized } from '../../../../api/menu/types'
+import type { ReservationSettings } from '../../../../api/reservations/service'
 import type { Language } from '../siteData'
 
 /** Pre-ordered dishes: dish id → portions (or kg for per-kg seafood). */
@@ -73,6 +74,50 @@ export function formatQuantity(dish: Dish, quantity: number, language: Language)
   return dish.unit === 'kg' ? `${n} kg` : n
 }
 
+export type DepositRules = Pick<
+  ReservationSettings,
+  'depositRatePercent' | 'groupGuestThreshold' | 'groupDepositAmount'
+>
+
+export function depositAmount(subtotal: number, guests: number, rules: DepositRules) {
+  const food = Math.round((subtotal * rules.depositRatePercent) / 100)
+  const group =
+    guests >= rules.groupGuestThreshold && rules.groupDepositAmount > 0
+      ? rules.groupDepositAmount
+      : 0
+  return Math.max(food, group)
+}
+
+export function addDays(day: string, days: number) {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
+export const formatDay = (day: string) => day.split('-').reverse().join('/')
+
+export function dateIssue(day: string, today: string, last: string, closedDays: string[]) {
+  if (!day || day < today || day > last) return 'range'
+  return closedDays.includes(day) ? 'closed' : null
+}
+
+function depositTerms(rules: DepositRules, language: Language) {
+  const parts: string[] = []
+  const amount = formatMoney(rules.groupDepositAmount, language)
+  if (rules.depositRatePercent > 0)
+    parts.push(
+      language === 'vi'
+        ? `${rules.depositRatePercent}% tạm tính món đặt trước`
+        : `${rules.depositRatePercent}% of the pre-ordered dishes`,
+    )
+  if (rules.groupDepositAmount > 0)
+    parts.push(
+      language === 'vi'
+        ? `đoàn từ ${rules.groupGuestThreshold} khách cọc tối thiểu ${amount}`
+        : `at least ${amount} for parties of ${rules.groupGuestThreshold}+ guests`,
+    )
+  return parts.join('; ')
+}
+
 export const BOOKING_COPY = {
   vi: {
     eyebrow: 'Đặt món trước',
@@ -111,7 +156,12 @@ export const BOOKING_COPY = {
     bookingTitle: 'Giữ bàn cho bữa tiệc của bạn',
     bookingIntro:
       'Chọn ngày giờ, số lượng khách và không gian ngồi yêu thích. Nhà hàng sẽ liên hệ xác nhận vị trí bàn cùng thực đơn đặt trước.',
-    bookingNote: 'Tiệc từ 20 khách hoặc phòng VIP riêng vui lòng đặt trước ít nhất 1 ngày.',
+    bookingNote: (threshold: number) =>
+      `Tiệc từ ${threshold} khách hoặc phòng VIP riêng vui lòng đặt trước ít nhất 1 ngày.`,
+    bookingWindow: (days: number) => `Nhận đặt bàn trong vòng ${days} ngày tới.`,
+    closedDay: (day: string) => `Nhà hàng nghỉ ngày ${formatDay(day)}, vui lòng chọn ngày khác.`,
+    dateRange: (from: string, to: string) =>
+      `Vui lòng chọn ngày từ ${formatDay(from)} đến ${formatDay(to)}.`,
     date: 'Ngày dùng tiệc',
     time: 'Khung giờ đến',
     lunchSession: 'Ca trưa (10:00 – 14:30)',
@@ -124,11 +174,19 @@ export const BOOKING_COPY = {
     area: 'Không gian chỗ ngồi',
     noAreaPreference: 'Không yêu cầu khu',
     noAreaHint: 'Lễ tân sẽ xếp bàn ở khu còn chỗ.',
-    depositPolicy:
-      'Tôi đã đọc và đồng ý: tiền cọc (50% tạm tính món đặt trước) không được hoàn lại dù hủy hoặc không đến.',
+    depositPolicy: (rules: DepositRules) => {
+      const terms = depositTerms(rules, 'vi')
+      return terms
+        ? `Tôi đã đọc và đồng ý: tiền cọc (${terms}) không được hoàn lại dù hủy hoặc không đến.`
+        : ''
+    },
     depositPolicyNeeded: 'Vui lòng đồng ý chính sách không hoàn cọc để tiếp tục.',
-    depositNotice:
-      'Đặt món trước cần cọc 50% tạm tính, thanh toán qua payOS. Tiền cọc không hoàn lại.',
+    depositNotice: (amount: number, rules: DepositRules) => {
+      const terms = depositTerms(rules, 'vi')
+      return terms
+        ? `Lịch này cần cọc ${formatMoney(amount, 'vi')} (${terms}), thanh toán qua payOS. Tiền cọc không hoàn lại.`
+        : ''
+    },
     step1: 'Thời gian & Không gian tiệc',
     step2: 'Thông tin người đặt & Thực đơn',
     name: 'Họ và tên người đặt',
@@ -205,8 +263,13 @@ export const BOOKING_COPY = {
     bookingTitle: 'Reserve a space for your occasion',
     bookingIntro:
       'Select your preferred date, arrival time, party size and seating zone. Our host team will call back to confirm your table and pre-ordered menu.',
-    bookingNote:
-      'Parties of 20+ guests or VIP private rooms require at least 1 day advance notice.',
+    bookingNote: (threshold: number) =>
+      `Parties of ${threshold}+ guests or VIP private rooms require at least 1 day advance notice.`,
+    bookingWindow: (days: number) => `We accept bookings up to ${days} days ahead.`,
+    closedDay: (day: string) =>
+      `The restaurant is closed on ${formatDay(day)}. Please choose another date.`,
+    dateRange: (from: string, to: string) =>
+      `Please choose a date from ${formatDay(from)} to ${formatDay(to)}.`,
     date: 'Event date',
     time: 'Arrival time',
     lunchSession: 'Lunch service (10:00 – 14:30)',
@@ -219,11 +282,19 @@ export const BOOKING_COPY = {
     area: 'Seating zone',
     noAreaPreference: 'No preference',
     noAreaHint: 'Reception will seat you in any zone with room.',
-    depositPolicy:
-      'I have read and agree: the deposit (50% of the pre-ordered dishes) is non-refundable, whether I cancel or do not show up.',
+    depositPolicy: (rules: DepositRules) => {
+      const terms = depositTerms(rules, 'en')
+      return terms
+        ? `I have read and agree: the deposit (${terms}) is non-refundable, whether I cancel or do not show up.`
+        : ''
+    },
     depositPolicyNeeded: 'Please accept the non-refundable deposit policy to continue.',
-    depositNotice:
-      'Pre-ordering requires a 50% deposit paid through payOS. The deposit is non-refundable.',
+    depositNotice: (amount: number, rules: DepositRules) => {
+      const terms = depositTerms(rules, 'en')
+      return terms
+        ? `This booking requires a ${formatMoney(amount, 'en')} deposit (${terms}) paid through payOS. The deposit is non-refundable.`
+        : ''
+    },
     step1: 'Date, Time & Seating Zone',
     step2: 'Host Details & Pre-order Summary',
     name: 'Host full name',

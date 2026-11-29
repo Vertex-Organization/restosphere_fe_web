@@ -11,7 +11,7 @@ const COPY = {
   vi: {
     title: 'Thanh toán tiền cọc để giữ lịch',
     intro: (amount: string) =>
-      `Lịch có đặt món trước nên cần cọc ${amount} (50% tạm tính món). Thanh toán qua payOS bằng ứng dụng ngân hàng; trang sẽ tự chuyển khi nhà hàng nhận được tiền.`,
+      `Lịch này cần cọc ${amount}. Thanh toán qua payOS bằng ứng dụng ngân hàng; trang sẽ tự chuyển khi nhà hàng nhận được tiền.`,
     policy: 'Tiền cọc không được hoàn lại dù hủy hoặc không đến.',
     pay: 'Thanh toán cọc qua payOS',
     amount: 'Số tiền',
@@ -23,7 +23,7 @@ const COPY = {
   en: {
     title: 'Pay the deposit to hold your booking',
     intro: (amount: string) =>
-      `Your booking includes pre-ordered dishes, so a ${amount} deposit (50% of the dishes) is required. Pay through payOS with your banking app; this page updates once the restaurant receives it.`,
+      `Your booking requires a ${amount} deposit. Pay through payOS with your banking app; this page updates once the restaurant receives it.`,
     policy: 'The deposit is non-refundable, whether you cancel or do not show up.',
     pay: 'Pay the deposit with payOS',
     amount: 'Amount',
@@ -51,7 +51,12 @@ export default function DepositPanel({
   const expired = left === 0
 
   useEffect(() => {
-    if (link) rememberPayment({ orderCode: link.orderCode, code: reservation.code, phone: reservation.phone })
+    if (link)
+      rememberPayment({
+        orderCode: link.orderCode,
+        code: reservation.code,
+        phone: reservation.phone,
+      })
   }, [link, reservation.code, reservation.phone])
 
   useEffect(() => {
