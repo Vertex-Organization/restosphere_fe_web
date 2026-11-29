@@ -2,114 +2,219 @@ import { useState } from 'react'
 import { useAdminData } from '../../hooks/admin/AdminDataProvider'
 import { ApiError } from '../../api/client'
 import { QRCodeSVG } from 'qrcode.react'
-import type { AdminSettings, DiscountLimits } from '../../api/admin/types'
+import type { AdminSettings, ClosedDay, ReservationRules } from '../../api/admin/types'
+import {
+  RULE_FIELDS,
+  RULE_LIMITS,
+  apiFieldErrors,
+  groupDepositHint,
+  rulesToForm,
+  todayIn,
+  upcomingClosedDays,
+  validateClosedDay,
+  validateReservationRules,
+  type FieldErrors,
+  type RuleField,
+} from '../../api/admin/reservationRules'
 import { buildVietQr } from '../../api/billing/vietqr'
+import { formatDayKey } from '../../components/kitchen/format'
+import { DayField } from '../../components/shared/DayField'
 import { SelectMenu } from '../../components/shared/SelectMenu'
 import { Button, DemoNotice, Icon, PageHeader, SectionCard } from '../../components/admin/ui'
 
 const TWO_DECIMALS = /^\d+(\.\d{1,2})?$/
-const MAX_APPROVAL_LIMIT = 999999999999
-const vnd = new Intl.NumberFormat('vi-VN')
 
-function DiscountLimitsCard({ source }: { source: DiscountLimits }) {
+const RULE_LABELS: Record<RuleField, string> = {
+  bookingWindowDays: 'Đặt trước tối đa (ngày)',
+  depositRatePercent: 'Tỷ lệ cọc món đặt trước (%)',
+  groupGuestThreshold: 'Số khách tính là đoàn',
+  groupDepositAmount: 'Tiền cọc đoàn (đ)',
+}
+
+function errorText(reason: unknown, fallback: string) {
+  if (reason instanceof ApiError) return reason.detail || reason.message
+  return reason instanceof Error ? reason.message : fallback
+}
+
+function ReservationRulesCard({ source }: { source: ReservationRules }) {
   const { execute } = useAdminData()
-  const toForm = () => ({
-    percent: String(source.cashierDiscountPercent),
-    limit: String(source.managerApprovalLimit),
-  })
-  const [form, setForm] = useState(toForm)
+  const [form, setForm] = useState(() => rulesToForm(source))
+  const [errors, setErrors] = useState<FieldErrors<RuleField>>({})
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
-  const change = (key: keyof typeof form, value: string) => {
-    setForm((current) => ({ ...current, [key]: value }))
+  const change = (field: RuleField, value: string) => {
+    setForm((current) => ({ ...current, [field]: value }))
+    setErrors((current) => ({ ...current, [field]: undefined }))
     setMessage('')
   }
-  const percent = form.percent === '' ? NaN : Number(form.percent)
-  const limit = form.limit === '' ? NaN : Number(form.limit)
   const save = async () => {
-    if (!Number.isInteger(percent) || percent < 0 || percent > 100)
-      return setMessage('Hạn mức thu ngân là số nguyên từ 0 đến 100.')
-    if (!Number.isInteger(limit) || limit < 0 || limit > MAX_APPROVAL_LIMIT)
-      return setMessage('Hạn mức Quản lý là số nguyên từ 0 đến 999.999.999.999 đồng.')
-    setSaving(true)
+    const result = validateReservationRules(form)
+    setErrors(result.errors)
     setMessage('')
+    if (!result.rules) return
+    setSaving(true)
     try {
-      await execute({
-        type: 'discountLimits.update',
-        limits: { cashierDiscountPercent: percent, managerApprovalLimit: limit },
-      })
-      setMessage('Đã lưu hạn mức giảm giá.')
+      await execute({ type: 'reservationRules.update', rules: result.rules })
+      setMessage('Đã lưu quy định đặt bàn.')
     } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 400) setMessage('Hạn mức chưa hợp lệ.')
-      else if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403))
-        setMessage('Bạn không có quyền đổi hạn mức.')
-      else setMessage(reason instanceof Error ? reason.message : 'Không lưu được hạn mức.')
+      const fieldErrors = reason instanceof ApiError ? apiFieldErrors(reason, RULE_FIELDS) : {}
+      setErrors(fieldErrors)
+      if (!Object.keys(fieldErrors).length)
+        setMessage(errorText(reason, 'Không lưu được quy định đặt bàn.'))
     } finally {
       setSaving(false)
     }
   }
   return (
     <SectionCard
-      icon="percent"
-      title="Hạn mức giảm giá"
-      description="Áp dụng cho thu ngân và Quản lý. ADMIN không bị giới hạn khi duyệt."
+      icon="clipboard"
+      title="Quy định đặt bàn"
+      description="Cọc = số lớn hơn giữa (tạm tính món đặt trước × tỷ lệ) và tiền cọc đoàn khi đủ số khách."
       action={
-        <div className="a-page-actions">
-          <Button
-            disabled={saving}
-            onClick={() => {
-              setForm(toForm())
-              setMessage('')
-            }}
-          >
-            Hủy
-          </Button>
-          <Button tone="primary" disabled={saving} onClick={save}>
-            Lưu hạn mức
-          </Button>
-        </div>
+        <Button tone="primary" disabled={saving} onClick={save}>
+          Lưu
+        </Button>
       }
+    >
+      {RULE_FIELDS.map((field) => (
+        <div className="a-setting-row" key={field}>
+          <div>
+            <h3>{RULE_LABELS[field]}</h3>
+          </div>
+          <label className="a-compact-field a-field">
+            <span className="a-sr-only">{RULE_LABELS[field]}</span>
+            <input
+              className="a-input"
+              type="number"
+              inputMode="numeric"
+              min={RULE_LIMITS[field].min}
+              max={RULE_LIMITS[field].max}
+              step={field === 'groupDepositAmount' ? 1000 : 1}
+              value={form[field]}
+              aria-invalid={Boolean(errors[field])}
+              onChange={(event) => change(field, event.target.value)}
+            />
+            {errors[field] ? (
+              <small className="a-field-error" role="alert">
+                {errors[field]}
+              </small>
+            ) : (
+              field === 'groupDepositAmount' && <small>{groupDepositHint(form[field])}</small>
+            )}
+          </label>
+        </div>
+      ))}
+      {message && (
+        <p className="a-inline-warning a-form-message" role="status">
+          {message}
+        </p>
+      )}
+    </SectionCard>
+  )
+}
+
+function ClosedDaysCard({ days, timeZone }: { days: ClosedDay[]; timeZone: string }) {
+  const { execute } = useAdminData()
+  const [now] = useState(() => Date.now())
+  const [day, setDay] = useState('')
+  const [reason, setReason] = useState('')
+  const [errors, setErrors] = useState<FieldErrors<'day' | 'reason'>>({})
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const upcoming = upcomingClosedDays(days, todayIn(timeZone, now))
+  const add = async () => {
+    const dayError = validateClosedDay(day, todayIn(timeZone, Date.now()))
+    setErrors(dayError ? { day: dayError } : {})
+    setMessage('')
+    if (dayError) return
+    setBusy(true)
+    try {
+      const trimmed = reason.trim()
+      await execute({
+        type: 'closedDay.create',
+        closedDay: trimmed ? { day, reason: trimmed } : { day },
+      })
+      setDay('')
+      setReason('')
+      setMessage('Đã thêm ngày nghỉ.')
+    } catch (error) {
+      const fieldErrors =
+        error instanceof ApiError && error.status === 400
+          ? apiFieldErrors(error, ['day', 'reason'] as const)
+          : {}
+      setErrors(fieldErrors)
+      if (!Object.keys(fieldErrors).length)
+        setMessage(errorText(error, 'Không thêm được ngày nghỉ.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remove = async (id: string) => {
+    setBusy(true)
+    setMessage('')
+    try {
+      await execute({ type: 'closedDay.delete', id })
+      setMessage('Đã xóa ngày nghỉ.')
+    } catch (error) {
+      setMessage(errorText(error, 'Không xóa được ngày nghỉ.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <SectionCard
+      icon="history"
+      title="Ngày nghỉ"
+      description="Khách không đặt bàn được vào các ngày nghỉ đã khai báo."
     >
       <div className="a-setting-row">
         <div>
-          <h3>Thu ngân tự giảm tối đa (%)</h3>
-          <p>
-            Vượt mức này thu ngân phải gửi yêu cầu để Quản lý duyệt. Đặt 0 nếu mọi mức giảm đều cần
-            duyệt.
-          </p>
-        </div>
-        <input
-          className="a-input"
-          type="number"
-          min={0}
-          max={100}
-          step={1}
-          aria-label="Thu ngân tự giảm tối đa (%)"
-          value={form.percent}
-          onChange={(event) => change('percent', event.target.value)}
-        />
-      </div>
-      <div className="a-setting-row">
-        <div>
-          <h3>Quản lý được duyệt tối đa (đồng / yêu cầu)</h3>
-          <p>
-            Áp dụng cho giảm giá, hủy món, điều chỉnh hóa đơn và hoàn tiền. Yêu cầu vượt mức chỉ có
-            thể bị từ chối.
-          </p>
+          <DayField value={day} label="Ngày nghỉ" onChange={(value) => setDay(value)} />
+          {errors.day && (
+            <small className="a-field-error" role="alert">
+              {errors.day}
+            </small>
+          )}
         </div>
         <label className="a-compact-field a-field">
-          <span className="a-sr-only">Quản lý được duyệt tối đa (đồng / yêu cầu)</span>
+          <span className="a-sr-only">Lý do</span>
           <input
             className="a-input"
-            type="number"
-            min={0}
-            step={1000}
-            value={form.limit}
-            onChange={(event) => change('limit', event.target.value)}
+            placeholder="Lý do (không bắt buộc)"
+            value={reason}
+            aria-invalid={Boolean(errors.reason)}
+            onChange={(event) => setReason(event.target.value)}
           />
-          <small>{Number.isFinite(limit) ? `${vnd.format(limit)} ₫` : '—'}</small>
+          {errors.reason && (
+            <small className="a-field-error" role="alert">
+              {errors.reason}
+            </small>
+          )}
         </label>
+        <Button tone="primary" disabled={busy} onClick={add}>
+          Lưu
+        </Button>
       </div>
+      {upcoming.length ? (
+        upcoming.map((item) => (
+          <div className="a-setting-row" key={item.id}>
+            <div>
+              <h3>{formatDayKey(item.day)}</h3>
+              {item.reason && <p>{item.reason}</p>}
+            </div>
+            <Button
+              tone="danger"
+              disabled={busy}
+              aria-label={`Xóa ngày nghỉ ${formatDayKey(item.day)}`}
+              onClick={() => remove(item.id)}
+            >
+              Xóa
+            </Button>
+          </div>
+        ))
+      ) : (
+        <p>Chưa có ngày nghỉ sắp tới.</p>
+      )}
       {message && (
         <p className="a-inline-warning a-form-message" role="status">
           {message}
@@ -372,7 +477,8 @@ export default function AdminSettingsPage() {
           </div>
           <StaticQrPreview billing={settings.billing} />
         </SectionCard>
-        {data?.discountLimits && <DiscountLimitsCard source={data.discountLimits} />}
+        {data?.reservationRules && <ReservationRulesCard source={data.reservationRules} />}
+        {data?.closedDays && <ClosedDaysCard days={data.closedDays} timeZone={source.timezone} />}
         <SectionCard
           icon="bell"
           title="Email thông báo"

@@ -179,9 +179,6 @@ export function AdminLayout({
                 value={WORKSPACES.ADMIN.base}
                 options={[
                   { value: WORKSPACES.ADMIN.base, label: 'Admin' },
-                  { value: WORKSPACES.MANAGER.base, label: 'Manager' },
-                  { value: WORKSPACES.KITCHEN.base, label: 'Kitchen' },
-                  { value: WORKSPACES.CASHIER.base, label: 'Cashier' },
                   { value: '/', label: 'Trang khách' },
                 ]}
                 buttonLabel="Chuyển giao diện"
