@@ -89,7 +89,7 @@ export function DishActionMenu({
       </button>
       {place && (
         <div ref={menu} className="k-dish-menu" role="menu" style={place}>
-          {item.status === 'SUBMITTED' && (
+          {(item.status === 'SUBMITTED' || item.status === 'PREPARING') && (
             <button
               type="button"
               role="menuitem"

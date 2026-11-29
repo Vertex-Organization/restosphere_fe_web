@@ -124,10 +124,11 @@ export function applyKitchenCommand(
       if (reason.length < 5)
         throw new KitchenError('INVALID', 'Nhập lý do từ chối ít nhất 5 ký tự.')
       if (reason.length > 200) throw new KitchenError('INVALID', 'Lý do tối đa 200 ký tự.')
+      const current = data.items.find((i) => i.id === command.itemId)
       const [item] = lockItems(
         data,
         [{ id: command.itemId, version: command.version }],
-        'SUBMITTED',
+        current?.status === 'PREPARING' ? 'PREPARING' : 'SUBMITTED',
       )
       const order = data.orders.find((o) => o.id === item.orderId)!
       item.status = 'REJECTED'

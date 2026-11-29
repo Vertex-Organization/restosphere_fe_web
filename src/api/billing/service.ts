@@ -401,6 +401,13 @@ export const cashierService: CashierService = {
         ).id
         summary = 'Đã tạo mã QR payOS'
         break
+      case 'close-zero':
+        await post(`cashier/bills/${id(command.billId)}/close-zero`, {
+          billVersion: command.billVersion,
+        })
+        ref = command.billId
+        summary = 'Đã đóng hóa đơn 0đ'
+        break
       case 'refresh-payment':
         await post(`payments/${id(command.paymentId)}/refresh`)
         ref = command.paymentId

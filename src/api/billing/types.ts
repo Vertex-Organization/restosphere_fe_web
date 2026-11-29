@@ -345,6 +345,7 @@ export type CashierCommand =
       idempotencyKey: string
     }
   | { type: 'create-payos-link'; billId: string; billVersion: number }
+  | { type: 'close-zero'; billId: string; billVersion: number }
   | { type: 'refresh-payment'; paymentId: string }
   | { type: 'cancel-payos-link'; billId: string }
   | { type: 'deposit-cash'; reservationId: string; tendered: number; idempotencyKey: string }

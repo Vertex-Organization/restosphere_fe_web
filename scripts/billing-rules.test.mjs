@@ -452,3 +452,40 @@ test('cancelling the pending payOS link frees the bill and keeps its discount', 
     /không có mã QR payOS đang chờ/,
   )
 })
+
+test('a 0đ bill is closed with close-zero and a bill that still has money due is refused', async () => {
+  const { sessionItems } = await import(moduleUrl('src/api/billing/selectors.ts'))
+  const { computeTotals } = await import(moduleUrl('src/api/billing/money.ts'))
+  const d = seed()
+  const bill = d.bills.find(
+    (b) =>
+      b.status === 'PAYMENT_REQUESTED' &&
+      !d.requests.some((r) => r.billId === b.id && r.status === 'PENDING') &&
+      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)),
+  )
+  assert.throws(
+    () => run(d, { type: 'close-zero', billId: bill.id, billVersion: bill.version }),
+    /0đ/,
+  )
+  bill.discount = {
+    mode: 'PERCENT',
+    value: 100,
+    reason: 'Mời khách',
+    appliedBy: cashier,
+    appliedAt: now.toISOString(),
+  }
+  bill.totals = computeTotals(sessionItems(d, bill.sessionId), bill.discount, d.config)
+  assert.equal(bill.totals.total, 0)
+  const next = run(d, { type: 'close-zero', billId: bill.id, billVersion: bill.version })
+  const closed = next.bills.find((b) => b.id === bill.id)
+  assert.equal(closed.status, 'PAID')
+  assert.ok(closed.paidAt)
+  assert.equal(
+    next.payments.filter((p) => p.billId === bill.id && p.status === 'SUCCEEDED').length,
+    0,
+  )
+  assert.throws(
+    () => run(next, { type: 'close-zero', billId: bill.id, billVersion: closed.version }),
+    /./,
+  )
+})

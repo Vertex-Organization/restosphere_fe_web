@@ -367,6 +367,19 @@ export function applyCashierCommand(
       return finish(data, `Đã tạo QR payOS ${formatVnd(payment.amount)}`, payment.id)
     }
 
+    case 'close-zero': {
+      requirePermission(actor, 'payments.create', 'Tài khoản không có quyền thu tiền.')
+      const view = findView(data, command.billId)
+      checkVersion(view.bill, command.billVersion)
+      const block = paymentBlock(data, view, actor)
+      if (block && block.code !== 'NOTHING_DUE') requirePayable(data, view, actor)
+      if (view.bill.status !== 'PAYMENT_REQUESTED' || view.remaining !== 0)
+        throw new CashierError('INVALID', 'Chỉ đóng hóa đơn khi số còn phải thu bằng 0đ.')
+      touch(view.bill, at, actor.id, 'Đóng hóa đơn 0đ, không cần thu tiền')
+      settleIfPaid(data, view.bill, at, actor.id)
+      return finish(data, `Đã đóng hóa đơn ${view.bill.code} · 0đ`, view.bill.id)
+    }
+
     case 'refresh-payment': {
       const { payment } = pendingPayos(data, command.paymentId)
       return finish(data, `${payment.code} vẫn đang chờ khách thanh toán`, payment.id)

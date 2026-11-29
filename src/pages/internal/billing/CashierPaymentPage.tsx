@@ -21,7 +21,7 @@ import {
 import { formatTime } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
-import { cashierPaths } from '../../../routes/cashierRouter'
+import { cashierPaths, navigate } from '../../../routes/cashierRouter'
 
 const METHODS: { id: PaymentMethod; icon: IconName; hint: string }[] = [
   { id: 'CASH', icon: 'cash', hint: 'Nhận tiền tại quầy' },
@@ -69,6 +69,8 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
     main = <PaymentResult payment={done} view={view} onContinue={() => setDoneId(null)} />
   } else if (bill.status === 'PAID') {
     main = <PaidPanel view={view} />
+  } else if (view.remaining === 0) {
+    main = <ZeroDuePanel data={data} view={view} user={user} />
   } else {
     main = (
       <>
@@ -178,6 +180,58 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
           )}
         </aside>
       </div>
+    </div>
+  )
+}
+
+function ZeroDuePanel({
+  data,
+  view,
+  user,
+}: {
+  data: CashierData
+  view: BillView
+  user: CashierStaff
+}) {
+  const { run, isPending } = useCashierSnapshot()
+  const [error, setError] = useState('')
+  const busy = isPending(`pay:${view.bill.id}`)
+  const block = paymentBlock(data, view, user)
+  const blocked = block && block.code !== 'NOTHING_DUE' ? block : null
+
+  const close = async () => {
+    if (busy || blocked) return
+    const outcome = await run(
+      { type: 'close-zero', billId: view.bill.id, billVersion: view.bill.version },
+      [`pay:${view.bill.id}`],
+    )
+    if (!outcome) return
+    if (!outcome.ok) return setError(outcome.error)
+    navigate(cashierPaths.receipt(view.bill.id))
+  }
+
+  return (
+    <div className="c-tender">
+      <p className="c-pay-due-sub">Hóa đơn 0đ, không cần thu tiền</p>
+      {blocked && (
+        <Alert tone="warning" icon="info">
+          {blocked.text}
+        </Alert>
+      )}
+      {error && (
+        <Alert tone="danger" icon="alert">
+          {error}
+        </Alert>
+      )}
+      <button
+        type="button"
+        className="k-btn k-btn--primary c-confirm"
+        disabled={busy || !!blocked}
+        aria-busy={busy}
+        onClick={() => void close()}
+      >
+        {busy ? 'Đang đóng…' : 'Đóng hóa đơn'}
+      </button>
     </div>
   )
 }
