@@ -40,13 +40,11 @@ export default function KitchenNotificationsPage() {
   const { groups, total, shown } = buildDayView(list, now, range, limit)
 
   const canOpen = (n: KitchenNotification) =>
-    (!!n.orderId && data.orders.some((o) => o.id === n.orderId)) || n.kind === 'MENU_REQUEST'
+    !!n.orderId && data.orders.some((o) => o.id === n.orderId)
 
   const open = (n: KitchenNotification) => {
     if (isUnread(n)) void run({ type: 'read-notifications', ids: [n.id] }, [`notif:${n.id}`])
-    if (n.orderId && data.orders.some((o) => o.id === n.orderId))
-      navigate(kitchenPaths.ticket(n.orderId))
-    else if (n.kind === 'MENU_REQUEST') navigate(kitchenPaths.menuStatus)
+    if (n.orderId && canOpen(n)) navigate(kitchenPaths.ticket(n.orderId))
   }
 
   const changeRange = (next: NotifyRange) => {

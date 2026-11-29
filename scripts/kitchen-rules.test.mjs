@@ -122,43 +122,18 @@ test('kitchen cannot reject PREPARING items and requires kitchen.items.update pe
   )
 })
 
-test('kitchen incident follows the shared schema and reaches manager and the order waiter', () => {
-  const d = seed()
-  const order = d.orders.find((o) => o.waiterId)
-  const next = run(d, {
-    type: 'report-incident',
-    input: {
-      type: 'OUT_OF_STOCK',
-      severity: 'HIGH',
-      description: 'Het nguyen lieu',
-      orderId: order.id,
-    },
-  })
-  const inc = next.incidents[0]
-  assert.equal(inc.reporterId, chef)
-  assert.ok(inc.title && inc.at && !('reportedBy' in inc))
-  assert.ok(next.outbox.some((m) => m.kind === 'INCIDENT' && m.audience === 'MANAGER'))
-  assert.ok(
-    next.outbox.some(
-      (m) => m.kind === 'INCIDENT' && m.audience === 'WAITER' && m.staffId === order.waiterId,
-    ),
-  )
-})
-test('head chef resolving a sous-chef menu request notifies with MENU_REQUEST and alerts waiters', () => {
+test('set-menu-status updates the dish directly and alerts waiters; others are forbidden', () => {
   const d = seed()
   const menu = d.menuItems.find((m) => m.status === 'AVAILABLE')
-  const asked = run(
-    d,
-    { type: 'request-menu-status', menuItemId: menu.id, status: 'SOLD_OUT' },
-    'NV011',
-  )
-  assert.ok(asked.outbox.some((m) => m.kind === 'MENU_REQUEST'))
-  const done = run(asked, { type: 'set-menu-status', menuItemId: menu.id, status: 'SOLD_OUT' })
-  assert.equal(done.menuRequests.find((r) => r.menuItemId === menu.id).status, 'APPROVED')
-  assert.ok(
-    done.notifications.some((n) => n.kind === 'MENU_REQUEST' && /đã được duyệt/.test(n.title)),
-  )
+  const command = { type: 'set-menu-status', menuItemId: menu.id, status: 'SOLD_OUT' }
+  assert.throws(() => run(d, command, 'NV011'), /không có quyền/)
+  assert.throws(() => run(d, { type: 'request-menu-status', menuItemId: menu.id }), /không thuộc/)
+  const done = run(d, command)
+  const updated = done.menuItems.find((m) => m.id === menu.id)
+  assert.equal(updated.status, 'SOLD_OUT')
+  assert.equal(updated.updatedBy, chef)
   assert.ok(done.outbox.some((m) => m.kind === 'MENU_AVAILABILITY' && m.audience === 'WAITER'))
+  assert.throws(() => run(done, command), /đã ở trạng thái/)
 })
 
 test('single dish start and complete produce a short toast with dish and table', async () => {
@@ -418,38 +393,6 @@ test('notification day view filters by range, groups by day and paginates', asyn
     ['Hôm nay', 'Hôm qua'],
   )
   assert.deepEqual(buildDayView([], base, 'today', 20), { groups: [], total: 0, shown: 0 })
-})
-
-test('quick report builds a medium-severity incident tied to the order and dish', async () => {
-  const { buildQuickReport, quickReportMessage, QUICK_REPORTS } = await import(
-    moduleUrl('src/api/kitchen/quickReport.ts')
-  )
-  assert.deepEqual(
-    QUICK_REPORTS.map((r) => r.type),
-    ['OUT_OF_STOCK', 'EQUIPMENT', 'NOTE_CLARIFICATION'],
-  )
-  const d = seed()
-  const item = d.items.find((i) => i.status === 'SUBMITTED')
-  const input = buildQuickReport('OUT_OF_STOCK', item, '  còn 1 phần  ')
-  assert.equal(input.severity, 'MEDIUM')
-  assert.equal(input.orderId, item.orderId)
-  assert.equal(input.itemId, item.id)
-  assert.equal(input.description, `Sắp hết nguyên liệu · ${item.name}: còn 1 phần`)
-  assert.equal(
-    buildQuickReport('EQUIPMENT', item, '').description,
-    `Thiết bị gặp sự cố · ${item.name}`,
-  )
-  assert.equal(buildQuickReport('EQUIPMENT', item, 'x'.repeat(900)).description.length, 500)
-  assert.equal(
-    quickReportMessage('NOTE_CLARIFICATION', 'Cua hấp'),
-    'Đã báo quản lý: Cần hỏi lại ghi chú · Cua hấp',
-  )
-  for (const type of QUICK_REPORTS.map((r) => r.type)) {
-    const next = run(d, { type: 'report-incident', input: buildQuickReport(type, item, '') })
-    assert.equal(next.incidents[0].type, type)
-    assert.equal(next.incidents[0].itemId, item.id)
-    assert.ok(next.outbox.some((m) => m.kind === 'INCIDENT' && m.audience === 'MANAGER'))
-  }
 })
 
 test('kitchen route no longer has an incidents page and old links land on the board', async () => {

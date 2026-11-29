@@ -10,7 +10,7 @@ import { hasPermission, staffName } from '../../../api/kitchen/rules'
 import { inStation, STATIONS, type StationId } from '../../../api/kitchen/stations'
 import type { MenuAvailability, MenuItem } from '../../../api/kitchen/types'
 import { DishPhoto } from '../../../components/kitchen/DishPhoto'
-import { formatTime, formatWhen, searchable } from '../../../components/kitchen/format'
+import { formatWhen, searchable } from '../../../components/kitchen/format'
 import { Icon } from '../../../components/kitchen/Icon'
 import { SegmentedFilter } from '../../../components/kitchen/SegmentedFilter'
 import { SelectMenu } from '../../../components/kitchen/SelectMenu'
@@ -45,9 +45,6 @@ export default function KitchenMenuStatusPage() {
   const setStatus = async (menu: MenuItem, status: 'AVAILABLE' | 'SOLD_OUT') => {
     setConfirming(null)
     await run({ type: 'set-menu-status', menuItemId: menu.id, status }, [`menu:${menu.id}`])
-  }
-  const request = (menu: MenuItem, status: 'AVAILABLE' | 'SOLD_OUT') => {
-    void run({ type: 'request-menu-status', menuItemId: menu.id, status }, [`menu:${menu.id}`])
   }
 
   const action = (menu: MenuItem) => {
@@ -103,17 +100,7 @@ export default function KitchenMenuStatusPage() {
         </button>
       )
     }
-    const pending = data.menuRequests.find(
-      (r) => r.menuItemId === menu.id && r.status === 'PENDING',
-    )
-    if (pending)
-      return <span className="k-muted">Đã gửi yêu cầu lúc {formatTime(pending.requestedAt)}</span>
-    const target = menu.status === 'AVAILABLE' ? 'SOLD_OUT' : 'AVAILABLE'
-    return (
-      <button type="button" className="k-btn" disabled={busy} onClick={() => request(menu, target)}>
-        {target === 'SOLD_OUT' ? 'Yêu cầu báo tạm hết' : 'Yêu cầu mở bán lại'}
-      </button>
-    )
+    return <span className="k-muted">Chỉ xem</span>
   }
 
   return (
@@ -122,7 +109,7 @@ export default function KitchenMenuStatusPage() {
         <Icon name="info" size={14} />
         {canEdit
           ? 'Bếp báo tạm hết hoặc mở bán lại. Giá và thực đơn do Quản lý quản lý.'
-          : 'Bạn chỉ xem được tình trạng món. Gửi yêu cầu để Bếp trưởng hoặc Quản lý ca cập nhật.'}
+          : 'Bạn chỉ xem được tình trạng món. Bếp trưởng hoặc Quản lý ca cập nhật tình trạng món.'}
       </p>
       <div className="k-toolbar">
         <label className="k-search">

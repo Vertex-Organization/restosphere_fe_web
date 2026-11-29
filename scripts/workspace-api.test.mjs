@@ -41,7 +41,6 @@ test('role services call their REST endpoints through the shared authenticated c
       'kitchen/items/start',
       'kitchen/items/complete',
       'kitchen/menu-items',
-      'kitchen/incidents',
       'kitchen/notifications',
     ],
     'src/api/billing/service.ts': [
@@ -64,5 +63,15 @@ test('role services call their REST endpoints through the shared authenticated c
     const source = fs.readFileSync(file, 'utf8')
     assert.match(source, /authenticatedRequest/, `${file} must use the authenticated client`)
     for (const path of paths) assert.ok(source.includes(path), `${file} must call ${path}`)
+  }
+})
+
+test('role services no longer call endpoints removed from the backend', () => {
+  const removed = {
+    'src/api/kitchen/service.ts': ['kitchen/incidents', 'kitchen/menu-requests'],
+  }
+  for (const [file, paths] of Object.entries(removed)) {
+    const source = fs.readFileSync(file, 'utf8')
+    for (const path of paths) assert.ok(!source.includes(path), `${file} must not call ${path}`)
   }
 })

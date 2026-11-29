@@ -1,11 +1,4 @@
-import type {
-  IncidentSeverity,
-  IncidentType,
-  MenuAvailability,
-  NotificationKind,
-  OrderItemStatus,
-  StaffRole,
-} from './types'
+import type { MenuAvailability, NotificationKind, OrderItemStatus, StaffRole } from './types'
 
 export const ITEM_STATUS_LABEL: Record<OrderItemStatus, string> = {
   DRAFT: 'Chưa gửi',
@@ -26,20 +19,6 @@ export const ROLE_LABEL: Record<StaffRole, string> = {
   MANAGER: 'Quản lý',
 }
 
-export const INCIDENT_TYPE_LABEL: Record<IncidentType, string> = {
-  OUT_OF_STOCK: 'Hết nguyên liệu',
-  EQUIPMENT: 'Thiết bị hỏng',
-  CANNOT_PREPARE: 'Không thể chế biến',
-  NOTE_CLARIFICATION: 'Cần xác nhận ghi chú',
-  OTHER: 'Sự cố khác',
-}
-
-export const SEVERITY_LABEL: Record<IncidentSeverity, string> = {
-  LOW: 'Thấp',
-  MEDIUM: 'Trung bình',
-  HIGH: 'Cao',
-}
-
 export const MENU_STATUS_LABEL: Record<MenuAvailability, string> = {
   AVAILABLE: 'Còn bán',
   SOLD_OUT: 'Tạm hết',
@@ -50,9 +29,7 @@ const KNOWN_NOTIFICATION_LABELS: Record<NotificationKind, string> = {
   NEW_ORDER: 'Đơn mới',
   ADD_ON: 'Gọi thêm món',
   CANCELLED: 'Món bị hủy',
-  INCIDENT_REPLY: 'Phản hồi sự cố',
   PRIORITY: 'Yêu cầu ưu tiên',
-  MENU_REQUEST: 'Yêu cầu thực đơn',
 }
 
 /** Kinds the backend adds later still get a label instead of `undefined`. */
@@ -69,8 +46,6 @@ const NOTIFICATION_TITLES: Record<string, string> = {
   ADD_ON: 'Gọi thêm món',
   CANCELLED: 'Món bị hủy',
   PRIORITY: 'Yêu cầu ưu tiên',
-  INCIDENT_REPLY: 'Sự cố đã được phản hồi',
-  MENU_REQUEST: 'Kết quả yêu cầu thực đơn',
   READY: 'Món đã xong',
   ITEM_REJECTED: 'Bếp từ chối món',
   PAYMENT_REQUEST: 'Yêu cầu thanh toán',

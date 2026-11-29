@@ -1,12 +1,10 @@
 import type {
-  Incident,
   KitchenData,
   KitchenNotification,
   KitchenOrder,
   KitchenOrderItem,
   MenuCategory,
   MenuItem,
-  OutboxMessage,
   SentItemStatus,
   StaffMember,
   StatusChange,
@@ -38,11 +36,7 @@ function createStaff(now: Date): StaffMember[] {
       role: 'KITCHEN',
       position: 'Bếp trưởng',
       shift,
-      permissions: [
-        'kitchen.items.update',
-        'kitchen.incidents.create',
-        'kitchen.menu.availability',
-      ],
+      permissions: ['kitchen.items.update', 'kitchen.menu.availability'],
     },
     {
       id: 'NV011',
@@ -51,7 +45,7 @@ function createStaff(now: Date): StaffMember[] {
       role: 'KITCHEN',
       position: 'Phụ bếp',
       shift,
-      permissions: ['kitchen.items.update', 'kitchen.incidents.create'],
+      permissions: ['kitchen.items.update'],
     },
     {
       id: 'NV002',
@@ -578,45 +572,6 @@ export function createSeedData(now: Date): KitchenData {
   })
   activeOrders.forEach((spec) => add(buildOrder(now, spec, menuItems)))
 
-  const incidents: Incident[] = [
-    {
-      id: 'inc-2',
-      code: 'SC-002',
-      type: 'OUT_OF_STOCK',
-      severity: 'HIGH',
-      title: 'Hết nguyên liệu',
-      orderId: 'o-K105',
-      itemId: 'i-K105-3',
-      description: 'Hết gà ta cho món Gà nướng muối ớt.',
-      reporterId: 'NV011',
-      at: ago(now, 11),
-      status: 'RESOLVED',
-      notifiedStaffIds: ['NV001', 'NV002'],
-      response: {
-        by: 'NV001',
-        at: ago(now, 10),
-        text: 'Đã hủy món, phục vụ báo khách đổi món. Món chuyển sang tạm hết.',
-      },
-    },
-    {
-      id: 'inc-1',
-      code: 'SC-001',
-      type: 'EQUIPMENT',
-      severity: 'MEDIUM',
-      title: 'Thiết bị hỏng',
-      description: 'Bếp nướng số 2 lửa không đều, nướng chậm hơn bình thường.',
-      reporterId: 'NV010',
-      at: ago(now, 52),
-      status: 'ACKNOWLEDGED',
-      notifiedStaffIds: ['NV001'],
-      response: {
-        by: 'NV001',
-        at: ago(now, 45),
-        text: 'Đã gọi kỹ thuật, tạm dùng bếp nướng số 1.',
-      },
-    },
-  ]
-
   const notifications: KitchenNotification[] = [
     {
       id: 'n-6',
@@ -654,45 +609,6 @@ export function createSeedData(now: Date): KitchenData {
       orderId: 'o-K105',
       readBy: ['NV010', 'NV011'],
     },
-    {
-      id: 'n-2',
-      kind: 'INCIDENT_REPLY',
-      title: 'Quản lý phản hồi sự cố SC-002',
-      body: 'Đã hủy món, phục vụ báo khách đổi món.',
-      at: ago(now, 10),
-      incidentId: 'inc-2',
-      readBy: ['NV010', 'NV011'],
-    },
-    {
-      id: 'n-1',
-      kind: 'INCIDENT_REPLY',
-      title: 'Quản lý phản hồi sự cố SC-001',
-      body: 'Đã gọi kỹ thuật, tạm dùng bếp nướng số 1.',
-      at: ago(now, 45),
-      incidentId: 'inc-1',
-      readBy: ['NV010', 'NV011'],
-    },
-  ]
-
-  const outbox: OutboxMessage[] = [
-    {
-      id: 'out-2',
-      kind: 'INCIDENT',
-      audience: 'WAITER',
-      staffId: 'NV002',
-      title: 'Sự cố SC-002: Hết nguyên liệu (Cao)',
-      body: 'Bàn A05 · #K105 · Gà nướng muối ớt — Hết gà ta cho món Gà nướng muối ớt.',
-      at: ago(now, 11),
-    },
-    {
-      id: 'out-1',
-      kind: 'INCIDENT',
-      audience: 'MANAGER',
-      staffId: 'NV001',
-      title: 'Sự cố SC-001: Thiết bị hỏng (Trung bình)',
-      body: 'Bếp nướng số 2 lửa không đều, nướng chậm hơn bình thường.',
-      at: ago(now, 52),
-    },
   ]
 
   return {
@@ -706,10 +622,8 @@ export function createSeedData(now: Date): KitchenData {
     items,
     menuCategories: categories,
     menuItems,
-    menuRequests: [],
-    incidents,
     notifications,
-    outbox,
+    outbox: [],
   }
 }
 
@@ -726,8 +640,6 @@ export function isValidKitchenData(value: unknown): value is KitchenData {
     data.items,
     data.menuCategories,
     data.menuItems,
-    data.menuRequests,
-    data.incidents,
     data.notifications,
     data.outbox,
   ]
@@ -767,18 +679,6 @@ export function isValidKitchenData(value: unknown): value is KitchenData {
       (s) => s && isString(s.id) && isString(s.name) && Array.isArray(s.permissions),
     ) &&
     data.menuItems!.every((m) => m && isString(m.id) && isString(m.name) && isString(m.status)) &&
-    data.notifications!.every((n) => n && isString(n.id) && Array.isArray(n.readBy)) &&
-    data.incidents!.every(
-      (i) =>
-        i &&
-        isString(i.id) &&
-        isString(i.code) &&
-        isString(i.title) &&
-        isString(i.reporterId) &&
-        isDate(i.at) &&
-        ['OPEN', 'ACKNOWLEDGED', 'RESOLVED'].includes(i.status) &&
-        (!i.response ||
-          (isString(i.response.by) && isDate(i.response.at) && isString(i.response.text))),
-    )
+    data.notifications!.every((n) => n && isString(n.id) && Array.isArray(n.readBy))
   )
 }

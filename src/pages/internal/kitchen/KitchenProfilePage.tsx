@@ -48,7 +48,7 @@ export default function KitchenProfilePage() {
           <dd>
             {hasPermission(me, 'kitchen.menu.availability')
               ? 'Được báo tạm hết / mở bán lại'
-              : 'Chỉ xem, gửi yêu cầu cập nhật'}
+              : 'Chỉ xem'}
           </dd>
         </dl>
       </section>

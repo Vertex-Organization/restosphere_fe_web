@@ -1,4 +1,4 @@
-/* Supporting kitchen screens: detail, history, incidents, menu, notifications, profile, login. */
+/* Supporting kitchen screens: detail, history, menu, notifications, profile, login. */
 
 .k-muted {
   color: var(--k-text-2);
@@ -925,8 +925,6 @@
   font-size: 12px;
   color: var(--k-warning-text);
 }
-
-/* Incidents */
 
 /* Notifications */
 .k-notifs {

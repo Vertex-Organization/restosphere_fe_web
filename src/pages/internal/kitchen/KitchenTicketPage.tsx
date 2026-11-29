@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { DishActionMenu } from '../../../components/kitchen/KitchenTicketCard'
-import { ReportManagerDialog } from '../../../components/kitchen/ReportManagerDialog'
 import {
   KitchenActionConfirmDialog,
   RejectItemDialog,
@@ -39,7 +38,6 @@ export default function KitchenTicketPage({ id }: { id: string }) {
   const { data, run, isPending, user } = useKitchenSnapshot()
   const now = useNow()
   const [rejectItem, setRejectItem] = useState<KitchenOrderItem | null>(null)
-  const [reportItem, setReportItem] = useState<KitchenOrderItem | null>(null)
   const [confirmAction, setConfirmAction] = useState<{
     action: KitchenItemAction
     items: KitchenOrderItem[]
@@ -127,7 +125,6 @@ export default function KitchenTicketPage({ id }: { id: string }) {
   return (
     <div className="k-page k-ticket-page">
       {rejectItem && <RejectItemDialog item={rejectItem} onClose={() => setRejectItem(null)} />}
-      {reportItem && <ReportManagerDialog item={reportItem} onClose={() => setReportItem(null)} />}
       {confirmAction && (
         <KitchenActionConfirmDialog
           action={confirmAction.action}
@@ -292,7 +289,6 @@ export default function KitchenTicketPage({ id }: { id: string }) {
                         item={item}
                         disabled={!allowed || isPending(item.id)}
                         onReject={setRejectItem}
-                        onReport={setReportItem}
                       />
                     </div>
                   </li>

@@ -10,7 +10,6 @@ import type { KitchenOrderItem } from '../../../api/kitchen/types'
 import { filterByStation, STATIONS, type StationId } from '../../../api/kitchen/stations'
 import { formatCount, localDayKey } from '../../../components/kitchen/format'
 import { KitchenBoardColumn } from '../../../components/kitchen/KitchenBoardColumn'
-import { ReportManagerDialog } from '../../../components/kitchen/ReportManagerDialog'
 import { StationMenu } from '../../../components/kitchen/StationMenu'
 import { RejectItemDialog } from '../../../components/kitchen/KitchenOrderItem'
 import { KitchenDishRow, KitchenReadyDishRow } from '../../../components/kitchen/KitchenTicketCard'
@@ -31,7 +30,6 @@ export default function KitchenBoardPage() {
   const { data, run, isPending, flashNew, station, setStation } = useKitchenSnapshot()
   const now = useNow()
   const [rejectItem, setRejectItem] = useState<KitchenOrderItem | null>(null)
-  const [reportItem, setReportItem] = useState<KitchenOrderItem | null>(null)
   const [lateOnly, setLateOnly] = useState(false)
   const [tab, setTab] = useState<BoardTab>(() =>
     filterActiveDishes(
@@ -101,7 +99,6 @@ export default function KitchenBoardPage() {
   return (
     <div className="k-board" data-tab={tab}>
       {rejectItem && <RejectItemDialog item={rejectItem} onClose={() => setRejectItem(null)} />}
-      {reportItem && <ReportManagerDialog item={reportItem} onClose={() => setReportItem(null)} />}
       <div className="k-board-bar">
         <StationMenu value={station} counts={stationCounts} onChange={setStation} />
         <div className="k-board-tabs" role="tablist" aria-label="Trạng thái món bếp">
@@ -169,7 +166,6 @@ export default function KitchenBoardPage() {
               onStart={start}
               onComplete={complete}
               onReject={setRejectItem}
-              onReport={setReportItem}
             />
           ))}
         </div>

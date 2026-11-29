@@ -5,10 +5,6 @@ import { itemActionSummary } from './rules'
 import { KitchenError } from './types'
 import type {
   CommandResult,
-  Incident,
-  IncidentSeverity,
-  IncidentStatus,
-  IncidentType,
   KitchenCommand,
   KitchenData,
   KitchenNotification,
@@ -16,7 +12,6 @@ import type {
   KitchenOrderItem,
   MenuAvailability,
   MenuItem,
-  MenuStatusRequest,
   NotificationKind,
   StaffMember,
 } from './types'
@@ -75,31 +70,6 @@ interface MenuItemDto {
   status: MenuAvailability
   updatedAt: string
 }
-interface MenuRequestDto {
-  id: string
-  menuItemId: string
-  requested: string
-  requestedBy: string
-  requestedAt: string
-  status: string
-  decidedAt?: string | null
-  decidedBy?: string | null
-}
-interface IncidentDto {
-  id: string
-  code: string
-  type: string
-  severity: string
-  status: string
-  title: string
-  description: string
-  orderId?: string | null
-  itemId?: string | null
-  reporterId: string
-  at: string
-  notifiedStaffIds?: string[] | null
-  response?: { by: string; at: string; text: string } | null
-}
 interface NotificationDto {
   id: string
   kind: string
@@ -110,13 +80,6 @@ interface NotificationDto {
   readBy?: string[] | null
 }
 
-const INCIDENT_TYPES: IncidentType[] = [
-  'OUT_OF_STOCK',
-  'EQUIPMENT',
-  'CANNOT_PREPARE',
-  'NOTE_CLARIFICATION',
-  'OTHER',
-]
 const MENU_AVAILABILITY: MenuAvailability[] = ['AVAILABLE', 'SOLD_OUT', 'DISCONTINUED']
 
 const orUndefined = <T>(value: T | null | undefined): T | undefined => value ?? undefined
@@ -132,51 +95,10 @@ function toMenuItem(dto: MenuItemDto): MenuItem {
   }
 }
 
-/** WITHDRAWN requests have no counterpart in the UI model and are dropped by the caller. */
-function toMenuRequest(dto: MenuRequestDto): MenuStatusRequest | null {
-  if (dto.status !== 'PENDING' && dto.status !== 'APPROVED' && dto.status !== 'REJECTED')
-    return null
-  return {
-    id: dto.id,
-    menuItemId: dto.menuItemId,
-    requested: dto.requested === 'AVAILABLE' ? 'AVAILABLE' : 'SOLD_OUT',
-    requestedBy: dto.requestedBy,
-    requestedAt: dto.requestedAt,
-    status: dto.status,
-    ...(dto.decidedAt ? { decidedAt: dto.decidedAt } : {}),
-    ...(dto.decidedBy ? { decidedBy: dto.decidedBy } : {}),
-  }
-}
-
-function toIncident(dto: IncidentDto): Incident {
-  const type = INCIDENT_TYPES.find((value) => value === dto.type) ?? 'OTHER'
-  const severity: IncidentSeverity =
-    dto.severity === 'LOW' || dto.severity === 'MEDIUM' ? dto.severity : 'HIGH' // CRITICAL -> HIGH
-  const status: IncidentStatus =
-    dto.status === 'OPEN' || dto.status === 'ACKNOWLEDGED' ? dto.status : 'RESOLVED' // CLOSED -> RESOLVED
-  return {
-    id: dto.id,
-    code: dto.code,
-    type,
-    severity,
-    title: dto.title,
-    description: dto.description ?? '',
-    ...(dto.orderId ? { orderId: dto.orderId } : {}),
-    ...(dto.itemId ? { itemId: dto.itemId } : {}),
-    reporterId: dto.reporterId,
-    at: dto.at,
-    status,
-    notifiedStaffIds: dto.notifiedStaffIds ?? [],
-    ...(dto.response ? { response: dto.response } : {}),
-  }
-}
-
 function toNotification(dto: NotificationDto): KitchenNotification {
   return {
     id: dto.id,
-    // REQUEST_DECIDED (manager approved/rejected a menu request) is shown as MENU_REQUEST;
-    // other unknown kinds pass through and get the fallback label.
-    kind: (dto.kind === 'REQUEST_DECIDED' ? 'MENU_REQUEST' : dto.kind) as NotificationKind,
+    kind: dto.kind as NotificationKind,
     title: dto.title,
     body: dto.body,
     at: dto.at,
@@ -186,12 +108,10 @@ function toNotification(dto: NotificationDto): KitchenNotification {
 }
 
 async function load(): Promise<KitchenData> {
-  const [snapshot, dtos, menuItems, menuRequests, incidents, notifications] = await Promise.all([
+  const [snapshot, dtos, menuItems, notifications] = await Promise.all([
     call(authenticatedRequest<KitchenData>('workspaces/kitchen')),
     call(authenticatedRequest<KitchenOrderDto[]>('kitchen/orders')),
     call(authenticatedRequest<MenuItemDto[] | null>('kitchen/menu-items')),
-    call(authenticatedRequest<MenuRequestDto[] | null>('kitchen/menu-requests')),
-    call(authenticatedRequest<IncidentDto[] | null>('kitchen/incidents')),
     call(authenticatedRequest<NotificationDto[] | null>('kitchen/notifications')),
   ])
   const orders: KitchenOrder[] = []
@@ -205,8 +125,6 @@ async function load(): Promise<KitchenData> {
     orders,
     items,
     menuItems: (menuItems ?? []).map(toMenuItem),
-    menuRequests: (menuRequests ?? []).flatMap((dto) => toMenuRequest(dto) ?? []),
-    incidents: (incidents ?? []).map(toIncident),
     notifications: (notifications ?? []).map(toNotification),
   }
 }
@@ -232,15 +150,6 @@ export const kitchenService: KitchenService = {
         status: command.status,
       })
       summary = 'Đã cập nhật trạng thái món'
-    } else if (command.type === 'request-menu-status') {
-      await post('kitchen/menu-requests', {
-        menuItemId: command.menuItemId,
-        status: command.status,
-      })
-      summary = 'Đã gửi yêu cầu đổi trạng thái món'
-    } else if (command.type === 'report-incident') {
-      await post('kitchen/incidents', command.input)
-      summary = 'Đã báo cáo sự cố'
     } else {
       await post('kitchen/notifications/read', command.ids ? { ids: command.ids } : {})
       summary = 'Đã đánh dấu đã đọc'

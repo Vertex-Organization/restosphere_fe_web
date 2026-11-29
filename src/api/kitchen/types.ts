@@ -4,8 +4,7 @@
 
 export type StaffRole = 'KITCHEN' | 'WAITER' | 'RECEPTIONIST' | 'CASHIER' | 'MANAGER'
 
-export type KitchenPermission =
-  'kitchen.items.update' | 'kitchen.incidents.create' | 'kitchen.menu.availability'
+export type KitchenPermission = 'kitchen.items.update' | 'kitchen.menu.availability'
 
 export interface StaffMember {
   id: string
@@ -89,41 +88,7 @@ export interface MenuItem {
   updatedBy?: string
 }
 
-export interface MenuStatusRequest {
-  id: string
-  menuItemId: string
-  requested: 'AVAILABLE' | 'SOLD_OUT'
-  requestedBy: string
-  requestedAt: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
-  decidedAt?: string
-  decidedBy?: string
-}
-
-export type IncidentType =
-  'OUT_OF_STOCK' | 'EQUIPMENT' | 'CANNOT_PREPARE' | 'NOTE_CLARIFICATION' | 'OTHER'
-export type IncidentSeverity = 'LOW' | 'MEDIUM' | 'HIGH'
-export type IncidentStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'
-
-export interface Incident {
-  id: string
-  code: string
-  type: IncidentType
-  severity: IncidentSeverity
-  title: string
-  description: string
-  orderId?: string
-  itemId?: string
-  reporterId: string
-  at: string
-  status: IncidentStatus
-  /** Who was told about it; the kitchen cannot cancel items from here. */
-  notifiedStaffIds: string[]
-  response?: { by: string; at: string; text: string }
-}
-
-export type NotificationKind =
-  'NEW_ORDER' | 'ADD_ON' | 'CANCELLED' | 'INCIDENT_REPLY' | 'PRIORITY' | 'MENU_REQUEST'
+export type NotificationKind = 'NEW_ORDER' | 'ADD_ON' | 'CANCELLED' | 'PRIORITY'
 
 export interface KitchenNotification {
   id: string
@@ -132,7 +97,6 @@ export interface KitchenNotification {
   body: string
   at: string
   orderId?: string
-  incidentId?: string
   /** Read state is per kitchen employee. */
   readBy: string[]
 }
@@ -161,8 +125,6 @@ export interface KitchenData {
   items: KitchenOrderItem[]
   menuCategories: MenuCategory[]
   menuItems: MenuItem[]
-  menuRequests: MenuStatusRequest[]
-  incidents: Incident[]
   notifications: KitchenNotification[]
   outbox: OutboxMessage[]
 }
@@ -172,23 +134,13 @@ export interface ItemRef {
   version: number
 }
 
-export interface IncidentInput {
-  type: IncidentType
-  severity: IncidentSeverity
-  description: string
-  orderId?: string
-  itemId?: string
-}
-
 /** Everything a kitchen employee can ask the system to do. There is
  * deliberately no command that marks an item SERVED. */
 export type KitchenCommand =
   | { type: 'start'; items: ItemRef[] }
   | { type: 'complete'; items: ItemRef[] }
   | { type: 'reject'; itemId: string; version: number; reason: string }
-  | { type: 'report-incident'; input: IncidentInput }
   | { type: 'set-menu-status'; menuItemId: string; status: 'AVAILABLE' | 'SOLD_OUT' }
-  | { type: 'request-menu-status'; menuItemId: string; status: 'AVAILABLE' | 'SOLD_OUT' }
   | { type: 'read-notifications'; ids?: string[] }
 
 export interface CommandResult {

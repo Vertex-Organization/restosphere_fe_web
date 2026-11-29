@@ -11,8 +11,6 @@ const SHORT_KIND_LABEL: Record<NotificationKind, string> = {
   ADD_ON: 'Gọi thêm',
   CANCELLED: 'Hủy món',
   PRIORITY: 'Ưu tiên',
-  INCIDENT_REPLY: 'Phản hồi',
-  MENU_REQUEST: 'Thực đơn',
 }
 
 export function notificationKindShort(kind: string) {

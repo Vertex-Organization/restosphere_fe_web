@@ -17,19 +17,16 @@ interface RowProps {
   onStart: (item: Item) => void
   onComplete: (item: Item) => void
   onReject: (item: Item) => void
-  onReport: (item: Item) => void
 }
 
 export function DishActionMenu({
   item,
   disabled,
   onReject,
-  onReport,
 }: {
   item: Item
   disabled: boolean
   onReject: (item: Item) => void
-  onReport: (item: Item) => void
 }) {
   const [place, setPlace] = useState<CSSProperties | null>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -74,6 +71,8 @@ export function DishActionMenu({
     )
   }
 
+  if (item.status !== 'SUBMITTED') return null
+
   return (
     <>
       <button
@@ -89,30 +88,17 @@ export function DishActionMenu({
       </button>
       {place && (
         <div ref={menu} className="k-dish-menu" role="menu" style={place}>
-          {item.status === 'SUBMITTED' && (
-            <button
-              type="button"
-              role="menuitem"
-              className="k-dish-menu-item k-dish-menu-item--danger"
-              disabled={disabled}
-              onClick={() => {
-                close()
-                onReject(item)
-              }}
-            >
-              Từ chối món
-            </button>
-          )}
           <button
             type="button"
             role="menuitem"
-            className="k-dish-menu-item"
+            className="k-dish-menu-item k-dish-menu-item--danger"
+            disabled={disabled}
             onClick={() => {
               close()
-              onReport(item)
+              onReject(item)
             }}
           >
-            Báo quản lý
+            Từ chối món
           </button>
         </div>
       )}
@@ -121,15 +107,7 @@ export function DishActionMenu({
 }
 
 /** One dish per row: what, where, how long it has waited, and what to do next. */
-export function KitchenDishRow({
-  dish,
-  data,
-  isPending,
-  onStart,
-  onComplete,
-  onReject,
-  onReport,
-}: RowProps) {
+export function KitchenDishRow({ dish, data, isPending, onStart, onComplete, onReject }: RowProps) {
   const { item, order } = dish
   const pending = isPending(item.id)
   const note = item.note || order.priority?.reason
@@ -201,7 +179,7 @@ export function KitchenDishRow({
             Hoàn thành
           </button>
         )}
-        <DishActionMenu item={item} disabled={pending} onReject={onReject} onReport={onReport} />
+        <DishActionMenu item={item} disabled={pending} onReject={onReject} />
       </div>
     </article>
   )

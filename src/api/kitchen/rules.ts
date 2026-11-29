@@ -1,8 +1,7 @@
-import { INCIDENT_TYPE_LABEL, ITEM_STATUS_LABEL, MENU_STATUS_LABEL, SEVERITY_LABEL } from './labels'
+import { ITEM_STATUS_LABEL, MENU_STATUS_LABEL } from './labels'
 import {
   KitchenError,
   type CommandResult,
-  type IncidentType,
   type ItemRef,
   type KitchenCommand,
   type KitchenData,
@@ -89,8 +88,6 @@ function finish(data: KitchenData, summary: string): CommandResult {
   return { data, summary }
 }
 
-const WAITER_INCIDENTS: IncidentType[] = ['OUT_OF_STOCK', 'CANNOT_PREPARE', 'NOTE_CLARIFICATION']
-
 export function applyKitchenCommand(
   current: KitchenData,
   actorId: string,
@@ -167,76 +164,9 @@ export function applyKitchenCommand(
       )
     }
 
-    case 'report-incident': {
-      requirePermission(actor, 'kitchen.incidents.create')
-      const { input } = command
-      if (!(input.type in INCIDENT_TYPE_LABEL))
-        throw new KitchenError('INVALID', 'Chọn loại sự cố.')
-      if (!(input.severity in SEVERITY_LABEL)) throw new KitchenError('INVALID', 'Chọn mức độ.')
-      const description = input.description.trim()
-      if (description.length < 5) throw new KitchenError('INVALID', 'Mô tả cần ít nhất 5 ký tự.')
-      if (description.length > 500) throw new KitchenError('INVALID', 'Mô tả tối đa 500 ký tự.')
-      const order = input.orderId ? data.orders.find((o) => o.id === input.orderId) : undefined
-      if (input.orderId && !order)
-        throw new KitchenError('NOT_FOUND', 'Không tìm thấy phiếu liên quan.')
-      const item = input.itemId
-        ? data.items.find((i) => i.id === input.itemId && i.orderId === order?.id)
-        : undefined
-      if (input.itemId && !item) throw new KitchenError('INVALID', 'Món không thuộc phiếu đã chọn.')
-
-      const recipients = data.staff.filter((s) => s.role === 'MANAGER')
-      const waiter =
-        order && WAITER_INCIDENTS.includes(input.type)
-          ? data.staff.find((s) => s.id === order.waiterId)
-          : undefined
-      if (waiter) recipients.push(waiter)
-
-      const number =
-        data.incidents.reduce(
-          (max, i) => Math.max(max, Number(i.code.replace(/\D/g, '')) || 0),
-          0,
-        ) + 1
-      const code = `SC-${String(number).padStart(3, '0')}`
-      data.incidents.unshift({
-        id: makeId(data, 'inc'),
-        code,
-        type: input.type,
-        severity: input.severity,
-        title: INCIDENT_TYPE_LABEL[input.type],
-        description,
-        orderId: order?.id,
-        itemId: item?.id,
-        reporterId: actor.id,
-        at: at,
-        status: 'OPEN',
-        notifiedStaffIds: recipients.map((r) => r.id),
-      })
-      const context = order
-        ? `Bàn ${order.tableCode} · #${order.code}${item ? ` · ${item.name}` : ''} — `
-        : ''
-      for (const recipient of recipients) {
-        data.outbox.unshift({
-          id: makeId(data, 'out'),
-          kind: 'INCIDENT',
-          audience: recipient.role,
-          staffId: recipient.id,
-          at,
-          title: `Sự cố ${code}: ${INCIDENT_TYPE_LABEL[input.type]} (${SEVERITY_LABEL[input.severity]})`,
-          body: `${context}${description}`,
-        })
-      }
-      const told = recipients.map((r) =>
-        r.role === 'MANAGER' ? 'Quản lý ca' : `phục vụ ${r.name}`,
-      )
-      return finish(
-        data,
-        `Đã ghi nhận sự cố ${code}${told.length ? ` · đã báo ${told.join(', ')}` : ''}`,
-      )
-    }
-
     case 'set-menu-status': {
       if (!hasPermission(actor, 'kitchen.menu.availability')) {
-        throw new KitchenError('FORBIDDEN', 'Bạn chỉ có thể gửi yêu cầu cập nhật tình trạng món.')
+        throw new KitchenError('FORBIDDEN', 'Bạn không có quyền cập nhật tình trạng món.')
       }
       const menu = data.menuItems.find((m) => m.id === command.menuItemId)
       if (!menu) throw new KitchenError('NOT_FOUND', 'Không tìm thấy món trong thực đơn.')
@@ -254,20 +184,6 @@ export function applyKitchenCommand(
       menu.status = command.status
       menu.updatedAt = at
       menu.updatedBy = actor.id
-      for (const request of data.menuRequests) {
-        if (request.menuItemId !== menu.id || request.status !== 'PENDING') continue
-        request.status = request.requested === command.status ? 'APPROVED' : 'REJECTED'
-        request.decidedAt = at
-        request.decidedBy = actor.id
-        data.notifications.unshift({
-          id: makeId(data, 'n-'),
-          kind: 'MENU_REQUEST',
-          at,
-          readBy: [],
-          title: `Yêu cầu ${request.requested === 'SOLD_OUT' ? 'báo tạm hết' : 'mở bán lại'} ${menu.name} ${request.status === 'APPROVED' ? 'đã được duyệt' : 'bị từ chối'}`,
-          body: `Xử lý bởi ${actor.name}`,
-        })
-      }
       data.outbox.unshift({
         id: makeId(data, 'out'),
         kind: 'MENU_AVAILABILITY',
@@ -278,52 +194,6 @@ export function applyKitchenCommand(
         body: `Cập nhật bởi ${actor.name}`,
       })
       return finish(data, `${menu.name}: ${MENU_STATUS_LABEL[command.status]}`)
-    }
-
-    case 'request-menu-status': {
-      if (hasPermission(actor, 'kitchen.menu.availability')) {
-        throw new KitchenError('INVALID', 'Bạn có quyền cập nhật trực tiếp tình trạng món.')
-      }
-      const menu = data.menuItems.find((m) => m.id === command.menuItemId)
-      if (!menu) throw new KitchenError('NOT_FOUND', 'Không tìm thấy món trong thực đơn.')
-      if (menu.status === 'DISCONTINUED')
-        throw new KitchenError(
-          'INVALID',
-          'Món đã ngừng bán. Thực đơn do Quản lý (Manager) quản lý.',
-        )
-      if (menu.status === command.status) {
-        throw new KitchenError(
-          'CONFLICT',
-          `${menu.name} đã ở trạng thái ${MENU_STATUS_LABEL[menu.status]}.`,
-        )
-      }
-      if (data.menuRequests.some((r) => r.menuItemId === menu.id && r.status === 'PENDING')) {
-        throw new KitchenError('CONFLICT', `Đã có yêu cầu cho ${menu.name} đang chờ duyệt.`)
-      }
-      data.menuRequests.unshift({
-        id: makeId(data, 'req'),
-        menuItemId: menu.id,
-        requested: command.status,
-        requestedBy: actor.id,
-        requestedAt: at,
-        status: 'PENDING',
-      })
-      const verb = command.status === 'SOLD_OUT' ? 'báo tạm hết' : 'mở bán lại'
-      const approvers = data.staff.filter(
-        (s) => s.role === 'MANAGER' || hasPermission(s, 'kitchen.menu.availability'),
-      )
-      for (const approver of approvers) {
-        data.outbox.unshift({
-          id: makeId(data, 'out'),
-          kind: 'MENU_REQUEST',
-          audience: approver.role,
-          staffId: approver.id,
-          at,
-          title: `Yêu cầu ${verb}: ${menu.name}`,
-          body: `Gửi bởi ${actor.name}`,
-        })
-      }
-      return finish(data, `Đã gửi yêu cầu ${verb} ${menu.name}`)
     }
 
     case 'read-notifications': {
