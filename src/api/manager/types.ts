@@ -131,7 +131,7 @@ export interface MenuItem {
   image: string
   description: string
   status: 'AVAILABLE' | 'SOLD_OUT' | 'DISCONTINUED'
-  unit?: 'portion' | 'kg'
+  unit?: 'portion' | 'glass' | 'bottle'
   updatedAt: string
 }
 export type ApprovalType =

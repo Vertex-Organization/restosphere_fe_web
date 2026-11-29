@@ -1,7 +1,7 @@
 import type { Dish, Localized } from '../../../../api/menu/types'
 import type { Language } from '../siteData'
 
-/** Pre-ordered dishes: dish id → portions (or kg for per-kg seafood). */
+/** Pre-ordered dishes: dish id → quantity. */
 export type Cart = Record<string, number>
 
 export interface PartySet {
@@ -18,9 +18,6 @@ export interface PartySet {
 // No party-set endpoint exists; individual dishes come from the server catalog.
 export const PARTY_SETS: PartySet[] = []
 
-/** Per-kg seafood is ordered in half kilograms, everything else per portion. */
-export const stepOf = (dish: Dish) => (dish.unit === 'kg' ? 0.5 : 1)
-
 export function cartTotal(cart: Cart, dishes: Dish[]) {
   return dishes.reduce((sum, dish) => sum + (cart[dish.id] ?? 0) * dish.price, 0)
 }
@@ -31,8 +28,6 @@ export function cartCount(cart: Cart) {
 
 /**
  * Estimates how many people the current food dishes in the cart can serve.
- * For `kg` dishes, `serves` in mockData is defined for a standard ~2kg order,
- * so we scale proportionally by quantity / 2.
  */
 export function cartGuestCoverage(cart: Cart, dishes: Dish[]): [number, number] {
   let minTotal = 0
@@ -40,9 +35,8 @@ export function cartGuestCoverage(cart: Cart, dishes: Dish[]): [number, number] 
   for (const dish of dishes) {
     const qty = cart[dish.id]
     if (!qty || !dish.serves) continue
-    const factor = dish.unit === 'kg' ? qty / 2 : qty
-    minTotal += dish.serves[0] * factor
-    maxTotal += dish.serves[1] * factor
+    minTotal += dish.serves[0] * qty
+    maxTotal += dish.serves[1] * qty
   }
   // A typical party guest eats across ~2.5 shared dishes.
   return [Math.max(0, Math.round(minTotal / 2.2)), Math.max(0, Math.round(maxTotal / 2))]
@@ -67,18 +61,12 @@ const money = {
 }
 export const formatMoney = (value: number, language: Language) => money[language].format(value)
 
-/** "1,5 kg" for per-kg seafood, a plain count for everything else. */
-export function formatQuantity(dish: Dish, quantity: number, language: Language) {
-  const n = quantity.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-GB')
-  return dish.unit === 'kg' ? `${n} kg` : n
-}
-
 export const BOOKING_COPY = {
   vi: {
     eyebrow: 'Đặt món trước',
     menuTitle: 'Chọn món cho bàn tiệc',
     menuIntro:
-      'Chọn nhanh gói thực đơn gợi ý hoặc tự chọn từng món để bếp chuẩn bị chu đáo trước khi bạn đến. Hải sản tính theo kg được đặt theo nửa ký và cân thực tế tại bàn.',
+      'Chọn nhanh gói thực đơn gợi ý hoặc tự chọn từng món để bếp chuẩn bị chu đáo trước khi bạn đến.',
     setsEyebrow: 'Gợi ý nhanh theo quy mô bàn',
     setsTitle: 'Combo bàn tiệc gợi ý',
     setDishCount: (n: number) => `${n} món`,
@@ -147,8 +135,7 @@ export const BOOKING_COPY = {
     coverageLow: (guests: number) =>
       `Định lượng món hiện tại hơi ít so với bàn ${guests} khách — bạn có thể chọn thêm món dùng chung.`,
     estimatePerGuest: 'Trung bình mỗi khách',
-    estimateNote:
-      'Giá tạm tính chưa gồm phụ thu dịch vụ; hải sản tính theo kg sẽ được cân thực tế tại bàn.',
+    estimateNote: 'Giá tạm tính chưa gồm phụ thu dịch vụ.',
     clearCart: 'Xóa tất cả món',
     submit: 'Hoàn tất yêu cầu đặt tiệc',
     submitting: 'Đang gửi yêu cầu…',
@@ -172,7 +159,7 @@ export const BOOKING_COPY = {
     eyebrow: 'Pre-order Menu',
     menuTitle: 'Curate dishes for your table',
     menuIntro:
-      'Start with a curated party set or hand-pick dishes and quantities so our kitchen is ready when you arrive. Live seafood per kg is ordered in half-kilo steps and weighed at your table.',
+      'Start with a curated party set or hand-pick dishes and quantities so our kitchen is ready when you arrive.',
     setsEyebrow: 'Quick sets by party size',
     setsTitle: 'Curated Party Set Menus',
     setDishCount: (n: number) => `${n} ${n === 1 ? 'dish' : 'dishes'}`,
@@ -242,8 +229,7 @@ export const BOOKING_COPY = {
     coverageLow: (guests: number) =>
       `Current portions may be light for ${guests} guests — consider adding another sharing dish.`,
     estimatePerGuest: 'Estimated per guest',
-    estimateNote:
-      'Estimate excludes service charges; live seafood priced per kg is billed by actual weight at the table.',
+    estimateNote: 'Estimate excludes service charges.',
     clearCart: 'Clear all dishes',
     submit: 'Confirm booking request',
     submitting: 'Sending request…',

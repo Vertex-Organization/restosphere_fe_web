@@ -117,7 +117,7 @@ interface ItemDto {
   description: string | null
   imageUrl: string | null
   status: MenuItem['status']
-  unit: 'portion' | 'kg'
+  unit: 'portion' | 'glass' | 'bottle'
   updatedAt: string
 }
 
@@ -272,7 +272,6 @@ interface OrderItemDto {
   id: string
   menuItemId: string
   name: string
-  unit: 'portion' | 'kg'
   quantity: number | string
   unitPrice: number | string
   status: OrderItem['status']

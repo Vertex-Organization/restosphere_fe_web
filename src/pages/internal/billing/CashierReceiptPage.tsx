@@ -4,7 +4,7 @@ import { formatAmount, formatVnd, isBillable } from '../../../api/billing/money'
 import { billView, hasPermission, staffName } from '../../../api/billing/selectors'
 import { Icon } from '../../../components/billing/Icon'
 import { QrCode } from '../../../components/billing/QrCode'
-import { formatDate, formatTime, quantityLabel } from '../../../components/kitchen/format'
+import { formatDate, formatTime } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
 import { useNow } from '../../../hooks/kitchen/useNow'
@@ -49,10 +49,7 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
   }
 
   // Same dish at the same price from several rounds prints as one line.
-  const lines = new Map<
-    string,
-    { name: string; quantity: number; unit?: string; unitPrice: number }
-  >()
+  const lines = new Map<string, { name: string; quantity: number; unitPrice: number }>()
   for (const item of view.items) {
     if (!isBillable(item)) continue
     const key = `${item.menuItemId}:${item.unitPrice}`
@@ -62,7 +59,6 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
       lines.set(key, {
         name: item.name,
         quantity: item.quantity,
-        unit: item.unit,
         unitPrice: item.unitPrice,
       })
   }
@@ -146,7 +142,7 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
             <li key={`${line.name}:${line.unitPrice}`}>
               <span className="c-r-item">{line.name}</span>
               <span className="c-r-calc">
-                {quantityLabel(line.quantity, line.unit)} × {formatAmount(line.unitPrice)}
+                {line.quantity} × {formatAmount(line.unitPrice)}
               </span>
               <span className="c-r-amt">{formatAmount(line.quantity * line.unitPrice)}</span>
             </li>

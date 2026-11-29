@@ -11,10 +11,8 @@ import {
   cartCount,
   cartTotal,
   formatMoney,
-  formatQuantity,
   isSetApplied,
   PARTY_SETS,
-  stepOf,
   type Cart,
   type PartySet,
 } from './bookingCopy'
@@ -329,7 +327,7 @@ function PartySetCard({
                 )}
               </span>
               <span className="bk-set-preview-name">{dish.name[language]}</span>
-              <strong className="bk-set-preview-qty">×{formatQuantity(dish, qty, language)}</strong>
+              <strong className="bk-set-preview-qty">×{qty}</strong>
             </li>
           ))}
         </ul>
@@ -454,7 +452,7 @@ function PartySetDialog({
                   </span>
 
                   <span className="bk-set-dialog-qty">
-                    <em>× {formatQuantity(dish, qty, language)}</em>
+                    <em>× {qty}</em>
                     <strong>{formatMoney(dish.price * qty, language)}</strong>
                   </span>
                 </li>
@@ -494,7 +492,6 @@ type PreorderCardProps = {
 function PreorderCard({ dish, quantity, onChange, onOpen, language }: PreorderCardProps) {
   const t = BOOKING_COPY[language]
   const soldOut = dish.status === 'SOLD_OUT'
-  const step = stepOf(dish)
   const name = dish.name[language]
   const primaryTag = dish.tags.includes('signature') ? 'signature' : dish.tags[0]
 
@@ -522,7 +519,7 @@ function PreorderCard({ dish, quantity, onChange, onOpen, language }: PreorderCa
           )}
           {quantity > 0 && (
             <span className="bk-card-qty-badge" aria-hidden="true">
-              ✓ {formatQuantity(dish, quantity, language)}
+              ✓ {quantity}
             </span>
           )}
         </span>
@@ -552,22 +549,22 @@ function PreorderCard({ dish, quantity, onChange, onOpen, language }: PreorderCa
             <span className="bk-stepper">
               <button
                 type="button"
-                onClick={() => onChange(dish.id, quantity - step)}
+                onClick={() => onChange(dish.id, quantity - 1)}
                 aria-label={`${t.remove}: ${name}`}
               >
                 −
               </button>
-              <output aria-live="polite">{formatQuantity(dish, quantity, language)}</output>
+              <output aria-live="polite">{quantity}</output>
               <button
                 type="button"
-                onClick={() => onChange(dish.id, quantity + step)}
+                onClick={() => onChange(dish.id, quantity + 1)}
                 aria-label={`${t.add}: ${name}`}
               >
                 +
               </button>
             </span>
           ) : (
-            <button type="button" className="bk-add" onClick={() => onChange(dish.id, step)}>
+            <button type="button" className="bk-add" onClick={() => onChange(dish.id, 1)}>
               + {t.add}
             </button>
           )}

@@ -27,8 +27,10 @@ import { managerService } from '../../api/manager/service'
 
 const UNIT_OPTIONS = [
   { value: 'portion', label: 'Theo phần' },
-  { value: 'kg', label: 'Theo kg' },
+  { value: 'glass', label: 'Theo ly' },
+  { value: 'bottle', label: 'Theo chai' },
 ]
+const UNIT_SUFFIX = { portion: '', glass: '/ly', bottle: '/chai' }
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -217,7 +219,7 @@ export default function MenuPage() {
               <td>{d.categories.find((c) => c.id === m.categoryId)?.name}</td>
               <td className="m-num">
                 {money(m.price)}
-                {m.unit === 'kg' && '/kg'}
+                {UNIT_SUFFIX[m.unit ?? 'portion']}
               </td>
               <td>
                 <Status value={m.status} label={m.status === 'AVAILABLE' ? 'Còn bán' : undefined} />
@@ -305,7 +307,7 @@ export default function MenuPage() {
                 image: editing.item.image,
                 description: String(v.description),
                 status: v.status as MenuItem['status'],
-                unit: v.unit === 'kg' ? 'kg' : 'portion',
+                unit: v.unit === 'glass' || v.unit === 'bottle' ? v.unit : 'portion',
               },
             })
           }}
