@@ -24,7 +24,6 @@ const permissions: Record<ManagerCommand['type'], Permission | null> = {
   'category.save': 'menu.manage',
   'category.delete': 'menu.manage',
   'approval.decide': 'approvals.decide',
-  'incident.update': 'incidents.manage',
   'notification.read': null,
 }
 // Same default as the staff app's reservation settings (Admin `bufferMinutes`); copied, not imported across apps.
@@ -411,63 +410,6 @@ export function applyManagerCommand(
       })
       entityId = a.id
       text = `${command.approve ? 'Phê duyệt' : 'Từ chối'} ${a.code}. ${a.decisionNote}`
-      break
-    }
-    case 'incident.update': {
-      const incident = data.incidents.find((i) => i.id === command.id)
-      requireValue(incident, 'Không tìm thấy sự cố.')
-      requireValue(incident.status !== 'RESOLVED', 'Sự cố đã đóng, không thể chỉnh sửa.')
-      if (command.assigneeId) {
-        requireValue(
-          data.employees.some((e) => e.id === command.assigneeId && e.status === 'ACTIVE'),
-          'Chọn người xử lý đang làm việc.',
-          'assigneeId',
-        )
-        incident.assigneeId = command.assigneeId
-      }
-      requireValue(
-        ['OPEN', 'ACKNOWLEDGED', 'RESOLVED'].includes(command.status),
-        'Chọn trạng thái hợp lệ.',
-        'status',
-      )
-      if (command.status === 'RESOLVED') {
-        requireValue(
-          data.employees.some((e) => e.id === incident.assigneeId && e.status === 'ACTIVE'),
-          'Chọn người xử lý đang làm việc.',
-          'assigneeId',
-        )
-        requireValue(
-          (command.reply ?? command.note ?? '').trim().length >= 5,
-          'Nhập ghi chú xử lý ít nhất 5 ký tự.',
-          'reply',
-        )
-      }
-      if (command.note !== undefined) {
-        requireValue(command.note.trim().length >= 5, 'Nhập ghi chú xử lý ít nhất 5 ký tự.', 'note')
-        incident.description = incident.description
-          ? `${incident.description}\n[Ghi chú]: ${command.note.trim()}`
-          : command.note.trim()
-      }
-      incident.status = command.status
-      if (command.reply?.trim()) {
-        requireValue(
-          command.reply.trim().length >= 5,
-          'Nội dung phản hồi cần ít nhất 5 ký tự.',
-          'reply',
-        )
-        incident.response = { by: actor.id, at, text: command.reply.trim() }
-        data.outbox.unshift({
-          id: `OUT-${crypto.randomUUID()}`,
-          kind: 'INCIDENT_REPLY',
-          audience: 'KITCHEN',
-          staffId: incident.reporterId,
-          title: `Quản lý phản hồi sự cố ${incident.code}`,
-          body: command.reply.trim(),
-          at,
-        })
-      }
-      entityId = incident.id
-      text = `Cập nhật ${incident.code}. ${incident.response?.text ?? incident.status}`
       break
     }
     case 'notification.read': {

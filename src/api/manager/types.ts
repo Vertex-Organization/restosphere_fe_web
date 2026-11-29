@@ -5,7 +5,6 @@ export type Permission =
   | 'shifts.manage'
   | 'menu.manage'
   | 'approvals.decide'
-  | 'incidents.manage'
   | 'reports.export'
 export interface ManagerUser {
   id: string
@@ -158,32 +157,6 @@ export interface Approval {
   decisionNote?: string
   targetLabel?: string
 }
-export type IncidentType =
-  'OUT_OF_STOCK' | 'EQUIPMENT' | 'CANNOT_PREPARE' | 'NOTE_CLARIFICATION' | 'OTHER'
-export type IncidentSeverity = 'HIGH' | 'MEDIUM' | 'LOW'
-export type IncidentStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'
-export interface IncidentResponse {
-  by: string
-  at: string
-  text: string
-}
-export interface Incident {
-  id: string
-  code: string
-  type: IncidentType
-  severity: IncidentSeverity
-  status: IncidentStatus
-  title: string
-  description: string
-  orderId?: string
-  itemId?: string
-  reporterId: string
-  assigneeId?: string
-  response?: IncidentResponse
-  at: string
-  orderLabel?: string
-  itemName?: string
-}
 export interface ManagerNotification {
   id: string
   title: string
@@ -191,13 +164,7 @@ export interface ManagerNotification {
   at: string
   path: string
   readBy: string[]
-  kind:
-    | 'APPROVAL'
-    | 'INCIDENT'
-    | 'ORDER'
-    | 'MENU_REQUEST'
-    | 'CASHIER_SHIFT_CLOSED'
-    | 'REQUEST_WITHDRAWN'
+  kind: 'APPROVAL' | 'ORDER' | 'MENU_REQUEST' | 'CASHIER_SHIFT_CLOSED' | 'REQUEST_WITHDRAWN'
   targetId?: string
 }
 export interface Bill {
@@ -219,7 +186,7 @@ export interface Payment {
 /** Messages the manager side sends to other roles (shown only in dev tools until a backend exists). */
 export interface OutboxMessage {
   id: string
-  kind: 'REQUEST_DECIDED' | 'INCIDENT_REPLY' | 'CANCELLED' | 'TABLE_REASSIGNED'
+  kind: 'REQUEST_DECIDED' | 'CANCELLED' | 'TABLE_REASSIGNED'
   audience: 'CASHIER' | 'WAITER' | 'KITCHEN' | 'RECEPTIONIST' | 'MANAGER'
   staffId: string
   title: string
@@ -247,7 +214,6 @@ export interface ManagerData {
   categories: MenuCategory[]
   menu: MenuItem[]
   approvals: Approval[]
-  incidents: Incident[]
   notifications: ManagerNotification[]
   bills: Bill[]
   payments: Payment[]
@@ -286,12 +252,4 @@ export type ManagerCommand =
   | { type: 'category.save'; category: MenuCategory; creating: boolean }
   | { type: 'category.delete'; id: string }
   | { type: 'approval.decide'; id: string; approve: boolean; reason: string }
-  | {
-      type: 'incident.update'
-      id: string
-      assigneeId?: string
-      status: IncidentStatus
-      note?: string
-      reply?: string
-    }
   | { type: 'notification.read'; id?: string }

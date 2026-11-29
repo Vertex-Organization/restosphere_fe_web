@@ -23,7 +23,6 @@ import MenuPage from './MenuPage'
 import MenuCategoriesPage from './MenuCategoriesPage'
 import ApprovalsPage from './ApprovalsPage'
 import ReportsPage from './ReportsPage'
-import IncidentsPage from './IncidentsPage'
 import NotificationsPage from './NotificationsPage'
 import ProfilePage from './ProfilePage'
 import '../../components/kitchen/kitchen.css'
@@ -57,8 +56,6 @@ function renderPage(page: ManagerPage | 'not-found', id: string): ReactNode {
       return <ApprovalsPage key={id} selectedId={id} />
     case 'reports':
       return <ReportsPage />
-    case 'incidents':
-      return <IncidentsPage key={id} selectedId={id} />
     case 'notifications':
       return <NotificationsPage />
     case 'profile':

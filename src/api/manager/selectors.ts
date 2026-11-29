@@ -28,7 +28,6 @@ export function dashboard(d: ManagerData, now: number) {
     reservations: d.reservations.filter((r) => businessDay(r.at) === today).length,
     activeOrders: d.orders.filter((o) => pendingItems(o).length).length,
     pending: d.approvals.filter((a) => a.status === 'PENDING'),
-    incidents: d.incidents.filter((i) => i.status !== 'RESOLVED'),
     lateOrders: d.orders.filter((o) => isLateOrder(o, now)),
     ready: d.orders
       .flatMap((o) => o.items)

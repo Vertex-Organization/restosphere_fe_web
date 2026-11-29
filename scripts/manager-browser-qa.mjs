@@ -208,7 +208,6 @@ try {
     'menu/categories',
     'approvals',
     'reports',
-    'incidents',
     'notifications',
     'profile',
   ]
@@ -334,21 +333,6 @@ try {
     'valid shift create',
   )
   report.flows.push('Create a valid non-overlapping shift')
-  await goto('/staff/manager/incidents?id=SC-008')
-  await until('!!document.querySelector("dialog[open]")', 'incident')
-  if ((await state()).incidents.find((i) => i.id === 'SC-008').status !== 'RESOLVED') {
-    const before = (await state()).orders
-    await click('Cập nhật xử lý')
-    await field('Tiến độ xử lý', 'RESOLVED')
-    await field('Ghi chú xử lý', 'Đã bổ sung nguyên liệu và kiểm tra với bếp')
-    await click('Lưu thay đổi')
-    await until(
-      `JSON.parse(localStorage.getItem('restosphere.manager.data.v1')).incidents.find(i=>i.id==='SC-008').status==='RESOLVED'`,
-      'incident resolved',
-    )
-    assert.deepEqual((await state()).orders, before)
-    report.flows.push('Resolve incident without changing orders')
-  }
   await goto('/staff/manager/notifications')
   if ((await state()).notifications.some((n) => !n.readBy.includes('NV001')))
     await click('Đánh dấu tất cả đã đọc')

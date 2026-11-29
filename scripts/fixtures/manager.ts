@@ -19,7 +19,6 @@ export const MOCK_USERS: ManagerUser[] = [
       'shifts.manage',
       'menu.manage',
       'approvals.decide',
-      'incidents.manage',
       'reports.export',
     ],
     approvalLimit: 500000,
@@ -408,32 +407,6 @@ export function createManagerData(now = new Date()): ManagerData {
       amount: 0,
     },
   ]
-  const incidents: ManagerData['incidents'] = [
-    {
-      id: 'SC-008',
-      code: 'SC-008',
-      type: 'OUT_OF_STOCK',
-      title: 'Cua biển tạm hết nguyên liệu',
-      description: 'Bếp đề nghị tạm ngưng nhận món cua do nhà cung cấp giao trễ.',
-      severity: 'HIGH',
-      reporterId: 'NV010',
-      at: ago(10),
-      assigneeId: 'NV010',
-      status: 'OPEN',
-    },
-    {
-      id: 'SC-009',
-      code: 'SC-009',
-      type: 'EQUIPMENT',
-      title: 'Máy in khu B không nhận phiếu',
-      description: 'Máy in khu B không kết nối được mạng LAN.',
-      severity: 'MEDIUM',
-      reporterId: 'NV003',
-      at: ago(25),
-      assigneeId: 'NV002',
-      status: 'ACKNOWLEDGED',
-    },
-  ]
   const shifts: ManagerData['shifts'] = Array.from({ length: 7 }, (_, i) => [
     {
       id: `CA-${i}-1`,
@@ -499,7 +472,6 @@ export function createManagerData(now = new Date()): ManagerData {
     categories,
     menu,
     approvals,
-    incidents,
     shifts,
     bills,
     payments,
@@ -511,15 +483,6 @@ export function createManagerData(now = new Date()): ManagerData {
         at: ago(5),
         path: `${M}/approvals?id=PD-021`,
         kind: 'APPROVAL',
-        readBy: [],
-      },
-      {
-        id: 'TB-02',
-        title: 'Bếp báo hết nguyên liệu',
-        body: 'SC-008 · Cua biển',
-        at: ago(10),
-        path: `${M}/incidents?id=SC-008`,
-        kind: 'INCIDENT',
         readBy: [],
       },
       {
@@ -562,25 +525,11 @@ export function createManagerData(now = new Date()): ManagerData {
     outbox: [],
     history: [
       {
-        id: 'LS-01',
-        at: ago(10),
-        actorId: 'NV010',
-        entityId: 'SC-008',
-        text: 'Báo sự cố hết nguyên liệu cua biển',
-      },
-      {
         id: 'LS-02',
         at: ago(16),
         actorId: 'NV015',
         entityId: 'DB-041',
         text: 'Xác nhận đặt bàn RS0041 · Bàn A10',
-      },
-      {
-        id: 'LS-03',
-        at: ago(22),
-        actorId: 'NV002',
-        entityId: 'SC-009',
-        text: 'Tiếp nhận xử lý máy in khu B',
       },
     ],
   }

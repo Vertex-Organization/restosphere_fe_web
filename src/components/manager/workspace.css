@@ -675,10 +675,6 @@
   background: var(--k-primary-soft);
   border: 0;
 }
-.m-workspace .m-notification.is-incident .m-notification-icon {
-  background: #a52d28;
-  color: #fff;
-}
 .m-workspace .m-notification strong {
   display: block;
   font-size: 14px;
@@ -1096,12 +1092,6 @@
 .m-workspace .m-request-pending > td:first-child {
   box-shadow: inset 3px 0 var(--k-warning);
 }
-.m-workspace .m-incident-urgent > td:first-child {
-  box-shadow: inset 3px 0 #a52d28;
-}
-.m-workspace .m-incident-urgent > td:first-child > strong {
-  color: #8e302b;
-}
 .m-workspace .m-profile-scope > div {
   display: flex;
   gap: 12px;
@@ -1205,11 +1195,6 @@
   background: var(--k-primary);
   color: #fff;
   border-color: var(--k-primary);
-}
-.m-app .m-notification.is-incident .m-notification-icon {
-  background: #a52d28;
-  color: #fff;
-  border-color: #a52d28;
 }
 .m-app .m-profile-scope > div > span {
   background: var(--k-primary);

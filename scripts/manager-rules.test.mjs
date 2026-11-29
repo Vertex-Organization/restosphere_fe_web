@@ -177,15 +177,9 @@ test('approving a request applies it automatically and tells the sender', () => 
   const voided = execute(d, { ...decision('PD-025'), reason: 'Đã đối chiếu' })
   assert.equal(voided.outbox[0].audience, 'CASHIER')
 })
-test('decision and incident resolution never alter order or bill statuses for billing requests', () => {
+test('decision never alters order or bill statuses for billing requests', () => {
   const d = seed()
-  const next = execute(execute(d, decision()), {
-    type: 'incident.update',
-    id: 'SC-008',
-    assigneeId: 'NV010',
-    status: 'RESOLVED',
-    note: 'Đã xử lý xong nguyên liệu',
-  })
+  const next = execute(d, decision())
   assert.deepEqual(next.orders, d.orders)
   assert.deepEqual(next.bills, d.bills)
   assert.deepEqual(next.payments, d.payments)
@@ -238,26 +232,6 @@ test('cancellation decision notifies kitchen and rejects stale served targets at
   const before = structuredClone(d)
   assert.throws(() => execute(d, decision('PD-022')), /đã thay đổi/)
   assert.deepEqual(d, before)
-})
-
-test('incident resolution and reply emit INCIDENT_REPLY outbox', () => {
-  const d = seed()
-  assert.throws(
-    () => execute(d, { type: 'incident.update', id: 'SC-008', status: 'RESOLVED', reply: 'ít' }),
-    /5 ký tự/,
-  )
-  const next = execute(d, {
-    type: 'incident.update',
-    id: 'SC-008',
-    assigneeId: 'NV010',
-    status: 'RESOLVED',
-    reply: 'Quản lý đã duyệt bổ sung nguyên liệu',
-  })
-  const inc = next.incidents.find((i) => i.id === 'SC-008')
-  assert.equal(inc.status, 'RESOLVED')
-  assert.equal(inc.response.text, 'Quản lý đã duyệt bổ sung nguyên liệu')
-  assert.equal(inc.response.by, manager.id)
-  assert.ok(next.outbox.some((m) => m.kind === 'INCIDENT_REPLY' && m.audience === 'KITCHEN'))
 })
 
 test('valid reservation move records the old and new table', () => {
@@ -406,19 +380,6 @@ test('notifications track read status per user without duplicating it', () => {
   d = execute(d, { type: 'notification.read' })
   assert.ok(d.notifications.every((n) => n.readBy.includes('NV001')))
 })
-test('incident resolution requires a note and an active assignee', () => {
-  const d = seed()
-  const c = {
-    type: 'incident.update',
-    id: 'SC-008',
-    assigneeId: 'NV021',
-    status: 'RESOLVED',
-    note: 'Đã xử lý hoàn tất',
-  }
-  assert.throws(() => execute(d, c), /đang làm việc/)
-  assert.throws(() => execute(d, { ...c, assigneeId: 'NV010', note: '' }), /ghi chú/)
-})
-
 test('reservation move rejects wrong status or area, honours the buffer and notifies reception and waiter with TABLE_REASSIGNED', () => {
   const d = seed()
   d.reservations.find((r) => r.id === 'RS0043').status = 'PENDING'
@@ -490,7 +451,6 @@ test('manager seed covers every notification kind in the contract', () => {
   const kinds = new Set(seed().notifications.map((n) => n.kind))
   for (const k of [
     'APPROVAL',
-    'INCIDENT',
     'ORDER',
     'MENU_REQUEST',
     'CASHIER_SHIFT_CLOSED',

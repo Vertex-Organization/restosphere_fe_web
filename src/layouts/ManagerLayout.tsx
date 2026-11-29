@@ -29,7 +29,6 @@ const NAV: {
   { page: 'menu', label: 'Thực đơn', icon: 'utensils', children: ['categories'] },
   { page: 'approvals', label: 'Phê duyệt', icon: 'checkCircle' },
   { page: 'reports', label: 'Báo cáo', icon: 'list' },
-  { page: 'incidents', label: 'Sự cố', icon: 'flag' },
   { page: 'notifications', label: 'Thông báo', icon: 'bell', group: 'Tài khoản' },
   { page: 'profile', label: 'Cá nhân', icon: 'user' },
 ]
@@ -46,7 +45,6 @@ const MANAGER_TITLES: Record<ManagerPage, string> = {
   categories: 'Danh mục thực đơn',
   approvals: 'Phê duyệt',
   reports: 'Doanh thu & báo cáo',
-  incidents: 'Sự cố',
   notifications: 'Thông báo',
   profile: 'Cá nhân',
 }

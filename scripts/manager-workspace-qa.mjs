@@ -169,7 +169,6 @@ try {
     'menu/categories',
     'approvals',
     'reports',
-    'incidents',
     'notifications',
     'profile',
   ]
@@ -212,7 +211,6 @@ try {
     ['menu', '.m-row-action'],
     ['menu/categories', '.m-row-action'],
     ['approvals', '.m-row-action'],
-    ['incidents', '.m-row-action'],
   ]) {
     await goto(`/staff/manager/${route}`)
     await ev(`document.querySelector(${JSON.stringify(selector)}).click()`)

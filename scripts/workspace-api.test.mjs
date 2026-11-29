@@ -55,7 +55,6 @@ test('role services call their REST endpoints through the shared authenticated c
       'manager/shifts',
       'manager/employees',
       'manager/reservations',
-      'manager/incidents',
       'manager/notifications',
     ],
   }
@@ -69,6 +68,7 @@ test('role services call their REST endpoints through the shared authenticated c
 test('role services no longer call endpoints removed from the backend', () => {
   const removed = {
     'src/api/kitchen/service.ts': ['kitchen/incidents', 'kitchen/menu-requests'],
+    'src/api/manager/service.ts': ['manager/incidents'],
   }
   for (const [file, paths] of Object.entries(removed)) {
     const source = fs.readFileSync(file, 'utf8')
