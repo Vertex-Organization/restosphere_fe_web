@@ -345,7 +345,7 @@ export default function ManagerDashboardPage() {
               <div className="m-review-empty">
                 <Icon name="checkCircle" size={24} />
                 <strong>Đã xử lý hết yêu cầu</strong>
-                <p>Không có yêu cầu đang chờ phê duyệt.</p>
+                <p>Không có yêu cầu gộp/tách bàn đang chờ duyệt.</p>
               </div>
             )}
           </div>

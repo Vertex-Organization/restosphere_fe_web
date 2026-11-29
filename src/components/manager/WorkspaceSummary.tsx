@@ -143,13 +143,13 @@ export function WorkspaceSummary({ page }: { page: SummaryPage }) {
     ],
     approvals: [
       {
-        label: 'Chờ phê duyệt',
+        label: 'Chờ duyệt',
         value: d.tableChanges.filter((a) => a.status === 'PENDING').length,
         icon: 'clock',
         tone: 'warning',
       },
       {
-        label: 'Đã phê duyệt',
+        label: 'Đã duyệt',
         value: d.tableChanges.filter((a) => a.status === 'APPROVED').length,
         icon: 'checkCircle',
         tone: 'success',
