@@ -71,7 +71,7 @@ export default function ProfilePage() {
               </span>
               <div>
                 <h3>Kiểm soát nghiệp vụ</h3>
-                <p>Phê duyệt yêu cầu, xử lý sự cố và xem báo cáo nhà hàng.</p>
+                <p>Duyệt yêu cầu gộp/tách bàn và xem báo cáo nhà hàng.</p>
               </div>
             </div>
             <p className="m-note">

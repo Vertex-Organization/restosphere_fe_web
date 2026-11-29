@@ -210,8 +210,8 @@ export default function OperationsPage() {
           </strong>
           <p>
             {immediateCount
-              ? 'Đơn chậm, sự cố mức cao hoặc giao dịch thất bại đang được đưa lên đầu hàng đợi.'
-              : 'Luồng phục vụ hiện không có đơn chậm, sự cố mức cao hay giao dịch thất bại.'}
+              ? 'Đơn chậm hoặc giao dịch thất bại đang được đưa lên đầu hàng đợi.'
+              : 'Luồng phục vụ hiện không có đơn chậm hay giao dịch thất bại.'}
           </p>
         </div>
         <a href="#priority-queue">
