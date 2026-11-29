@@ -47,13 +47,12 @@ test('role services call their REST endpoints through the shared authenticated c
       'cashier/bills',
       'cashier/payments',
       'cashier/shifts',
-      'cashier/requests',
       'cashier/notifications',
       '/items/',
       '/remove',
     ],
+    'src/api/tableChanges.ts': ['table-change-requests', '/decision'],
     'src/api/manager/service.ts': [
-      'manager/approvals',
       'manager/shifts',
       'manager/employees',
       'manager/reservations',
@@ -70,14 +69,18 @@ test('role services call their REST endpoints through the shared authenticated c
 test('role services no longer call endpoints removed from the backend', () => {
   const removed = {
     'src/api/kitchen/service.ts': ['kitchen/incidents', 'kitchen/menu-requests'],
-    'src/api/manager/service.ts': ['manager/incidents'],
+    'src/api/manager/service.ts': ['manager/incidents', 'manager/approvals'],
     'src/api/billing/service.ts': [
       '/discount',
       'discount-requests',
       'adjustment-requests',
       'void-requests',
+      'cashier/requests',
+      '/withdraw',
     ],
   }
+  for (const file of ['src/api/billing/service.ts', 'src/api/manager/service.ts'])
+    assert.match(fs.readFileSync(file, 'utf8'), /from '\.\.\/tableChanges'/, file)
   for (const [file, paths] of Object.entries(removed)) {
     const source = fs.readFileSync(file, 'utf8')
     for (const path of paths) assert.ok(!source.includes(path), `${file} must not call ${path}`)

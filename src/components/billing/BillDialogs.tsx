@@ -56,7 +56,8 @@ function RemoveLineDialog({
   itemId: string
   onClose: () => void
 }) {
-  const { run, isPending } = useCashierData()
+  const { run, isPending, user } = useCashierData()
+  const block = removeLineBlock(view, user)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const item = view.items.find((i) => i.id === itemId && isBillable(i))
@@ -64,7 +65,7 @@ function RemoveLineDialog({
   const qrPending = view.pending?.method === 'PAYOS'
 
   const submit = async () => {
-    if (busy || !item) return
+    if (busy || !item || block) return
     if (!reason.trim()) return setError('Nhập lý do xóa món.')
     setError('')
     const outcome = await run(
@@ -95,7 +96,7 @@ function RemoveLineDialog({
           <button
             type="submit"
             className="k-btn k-btn--danger"
-            disabled={busy || !item}
+            disabled={busy || !item || !!block}
             aria-busy={busy}
           >
             {busy ? 'Đang xóa…' : 'Xóa món'}
@@ -138,6 +139,11 @@ function RemoveLineDialog({
         <p className="k-callout k-callout--warn">
           <Icon name="alert" size={14} />
           <span>QR thanh toán hiện tại sẽ bị hủy, cần tạo lại sau khi xóa.</span>
+        </p>
+      )}
+      {block && (
+        <p className="k-form-error" role="alert">
+          {block}
         </p>
       )}
       {error && (

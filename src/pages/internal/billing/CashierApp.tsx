@@ -35,7 +35,7 @@ const TITLES: Record<CashierRoute['name'], string> = {
   deposits: 'Cọc chờ thu',
   'deposit-receipt': 'Biên nhận cọc',
   receipt: 'Hóa đơn in',
-  requests: 'Yêu cầu xử lý',
+  requests: 'Yêu cầu gộp/tách bàn',
   shift: 'Ca thu ngân',
   notifications: 'Thông báo',
   profile: 'Cá nhân',
@@ -62,7 +62,7 @@ function page(route: CashierRoute, params: URLSearchParams): ReactNode {
     case 'deposit-receipt':
       return <CashierDepositReceiptPage key={route.id} paymentId={route.id} />
     case 'requests':
-      return <CashierRequestsPage selectedId={params.get('id') ?? ''} />
+      return <CashierRequestsPage />
     case 'shift':
       return <CashierShiftPage />
     case 'notifications':

@@ -10,6 +10,7 @@
 //   Payment       one money movement against a bill (a bill may have several)
 
 import type { SentItemStatus, StaffRole } from '../kitchen/types'
+import type { TableChangeRequest } from '../tableChanges'
 
 export type { SentItemStatus, StaffRole }
 
@@ -21,9 +22,6 @@ export type CashierPermission =
   | 'payments.confirm_transfer'
   | 'receipts.print'
   | 'transactions.view'
-  | 'discounts.apply'
-  | 'discounts.request'
-  | 'requests.create'
   | 'shifts.view'
   | 'shifts.manage'
 
@@ -177,34 +175,6 @@ export interface Payment {
   voidRequestId?: string
 }
 
-export type RequestType = 'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID'
-export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
-
-export interface CashierRequest {
-  id: string
-  code: string
-  type: RequestType
-  status: RequestStatus
-  billId: string
-  /** What the request acts on; same shape as the manager's Approval. */
-  targetType: 'BILL' | 'PAYMENT' | 'ORDER_ITEM'
-  targetId: string
-  /** Amount in đồng the request affects (the manager's limit is compared against it). */
-  amount: number
-  /** PAYMENT_VOID */
-  paymentId?: string
-  /** BILL_ADJUSTMENT: the line to remove from the bill. */
-  itemId?: string
-  /** DISCOUNT */
-  discount?: { mode: DiscountMode; value: number; amount: number }
-  reason: string
-  requestedBy: string
-  requestedAt: string
-  decidedBy?: string
-  decidedAt?: string
-  decisionNote?: string
-}
-
 export interface CashierShift {
   id: string
   code: string
@@ -234,7 +204,7 @@ export type CashierNotificationKind =
   | 'PAYMENT_REQUEST_WITHDRAWN'
   | 'TRANSFER_RECEIVED'
   | 'TRANSFER_FAILED'
-  | 'REQUEST_DECIDED'
+  | 'TABLE_CHANGE_REQUESTED'
 
 export interface CashierNotification {
   id: string
@@ -251,13 +221,7 @@ export interface CashierNotification {
 
 /** Messages the cashier side sends to other roles (shown only in the dev simulator). */
 export type OutboxKind =
-  | 'BILL_UPDATED'
-  | 'PAYMENT'
-  | 'PAYMENT_RETURNED'
-  | 'PAYMENT_VOIDED'
-  | 'APPROVAL'
-  | 'REQUEST_WITHDRAWN'
-  | 'CASHIER_SHIFT_CLOSED'
+  'BILL_UPDATED' | 'PAYMENT' | 'PAYMENT_RETURNED' | 'PAYMENT_VOIDED' | 'CASHIER_SHIFT_CLOSED'
 
 export interface OutboxMessage {
   id: string
@@ -321,7 +285,7 @@ export interface CashierData {
   /** Monotonic data revision; a slower response never replaces newer data. */
   revision: number
   nextId: number
-  counters: { bill: number; payment: number; request: number; shift: number; order: number }
+  counters: { bill: number; payment: number; shift: number; order: number }
   config: BillingConfig
   staff: CashierStaff[]
   menu: MenuEntry[]
@@ -331,7 +295,7 @@ export interface CashierData {
   items: OrderItem[]
   bills: Bill[]
   payments: Payment[]
-  requests: CashierRequest[]
+  tableChanges: TableChangeRequest[]
   shifts: CashierShift[]
   scheduledShifts: ScheduledShift[]
   notifications: CashierNotification[]
@@ -345,7 +309,6 @@ export interface CashierData {
  * command that approves a request, frees a table or marks a dish served. */
 export type CashierCommand =
   | { type: 'remove-line'; billId: string; itemId: string; billVersion: number; reason: string }
-  | { type: 'withdraw-request'; requestId: string }
   | { type: 'return-payment-request'; billId: string; billVersion: number; reason: string }
   | {
       type: 'pay-cash'

@@ -1,8 +1,8 @@
-import { METHOD_LABEL, REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
+import { METHOD_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
 import { hasPermission, staffName } from '../../../api/billing/selectors'
 import { Icon } from '../../../components/billing/Icon'
-import { PaymentStatusBadge, RequestStatusBadge } from '../../../components/billing/ui'
+import { PaymentStatusBadge } from '../../../components/billing/ui'
 import { formatDate, formatTime, shortCode } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
@@ -36,7 +36,6 @@ export default function CashierTransactionPage({ id }: { id: string }) {
   const session = data.sessions.find((s) => s.id === bill?.sessionId)
   const table = data.tables.find((t) => t.id === session?.tableId)
   const shift = data.shifts.find((s) => s.id === payment.shiftId)
-  const requests = data.requests.filter((r) => r.paymentId === payment.id)
 
   return (
     <div className="k-page k-page--narrow">
@@ -133,29 +132,6 @@ export default function CashierTransactionPage({ id }: { id: string }) {
           )}
         </dl>
       </section>
-
-      {requests.length > 0 && (
-        <section className="k-panel">
-          <h3 className="k-panel-title">Yêu cầu liên quan</h3>
-          <ul className="k-rounds">
-            {requests.map((r) => (
-              <li key={r.id}>
-                <span className="c-inline-gap">
-                  <Link to={cashierPaths.request(r.id)} className="k-link">
-                    {r.code}
-                  </Link>
-                  {REQUEST_TYPE_LABEL[r.type]}
-                  <RequestStatusBadge status={r.status} />
-                </span>
-                <span className="k-muted">
-                  {r.reason}
-                  {r.decisionNote ? ` — ${r.decisionNote}` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <p className="k-callout">
         <Icon name="info" size={14} />

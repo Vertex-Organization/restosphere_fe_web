@@ -1,15 +1,10 @@
-import { METHOD_LABEL, REQUEST_TYPE_LABEL, TABLE_STATUS_LABEL } from '../../../api/billing/labels'
+import { METHOD_LABEL, TABLE_STATUS_LABEL } from '../../../api/billing/labels'
 import { formatAmount, formatVnd } from '../../../api/billing/money'
 import { billView, hasPermission, paymentBlock, staffName } from '../../../api/billing/selectors'
 import { RemovableBillLines } from '../../../components/billing/BillDialogs'
 import { BillTotals } from '../../../components/billing/BillParts'
 import { Icon } from '../../../components/billing/Icon'
-import {
-  Alert,
-  BillStatusBadge,
-  PaymentStatusBadge,
-  RequestStatusBadge,
-} from '../../../components/billing/ui'
+import { Alert, BillStatusBadge, PaymentStatusBadge } from '../../../components/billing/ui'
 import { formatDate, formatTime, shortCode } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
@@ -136,23 +131,6 @@ export default function CashierBillPage({ id }: { id: string }) {
               <p className="k-muted c-small">Chưa có giao dịch.</p>
             )}
           </section>
-
-          {view.requests.length > 0 && (
-            <section className="c-card">
-              <h3 className="c-card-title">Yêu cầu</h3>
-              <ul className="c-mini-list">
-                {view.requests.map((r) => (
-                  <li key={r.id}>
-                    <Link to={cashierPaths.request(r.id)} className="k-link">
-                      {r.code}
-                    </Link>
-                    <span className="k-muted">{REQUEST_TYPE_LABEL[r.type]}</span>
-                    <RequestStatusBadge status={r.status} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
 
           <details className="c-card c-disclosure">
             <summary>Lịch sử hóa đơn ({bill.history.length})</summary>

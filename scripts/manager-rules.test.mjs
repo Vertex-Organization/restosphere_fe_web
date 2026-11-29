@@ -43,12 +43,7 @@ const manager = MOCK_USERS[0]
 const seed = () => createManagerData(now)
 const execute = (d, c, actor = manager, revision = d.revision) =>
   applyManagerCommand(d, actor, c, revision, now)
-const decision = (id = 'PD-021') => ({
-  type: 'approval.decide',
-  id,
-  approve: true,
-  reason: 'Đã kiểm tra thông tin',
-})
+const areaUpdate = (d) => ({ type: 'area.update', area: { ...d.areas[0], sortOrder: 3 } })
 
 test('area updates preserve tables and bookings, sort areas and enforce permissions and bounds', () => {
   const d = seed()
@@ -162,7 +157,7 @@ test('manager table labels resolve server codes through UUID relationships witho
 test('dashboard counts derive from the same records as detail pages', () => {
   const d = seed()
   const s = dashboard(d, now.getTime())
-  assert.equal(s.pending.length, d.approvals.filter((a) => a.status === 'PENDING').length)
+  assert.equal(s.pending.length, d.tableChanges.filter((a) => a.status === 'PENDING').length)
   assert.equal(s.occupied, d.sessions.length)
   assert.equal(
     s.activeOrders,
@@ -182,55 +177,17 @@ test('business dates use Vietnam timezone at UTC day boundaries', () => {
 })
 test('unauthenticated and non-manager actors cannot mutate data', () => {
   const d = seed()
-  assert.throws(() => execute(d, decision(), null), /không có quyền/)
-  assert.throws(() => execute(d, decision(), MOCK_USERS[1]), /không có quyền/)
+  assert.throws(() => execute(d, areaUpdate(d), null), /không có quyền/)
+  assert.throws(() => execute(d, areaUpdate(d), MOCK_USERS[1]), /không có quyền/)
 })
 test('permissions are checked by the command handler', () => {
   const d = seed()
-  assert.throws(() => execute(d, decision(), { ...manager, permissions: [] }), /không có quyền/)
+  assert.throws(() => execute(d, areaUpdate(d), { ...manager, permissions: [] }), /không có quyền/)
 })
-test('approve once, audit the decision, and reject duplicate or stale decisions', () => {
+test('stale revisions are rejected', () => {
   const d = seed()
-  const next = execute(d, decision())
-  assert.equal(next.approvals[0].status, 'APPROVED')
-  assert.equal(next.history[0].entityId, 'PD-021')
-  assert.equal(d.approvals[0].status, 'PENDING')
-  assert.throws(() => execute(next, decision()), /đã được xử lý/)
-  assert.throws(() => execute(next, decision('PD-022'), manager, d.revision), /vừa thay đổi/)
-})
-test('reject a request with a recorded reason', () => {
-  const d = seed()
-  const next = execute(d, { ...decision(), approve: false })
-  assert.equal(next.approvals[0].status, 'REJECTED')
-  assert.equal(next.approvals[0].decidedBy, manager.id)
-})
-test('refuse self-approval and over-limit approval', () => {
-  const d = seed()
-  d.approvals[0].requestedBy = manager.id
-  assert.throws(() => execute(d, decision()), /chính mình/)
-  assert.throws(() => execute(seed(), decision('PD-024')), /vượt hạn mức/)
-})
-test('approving a request applies it automatically and tells the sender', () => {
-  const d = seed()
-  const menu = execute(d, { ...decision('PD-026'), reason: 'Cua đã nhập về' })
-  assert.equal(menu.menu.find((m) => m.id === 'M002').status, 'AVAILABLE')
-  assert.equal(menu.outbox[0].kind, 'REQUEST_DECIDED')
-  assert.equal(menu.outbox[0].audience, 'KITCHEN')
-  const cancel = execute(d, { ...decision('PD-022'), reason: 'Khách đổi món' })
-  assert.equal(
-    cancel.orders.flatMap((o) => o.items).find((i) => i.id === 'OI-2-0').status,
-    'CANCELLED',
-  )
-  assert.equal(cancel.outbox[0].audience, 'WAITER')
-  const voided = execute(d, { ...decision('PD-025'), reason: 'Đã đối chiếu' })
-  assert.equal(voided.outbox[0].audience, 'CASHIER')
-})
-test('decision never alters order or bill statuses for billing requests', () => {
-  const d = seed()
-  const next = execute(d, decision())
-  assert.deepEqual(next.orders, d.orders)
-  assert.deepEqual(next.bills, d.bills)
-  assert.deepEqual(next.payments, d.payments)
+  const next = execute(d, areaUpdate(d))
+  assert.throws(() => execute(next, areaUpdate(next), manager, d.revision), /vừa thay đổi/)
 })
 test('reservation move checks capacity and leaves input unchanged after failure', () => {
   const d = seed()
@@ -272,16 +229,6 @@ test('reservation move refuses occupied tables and time conflicts', () => {
     /lịch giữ/,
   )
 })
-test('cancellation decision notifies kitchen and rejects stale served targets atomically', () => {
-  const d = seed()
-  const next = execute(d, decision('PD-022'))
-  assert.ok(next.outbox.some((m) => m.kind === 'CANCELLED' && m.audience === 'KITCHEN'))
-  d.orders.flatMap((o) => o.items).find((i) => i.id === 'OI-2-0').status = 'SERVED'
-  const before = structuredClone(d)
-  assert.throws(() => execute(d, decision('PD-022')), /đã thay đổi/)
-  assert.deepEqual(d, before)
-})
-
 test('valid reservation move records the old and new table', () => {
   const d = seed()
   d.reservations.find((r) => r.id === 'RS0041').areaId = undefined
@@ -497,12 +444,6 @@ test('reservation move rejects wrong status or area, honours the buffer and noti
 })
 test('manager seed covers every notification kind in the contract', () => {
   const kinds = new Set(seed().notifications.map((n) => n.kind))
-  for (const k of [
-    'APPROVAL',
-    'ORDER',
-    'MENU_REQUEST',
-    'CASHIER_SHIFT_CLOSED',
-    'REQUEST_WITHDRAWN',
-  ])
+  for (const k of ['TABLE_CHANGE_REQUESTED', 'ORDER', 'CASHIER_SHIFT_CLOSED'])
     assert.ok(kinds.has(k), k)
 })

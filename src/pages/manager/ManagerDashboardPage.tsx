@@ -11,7 +11,7 @@ import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { useNow } from '../../hooks/kitchen/useNow'
 import { managerPath } from '../../routes/managerRouter'
 import { DataTable, Icon, Link, PageHeading, Panel, Status } from '../../components/manager/ui'
-import { APPROVAL_TYPE } from '../../api/manager/labels'
+import { describeTableChange, TABLE_CHANGE_TYPE_LABEL } from '../../api/tableChanges'
 
 export default function ManagerDashboardPage() {
   const { data: d, refresh } = useManagerData()
@@ -310,41 +310,26 @@ export default function ManagerDashboardPage() {
         </Panel>
         <Panel
           className="m-dashboard-approvals"
-          title="Yêu cầu phê duyệt"
+          title="Yêu cầu gộp/tách bàn"
           aside={<span className="m-count">{s.pending.length}</span>}
         >
           <div className="m-review-list">
             {s.pending.length ? (
               s.pending.slice(0, 3).map((a) => (
                 <Link className="m-review-card" to={managerPath('approvals', a.id)} key={a.id}>
-                  <span
-                    className={`m-review-icon ${['CANCEL_ITEM', 'PAYMENT_VOID'].includes(a.type) ? 'is-cancel' : ''}`}
-                  >
-                    <Icon
-                      name={
-                        a.type === 'RESERVATION'
-                          ? 'users'
-                          : a.type === 'MENU_STATUS'
-                            ? 'utensils'
-                            : a.type === 'DISCOUNT'
-                              ? 'cash'
-                              : 'receipt'
-                      }
-                      size={18}
-                    />
+                  <span className="m-review-icon">
+                    <Icon name="board" size={18} />
                   </span>
                   <div className="m-review-body">
                     <div className="m-review-title">
-                      <strong>{APPROVAL_TYPE[a.type]}</strong>
+                      <strong>{TABLE_CHANGE_TYPE_LABEL[a.type]}</strong>
                       <span className="m-review-status">Chờ duyệt</span>
                     </div>
                     <div className="m-review-meta">
-                      <span
-                        title={`${employeeName(d, a.requestedBy)} · ${dateLabel(a.requestedAt)}`}
-                      >
-                        {a.code} · {employeeName(d, a.requestedBy)} · {time(a.requestedAt)}
+                      <span title={`${a.requestedBy.name} · ${dateLabel(a.requestedAt)}`}>
+                        {a.code} · {a.requestedBy.name} · {time(a.requestedAt)}
                       </span>
-                      {a.amount > 0 && <b>{money(a.amount)}</b>}
+                      <span>{describeTableChange(a)}</span>
                     </div>
                     <div className="m-review-bottom">
                       <p className="m-review-reason">{a.reason || 'Chờ quản lý xem xét yêu cầu'}</p>

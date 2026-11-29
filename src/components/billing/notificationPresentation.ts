@@ -16,7 +16,7 @@ const PRESENTATION: Record<CashierNotificationKind, CashierNotificationPresentat
   },
   TRANSFER_RECEIVED: { icon: 'bank', tone: 'success', label: 'Đã nhận chuyển khoản' },
   TRANSFER_FAILED: { icon: 'xCircle', tone: 'danger', label: 'Chuyển khoản lỗi' },
-  REQUEST_DECIDED: { icon: 'clipboard', tone: 'warning', label: 'Kết quả yêu cầu' },
+  TABLE_CHANGE_REQUESTED: { icon: 'clipboard', tone: 'warning', label: 'Yêu cầu gộp/tách bàn' },
 }
 
 const FALLBACK: CashierNotificationPresentation = {

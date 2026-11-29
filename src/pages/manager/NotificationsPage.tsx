@@ -81,9 +81,7 @@ export default function NotificationsPage() {
               >
                 <span className="m-notification-icon">
                   <Icon
-                    name={
-                      n.kind === 'APPROVAL' || n.kind === 'MENU_REQUEST' ? 'checkCircle' : 'clock'
-                    }
+                    name={n.kind === 'TABLE_CHANGE_REQUESTED' ? 'checkCircle' : 'clock'}
                     size={19}
                   />
                 </span>

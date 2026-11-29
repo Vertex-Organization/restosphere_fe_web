@@ -45,35 +45,16 @@ test('rejected, cancelled and voided items never contribute to the bill', () => 
   assert.equal(subtotalOf(items), 200000)
 })
 
-test('seeded requests carry targetType, targetId and amount', () => {
+test('seeded table-change requests feed the pending badge count', async () => {
+  const { pendingRequestCount } = await import(moduleUrl('src/api/billing/selectors.ts'))
   const d = seed()
-  assert.ok(d.requests.length > 0)
-  for (const r of d.requests) {
-    assert.ok(r.targetType)
-    assert.ok(r.targetId)
-    assert.equal(typeof r.amount, 'number')
-  }
-  assert.ok(
-    d.requests.some((r) => r.type === 'PAYMENT_VOID' && r.targetType === 'PAYMENT' && r.amount > 0),
-  )
-})
-
-test('a pending request can be withdrawn only by its sender and becomes WITHDRAWN', () => {
-  const d = seed()
-  const pending = d.requests.find((r) => r.status === 'PENDING')
-  assert.throws(() => run(d, { type: 'withdraw-request', requestId: pending.id }, 'NV021'), /./)
-  const next = run(d, { type: 'withdraw-request', requestId: pending.id })
-  assert.equal(next.requests.find((r) => r.id === pending.id).status, 'WITHDRAWN')
-  assert.ok(next.outbox.length > 0)
-  assert.throws(
-    () => run(next, { type: 'withdraw-request', requestId: pending.id }),
-    /đã được xử lý/,
-  )
+  assert.equal(pendingRequestCount(d), 2)
+  d.tableChanges[0].status = 'APPROVED'
+  assert.equal(pendingRequestCount(d), 1)
 })
 
 test('a line can be removed only while the bill keeps another line and has no money taken', () => {
   const d = seed()
-  d.requests = []
   const user = d.staff.find((s) => s.id === cashier)
   const bill = d.bills.find((b) => {
     const v = billView(d, b.id)
@@ -123,30 +104,41 @@ test('cashier can return payment request with reason and emit PAYMENT_RETURNED o
   assert.ok(next.outbox.some((m) => m.kind === 'PAYMENT_RETURNED' && m.audience === 'WAITER'))
 })
 
-test('manager decision applies the request and keeps the vocabulary', () => {
+test('remove-line dialog re-checks the refreshed bill: last line or a succeeded payment blocks submit', () => {
   const d = seed()
-  const pending = d.requests.find((r) => r.status === 'PENDING' && r.type === 'DISCOUNT')
-  const next = applyDevEvent(
-    d,
-    { type: 'manager-decide', requestId: pending.id, approve: true, note: 'Đồng ý' },
-    now,
-  ).data
-  assert.equal(next.requests.find((r) => r.id === pending.id).status, 'APPROVED')
-  assert.ok(
-    next.notifications.some((n) => n.kind === 'REQUEST_DECIDED' && n.requestId === pending.id),
-  )
-  assert.throws(
-    () =>
-      applyDevEvent(
-        next,
-        { type: 'manager-decide', requestId: pending.id, approve: false, note: '' },
-        now,
-      ),
-    /đã được xử lý/,
-  )
+  const user = d.staff.find((s) => s.id === cashier)
+  const bill = d.bills.find((b) => {
+    const v = billView(d, b.id)
+    return b.status !== 'PAID' && v.dishCount > 1 && !v.payments.length
+  })
+  const opened = billView(d, bill.id)
+  assert.equal(removeLineBlock(opened, user), '')
+
+  const paid = structuredClone(d)
+  paid.payments.push({
+    id: 'p-ok',
+    billId: bill.id,
+    method: 'CASH',
+    status: 'SUCCEEDED',
+    amount: 1,
+  })
+  assert.match(removeLineBlock(billView(paid, bill.id), user), /giao dịch thành công/)
+
+  const lastLine = structuredClone(d)
+  const view = billView(lastLine, bill.id)
+  const keep = view.items.find(isBillable)
+  for (const item of view.items) if (item !== keep) item.status = 'VOIDED'
+  assert.equal(removeLineBlock(billView(lastLine, bill.id), user), LAST_LINE_HINT)
+
+  const source = fs.readFileSync('src/components/billing/BillDialogs.tsx', 'utf8')
+  const dialog = source.slice(source.indexOf('function RemoveLineDialog'))
+  assert.match(dialog, /const block = removeLineBlock\(view, user\)/)
+  assert.match(dialog, /if \(busy \|\| !item \|\| block\) return/)
+  assert.match(dialog, /disabled=\{busy \|\| !item \|\| !!block\}/)
+  assert.match(dialog, /\{block && \(\s*<p className="k-form-error" role="alert">\s*\{block\}/)
 })
 
-test('waiter withdrawal reopens the bill and notifies cashiers; manager outbox kinds are explicit', () => {
+test('waiter withdrawal reopens the bill and notifies cashiers', () => {
   const d = seed()
   const bill = d.bills.find(
     (b) =>
@@ -165,11 +157,6 @@ test('waiter withdrawal reopens the bill and notifies cashiers; manager outbox k
   assert.throws(() =>
     applyDevEvent(next, { type: 'waiter-withdraw-payment', sessionId: bill.sessionId }, now),
   )
-  const shiftClosed = run(d, {
-    type: 'withdraw-request',
-    requestId: d.requests.find((r) => r.status === 'PENDING').id,
-  })
-  assert.ok(shiftClosed.outbox.every((m) => m.kind))
 })
 test('cashier opens a shift picked from the manager schedule and cannot use another cashier shift', () => {
   const d = seed()
@@ -292,7 +279,10 @@ test('cashier notification rows show table, amount and a short kind label', asyn
   )
   assert.match(withBill.table, /^Bàn /)
   assert.ok(withBill.detail.length > 0 && withBill.detail !== 'b')
-  const orphan = cashierNotificationParts({ kind: 'REQUEST_DECIDED', title: 't', body: 'b' }, d)
+  const orphan = cashierNotificationParts(
+    { kind: 'TABLE_CHANGE_REQUESTED', title: 't', body: 'b' },
+    d,
+  )
   assert.equal(orphan.table, '')
   assert.match(orphan.detail, /b$/)
 })
@@ -304,25 +294,6 @@ test('bill links pick the counter tab that lists the bill', async () => {
   assert.equal(tabForRow({ status: 'UNPAID' }), 'serving')
   assert.equal(tabForRow({ status: 'PAID', paidAt }, Date.parse(paidAt) - 1), 'paid')
   assert.equal(tabForRow({ status: 'PAID', paidAt }, Date.parse(paidAt) + 1), null)
-})
-
-test('pending requests turn stale after 30 minutes; done tab keeps today only', async () => {
-  const { isRequestStale, isHandledToday } = await import(moduleUrl('src/api/billing/selectors.ts'))
-  const at = Date.parse('2026-11-12T12:00:00+07:00')
-  const ago = (min) => new Date(at - min * 60_000).toISOString()
-  assert.equal(isRequestStale({ status: 'PENDING', requestedAt: ago(30) }, at), false)
-  assert.equal(isRequestStale({ status: 'PENDING', requestedAt: ago(31) }, at), true)
-  assert.equal(isRequestStale({ status: 'APPROVED', requestedAt: ago(90) }, at), false)
-  assert.equal(isHandledToday({ status: 'PENDING', requestedAt: ago(5) }, at), false)
-  assert.equal(
-    isHandledToday({ status: 'APPROVED', requestedAt: ago(5), decidedAt: ago(1) }, at),
-    true,
-  )
-  assert.equal(
-    isHandledToday({ status: 'REJECTED', requestedAt: ago(5), decidedAt: ago(60 * 30) }, at),
-    false,
-  )
-  assert.equal(isHandledToday({ status: 'WITHDRAWN', requestedAt: ago(60 * 30) }, at), false)
 })
 
 test('payment request sound fires only when the due count grows, never on first load', async () => {

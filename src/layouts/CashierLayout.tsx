@@ -56,7 +56,7 @@ const NAV: NavItem[] = [
   },
   {
     to: cashierPaths.requests,
-    label: 'Yêu cầu',
+    label: 'Yêu cầu gộp/tách bàn',
     short: 'Yêu cầu',
     icon: 'clipboard',
     routes: ['requests'],

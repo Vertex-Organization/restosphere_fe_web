@@ -1,8 +1,8 @@
 import { authenticatedRequest } from '../auth'
+import { list as listTableChanges } from '../tableChanges'
 import { managerPath, type ManagerPage } from '../../routes/managerRouter'
 import { businessDay } from './dates'
 import type {
-  Approval,
   Area,
   AuditEvent,
   Employee,
@@ -31,7 +31,6 @@ interface MeDto {
   role: string
   position: string
   permissions: string[]
-  approvalLimit: number | string
 }
 interface SessionDto {
   id: string
@@ -62,11 +61,10 @@ interface ActivityDto {
 }
 export type Activity = AuditEvent & { actorName?: string }
 
-const toMe = ({ role, permissions, approvalLimit, ...rest }: MeDto): ManagerUser => ({
+const toMe = ({ role, permissions, ...rest }: MeDto): ManagerUser => ({
   ...rest,
   role: role as ManagerUser['role'],
   permissions: permissions as Permission[],
-  approvalLimit: Number(approvalLimit),
 })
 const toSession = ({
   id,
@@ -186,33 +184,6 @@ const toEmployee = ({
   areaId,
   areaName,
 })
-type Nullable<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: T[P] | null }
-type ApprovalDto = Nullable<
-  Approval,
-  'billId' | 'paymentId' | 'itemId' | 'menuStatus' | 'decidedBy' | 'decidedAt' | 'decisionNote'
-> & { targetLabel: string }
-
-const toApproval = ({
-  billId,
-  paymentId,
-  itemId,
-  menuStatus,
-  decidedBy,
-  decidedAt,
-  decisionNote,
-  amount,
-  ...rest
-}: ApprovalDto): Approval => ({
-  ...rest,
-  amount: Number(amount ?? 0),
-  billId: billId ?? undefined,
-  paymentId: paymentId ?? undefined,
-  itemId: itemId ?? undefined,
-  menuStatus: menuStatus ?? undefined,
-  decidedBy: decidedBy ?? undefined,
-  decidedAt: decidedAt ?? undefined,
-  decisionNote: decisionNote ?? undefined,
-})
 interface OrderItemDto {
   id: string
   menuItemId: string
@@ -295,9 +266,7 @@ interface NotificationDto {
 
 // Detail page per kind; ORDER and CASHIER_SHIFT_CLOSED have no per-item page, unknown kinds have none at all.
 const NOTIFICATION_PAGE: Record<string, [ManagerPage, boolean]> = {
-  APPROVAL: ['approvals', true],
-  MENU_REQUEST: ['approvals', true],
-  REQUEST_WITHDRAWN: ['approvals', true],
+  TABLE_CHANGE_REQUESTED: ['approvals', true],
   ORDER: ['orders', false],
   CASHIER_SHIFT_CLOSED: ['reports', false],
 }
@@ -473,7 +442,7 @@ export const managerService = {
       reservations,
       employees,
       shifts,
-      approvals,
+      tableChanges,
       notifications,
       orders,
     ] = await Promise.all([
@@ -488,7 +457,7 @@ export const managerService = {
       authenticatedRequest<ReservationDto[]>('manager/reservations'),
       authenticatedRequest<EmployeeDto[]>('manager/employees'),
       authenticatedRequest<Shift[]>('manager/shifts'),
-      authenticatedRequest<ApprovalDto[]>('manager/approvals'),
+      listTableChanges(),
       authenticatedRequest<NotificationDto[]>('manager/notifications'),
       authenticatedRequest<OrderDto[]>('manager/orders'),
     ])
@@ -509,7 +478,7 @@ export const managerService = {
       reservations: reservations.map(toReservation),
       employees: employees.map(toEmployee),
       shifts,
-      approvals: approvals.map(toApproval),
+      tableChanges,
       notifications: notifications.map(toNotification),
       orders: orders.map(toOrder),
     }
@@ -555,16 +524,6 @@ export const managerService = {
             status,
             unit: unit ?? 'portion',
           }),
-        },
-      )
-      return managerService.load()
-    }
-    if (command.type === 'approval.decide') {
-      await authenticatedRequest<ApprovalDto>(
-        `manager/approvals/${encodeURIComponent(command.id)}/decision`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ approve: command.approve, reason: command.reason }),
         },
       )
       return managerService.load()

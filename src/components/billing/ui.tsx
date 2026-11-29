@@ -6,17 +6,10 @@ import {
   ITEM_STATUS_TONE,
   PAYMENT_STATUS_LABEL,
   PAYMENT_STATUS_TONE,
-  REQUEST_STATUS_LABEL,
-  REQUEST_STATUS_TONE,
   type Tone,
 } from '../../api/billing/labels'
 import { formatAmount, parseMoney } from '../../api/billing/money'
-import type {
-  BillStatus,
-  PaymentStatus,
-  RequestStatus,
-  SentItemStatus,
-} from '../../api/billing/types'
+import type { BillStatus, PaymentStatus, SentItemStatus } from '../../api/billing/types'
 import { Icon, type IconName } from './Icon'
 
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
@@ -76,10 +69,6 @@ export function BillStatusBadge({ status }: { status: BillStatus }) {
 
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   return <Badge tone={PAYMENT_STATUS_TONE[status]}>{PAYMENT_STATUS_LABEL[status]}</Badge>
-}
-
-export function RequestStatusBadge({ status }: { status: RequestStatus }) {
-  return <Badge tone={REQUEST_STATUS_TONE[status]}>{REQUEST_STATUS_LABEL[status]}</Badge>
 }
 
 export function ItemStatusBadge({ status }: { status: SentItemStatus }) {

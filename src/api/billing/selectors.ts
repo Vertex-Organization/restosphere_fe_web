@@ -1,11 +1,10 @@
-import { BILL_STATUS_LABEL, REQUEST_TYPE_LABEL } from './labels'
+import { BILL_STATUS_LABEL } from './labels'
 import { formatVnd, isBillable } from './money'
 import type {
   Bill,
   BillStatus,
   CashierData,
   CashierPermission,
-  CashierRequest,
   CashierShift,
   CashierStaff,
   Order,
@@ -93,9 +92,6 @@ export const billPayments = (data: CashierData, billId: string) =>
 export const succeededTotal = (payments: Payment[]) =>
   payments.reduce((sum, p) => (p.status === 'SUCCEEDED' ? sum + p.amount : sum), 0)
 
-/** Requests that freeze the bill's amount until a manager decides. */
-export const BLOCKING_REQUESTS: CashierRequest['type'][] = ['DISCOUNT', 'BILL_ADJUSTMENT']
-
 export interface OrderRound {
   order: Order
   items: OrderItem[]
@@ -117,8 +113,6 @@ export interface BillView {
   pending?: Payment
   /** Latest payment was a failed transfer that has not been replaced yet. */
   failed?: Payment
-  requests: CashierRequest[]
-  blockingRequest?: CashierRequest
   /** Billable dishes the guests have not received yet. */
   unserved: OrderItem[]
   /** Number of dishes (quantities of billable lines). */
@@ -155,9 +149,6 @@ export function billView(data: CashierData, billId: string): BillView | null {
   const payments = billPayments(data, bill.id)
   const paid = succeededTotal(payments)
   const last = payments.at(-1)
-  const requests = data.requests
-    .filter((r) => r.billId === bill.id)
-    .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
   const tables = billTables(data, bill, session)
   return {
     bill,
@@ -173,10 +164,6 @@ export function billView(data: CashierData, billId: string): BillView | null {
     remaining: Math.max(0, bill.totals.total - paid),
     pending: payments.find((p) => p.status === 'PENDING'),
     failed: last?.status === 'FAILED' ? last : undefined,
-    requests,
-    blockingRequest: requests.find(
-      (r) => r.status === 'PENDING' && BLOCKING_REQUESTS.includes(r.type),
-    ),
     unserved: items.filter((i) => isBillable(i) && i.status !== 'SERVED'),
     dishCount: items.filter(isBillable).length,
   }
@@ -187,7 +174,6 @@ export type PaymentBlockCode =
   | 'PAID'
   | 'NOT_REQUESTED'
   | 'UNSERVED'
-  | 'REQUEST_PENDING'
   | 'TRANSFER_PENDING'
   | 'NO_SHIFT'
   | 'NOTHING_DUE'
@@ -212,13 +198,6 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
       text: `Còn ${view.unserved.length} món chưa phục vụ. Đối soát với phục vụ trước khi thu.`,
     }
   }
-  if (view.blockingRequest) {
-    const r = view.blockingRequest
-    return {
-      code: 'REQUEST_PENDING',
-      text: `Đang chờ Quản lý duyệt ${r.code} (${REQUEST_TYPE_LABEL[r.type].toLowerCase()}).`,
-    }
-  }
   if (view.pending)
     return {
       code: 'TRANSFER_PENDING',
@@ -237,7 +216,6 @@ export function removeLineBlock(view: BillView, actor: CashierStaff) {
   if (view.bill.status === 'PAID') return 'Hóa đơn đã thanh toán.'
   if (view.payments.some((p) => p.status === 'SUCCEEDED'))
     return 'Hóa đơn đã có giao dịch thành công.'
-  if (view.blockingRequest) return `Đang có yêu cầu ${view.blockingRequest.code} chờ duyệt.`
   if (view.dishCount <= 1) return LAST_LINE_HINT
   return ''
 }
@@ -262,7 +240,6 @@ export interface PosRow {
   remaining: number
   transferPending: boolean
   transferFailed: boolean
-  requestPending: boolean
   unserved: number
   guestLeft: boolean
   search: string
@@ -306,7 +283,6 @@ export function posRows(data: CashierData, now: number): PosRow[] {
       remaining: view.remaining,
       transferPending: !!view.pending,
       transferFailed: !!view.failed,
-      requestPending: !!view.blockingRequest,
       unserved: view.unserved.length,
       guestLeft: !!session.guestLeftAt,
       search: `${view.tables.map((t) => t.code).join(' ')} ${bill.code} ${view.table.area} ${BILL_STATUS_LABEL[bill.status]}`,
@@ -352,23 +328,6 @@ const POS_TABS: Exclude<PosFilter, 'all'>[] = ['due', 'serving', 'paid']
 /** The counter tab a bill belongs to, or null when no tab lists it (e.g. paid before the open shift). */
 export function tabForRow(row: PosRow, paidSince = 0) {
   return POS_TABS.find((tab) => matchesFilter(row, tab, paidSince)) ?? null
-}
-
-// ── Requests ──────────────────────────────────────────────────────────────
-
-export const REQUEST_STALE_MINUTES = 30
-
-/** A pending request that has waited longer than 30 minutes. */
-export function isRequestStale(request: CashierRequest, now: number) {
-  if (request.status !== 'PENDING') return false
-  const at = Date.parse(request.requestedAt)
-  return !Number.isNaN(at) && now - at > REQUEST_STALE_MINUTES * 60_000
-}
-
-/** Handled (approved, rejected or withdrawn) today; falls back to the request time if undated. */
-export function isHandledToday(request: CashierRequest, now: number) {
-  if (request.status === 'PENDING') return false
-  return sameDay(request.decidedAt ?? request.requestedAt, now)
 }
 
 // ── Shift ─────────────────────────────────────────────────────────────────
@@ -431,5 +390,5 @@ export function unreadCount(data: CashierData, userId: string) {
 }
 
 export function pendingRequestCount(data: CashierData) {
-  return data.requests.filter((r) => r.status === 'PENDING').length
+  return data.tableChanges.filter((r) => r.status === 'PENDING').length
 }

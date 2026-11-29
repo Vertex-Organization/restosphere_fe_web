@@ -144,24 +144,24 @@ export function WorkspaceSummary({ page }: { page: SummaryPage }) {
     approvals: [
       {
         label: 'Chờ phê duyệt',
-        value: d.approvals.filter((a) => a.status === 'PENDING').length,
+        value: d.tableChanges.filter((a) => a.status === 'PENDING').length,
         icon: 'clock',
         tone: 'warning',
       },
       {
         label: 'Đã phê duyệt',
-        value: d.approvals.filter((a) => a.status === 'APPROVED').length,
+        value: d.tableChanges.filter((a) => a.status === 'APPROVED').length,
         icon: 'checkCircle',
         tone: 'success',
       },
       {
         label: 'Đã từ chối',
-        value: d.approvals.filter((a) => a.status === 'REJECTED').length,
+        value: d.tableChanges.filter((a) => a.status === 'REJECTED').length,
         icon: 'xCircle',
       },
       {
         label: 'Đã rút yêu cầu',
-        value: d.approvals.filter((a) => a.status === 'WITHDRAWN').length,
+        value: d.tableChanges.filter((a) => a.status === 'WITHDRAWN').length,
         icon: 'history',
       },
     ],

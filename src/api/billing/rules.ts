@@ -46,8 +46,6 @@ export function nextCode(data: CashierData, kind: keyof CashierData['counters'])
       return `HD${pad(n, 4)}`
     case 'payment':
       return `GD${pad(n, 4)}`
-    case 'request':
-      return `YC-${pad(n, 3)}`
     case 'shift':
       return `CA-${pad(n, 3)}`
     case 'order':
@@ -167,7 +165,7 @@ function requirePayable(data: CashierData, view: BillView, actor: CashierStaff) 
   const block = paymentBlock(data, view, actor)
   if (!block) return openShiftOf(data, actor.id)!
   const code =
-    block.code === 'PAID' || block.code === 'TRANSFER_PENDING' || block.code === 'REQUEST_PENDING'
+    block.code === 'PAID' || block.code === 'TRANSFER_PENDING'
       ? 'CONFLICT'
       : block.code === 'NO_PERMISSION'
         ? 'FORBIDDEN'
@@ -235,30 +233,6 @@ export function applyCashierCommand(
         `Đã trả lại yêu cầu thanh toán cho phục vụ · Bàn ${view.table.code}`,
         view.bill.id,
       )
-    }
-
-    case 'withdraw-request': {
-      const request = data.requests.find((r) => r.id === command.requestId)
-      if (!request) throw new CashierError('NOT_FOUND', 'Không tìm thấy yêu cầu.')
-      if (request.requestedBy !== actor.id)
-        throw new CashierError('FORBIDDEN', 'Chỉ người gửi mới rút được yêu cầu.')
-      if (request.status !== 'PENDING')
-        throw new CashierError('CONFLICT', `${request.code} đã được xử lý.`)
-      request.status = 'WITHDRAWN'
-      request.decidedAt = at
-      request.decidedBy = actor.id
-      const bill = data.bills.find((b) => b.id === request.billId)
-      if (bill) touch(bill, at, actor.id, `Rút ${request.code}`)
-      for (const manager of managers(data)) {
-        outbox(data, at, {
-          kind: 'REQUEST_WITHDRAWN',
-          audience: manager.role,
-          staffId: manager.id,
-          title: `${request.code} đã được rút`,
-          body: `${actor.name} đã rút yêu cầu.`,
-        })
-      }
-      return finish(data, `Đã rút ${request.code}`, request.id)
     }
 
     case 'pay-cash':

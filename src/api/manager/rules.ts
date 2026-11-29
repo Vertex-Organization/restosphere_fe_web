@@ -23,7 +23,6 @@ const permissions: Record<ManagerCommand['type'], Permission | null> = {
   'menu.delete': 'menu.manage',
   'category.save': 'menu.manage',
   'category.delete': 'menu.manage',
-  'approval.decide': 'approvals.decide',
   'notification.read': null,
 }
 // Same default as the staff app's reservation settings (Admin `bufferMinutes`); copied, not imported across apps.
@@ -354,62 +353,6 @@ export function applyManagerCommand(
       data.categories = data.categories.filter((c) => c.id !== command.id)
       entityId = command.id
       text = `Xóa danh mục ${command.id}`
-      break
-    }
-    case 'approval.decide': {
-      const a = data.approvals.find((a) => a.id === command.id)
-      requireValue(a?.status === 'PENDING', 'Yêu cầu đã được xử lý, không thể phê duyệt lần nữa.')
-      requireValue(a.requestedBy !== actor.id, 'Không được tự xử lý yêu cầu do chính mình gửi.')
-      requireValue(
-        !command.approve || a.amount <= actor.approvalLimit,
-        'Giá trị yêu cầu vượt hạn mức phê duyệt được cấp (VNĐ).',
-      )
-      requireValue(command.reason.trim().length >= 5, 'Nhập lý do xử lý ít nhất 5 ký tự.', 'reason')
-      a.status = command.approve ? 'APPROVED' : 'REJECTED'
-      a.decisionNote = command.reason.trim()
-      a.decidedBy = actor.id
-      a.decidedAt = at
-      // Approval applies automatically: only the manager-owned records change here; the sender gets the result as REQUEST_DECIDED.
-      if (command.approve && a.type === 'MENU_STATUS' && a.menuStatus) {
-        const m = data.menu.find((m) => m.id === a.targetId)
-        if (m) Object.assign(m, { status: a.menuStatus, updatedAt: at })
-      }
-      if (command.approve && a.type === 'CANCEL_ITEM') {
-        const order = data.orders.find((o) => o.items.some((i) => i.id === a.targetId))
-        const item = order?.items.find((i) => i.id === a.targetId)
-        requireValue(
-          order && item && !order.paid && ['PREPARING', 'READY'].includes(item.status),
-          'Món đã thay đổi, không thể hủy.',
-        )
-        item.status = 'CANCELLED'
-        data.outbox.unshift({
-          id: `OUT-${crypto.randomUUID()}`,
-          kind: 'CANCELLED',
-          audience: 'KITCHEN',
-          staffId: item.chefId,
-          title: `Đã hủy ${item.name}`,
-          body: `${order.id} · ${a.reason}`,
-          at,
-        })
-      }
-      data.outbox.unshift({
-        id: `OUT-${crypto.randomUUID()}`,
-        kind: 'REQUEST_DECIDED',
-        audience:
-          a.type === 'RESERVATION'
-            ? 'RECEPTIONIST'
-            : a.type === 'DISCOUNT' || a.type === 'BILL_ADJUSTMENT' || a.type === 'PAYMENT_VOID'
-              ? 'CASHIER'
-              : a.type === 'MENU_STATUS'
-                ? 'KITCHEN'
-                : 'WAITER',
-        staffId: a.requestedBy,
-        title: `${a.code} ${command.approve ? 'đã được duyệt' : 'bị từ chối'}`,
-        body: a.decisionNote,
-        at,
-      })
-      entityId = a.id
-      text = `${command.approve ? 'Phê duyệt' : 'Từ chối'} ${a.code}. ${a.decisionNote}`
       break
     }
     case 'notification.read': {

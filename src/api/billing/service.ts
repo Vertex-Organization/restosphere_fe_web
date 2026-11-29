@@ -1,4 +1,5 @@
 import { authenticatedRequest } from '../auth'
+import { list as listTableChanges } from '../tableChanges'
 import { ApiError } from '../client'
 import { describeRejection } from '../kitchen/labels'
 import { CashierError } from './types'
@@ -12,7 +13,6 @@ import type {
   CashierNotification,
   CashierNotificationKind,
   CashierPermission,
-  CashierRequest,
   CashierShift,
   CashierStaff,
   CommandResult,
@@ -21,8 +21,6 @@ import type {
   PaymentMethod,
   PendingDeposit,
   PaymentStatus,
-  RequestStatus,
-  RequestType,
   ScheduledShift,
 } from './types'
 
@@ -116,25 +114,6 @@ interface PaymentDto {
   createdAt: string
   completedAt?: string | null
 }
-interface RequestDto {
-  id: string
-  code: string
-  type: string
-  status: string
-  billId?: string | null
-  targetType: string
-  targetId: string
-  amount?: number | null
-  paymentId?: string | null
-  itemId?: string | null
-  discount?: { mode: string; value: number; amount: number } | null
-  reason?: string | null
-  requestedBy: string
-  requestedAt: string
-  decidedBy?: string | null
-  decidedAt?: string | null
-  decisionNote?: string | null
-}
 interface ShiftDto {
   id: string
   code: string
@@ -175,10 +154,8 @@ interface MeDto {
   permissions?: string[] | null
 }
 
-const REQUEST_TYPES: RequestType[] = ['DISCOUNT', 'BILL_ADJUSTMENT', 'PAYMENT_VOID']
 const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'VOIDED']
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'PAYOS', 'MANUAL_TRANSFER']
-const REQUEST_STATUSES: RequestStatus[] = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN']
 const BILL_STATUSES: BillStatus[] = ['UNPAID', 'PAYMENT_REQUESTED', 'PAID']
 
 const mode = (value: string): DiscountMode => (value === 'AMOUNT' ? 'AMOUNT' : 'PERCENT')
@@ -231,33 +208,6 @@ function toPayment(dto: PaymentDto): Payment {
     createdBy: dto.createdBy,
     createdAt: dto.createdAt,
     ...(dto.completedAt ? { completedAt: dto.completedAt } : {}),
-  }
-}
-
-/** Request types without a cashier UI counterpart (CANCEL_ITEM, RESERVATION, MENU_STATUS) are dropped. */
-function toRequest(dto: RequestDto): CashierRequest | null {
-  const type = REQUEST_TYPES.find((value) => value === dto.type)
-  const status = REQUEST_STATUSES.find((value) => value === dto.status)
-  if (!type || !status || !dto.billId) return null
-  return {
-    id: dto.id,
-    code: dto.code,
-    type,
-    status,
-    billId: dto.billId,
-    targetType:
-      dto.targetType === 'PAYMENT' || dto.targetType === 'ORDER_ITEM' ? dto.targetType : 'BILL',
-    targetId: dto.targetId,
-    amount: dto.amount ?? 0,
-    ...(dto.paymentId ? { paymentId: dto.paymentId } : {}),
-    ...(dto.itemId ? { itemId: dto.itemId } : {}),
-    ...(dto.discount ? { discount: { ...dto.discount, mode: mode(dto.discount.mode) } } : {}),
-    reason: dto.reason ?? '',
-    requestedBy: dto.requestedBy,
-    requestedAt: dto.requestedAt,
-    ...(dto.decidedBy ? { decidedBy: dto.decidedBy } : {}),
-    ...(dto.decidedAt ? { decidedAt: dto.decidedAt } : {}),
-    ...(dto.decisionNote ? { decisionNote: dto.decisionNote } : {}),
   }
 }
 
@@ -327,7 +277,7 @@ async function load(): Promise<CashierData> {
     payments,
     shifts,
     scheduled,
-    requests,
+    tableChanges,
     notifications,
     config,
     me,
@@ -338,7 +288,7 @@ async function load(): Promise<CashierData> {
     get<PaymentDto[] | null>('cashier/payments'),
     get<ShiftDto[] | null>('cashier/shifts'),
     get<ScheduledShift[] | null>('cashier/scheduled-shifts'),
-    get<RequestDto[] | null>('cashier/requests'),
+    listTableChanges(),
     get<NotificationDto[] | null>('cashier/notifications'),
     get<ConfigDto>('cashier/config'),
     get<MeDto>('cashier/me'),
@@ -350,7 +300,7 @@ async function load(): Promise<CashierData> {
     payments: (payments ?? []).map(toPayment),
     shifts: (shifts ?? []).map(toShift),
     scheduledShifts: scheduled ?? [],
-    requests: (requests ?? []).flatMap((dto) => toRequest(dto) ?? []),
+    tableChanges,
     notifications: (notifications ?? []).map(toNotification),
     pendingDeposits: deposits ?? [],
     config: toConfig(config, snapshot.config),
@@ -371,11 +321,6 @@ export const cashierService: CashierService = {
         })
         ref = command.billId
         summary = 'Đã xóa món khỏi hóa đơn'
-        break
-      case 'withdraw-request':
-        await post(`cashier/requests/${id(command.requestId)}/withdraw`)
-        ref = command.requestId
-        summary = 'Đã rút yêu cầu'
         break
       case 'return-payment-request':
         await post(`cashier/bills/${id(command.billId)}/return-payment-request`, {

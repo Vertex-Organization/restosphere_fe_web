@@ -82,7 +82,6 @@ export const cashierPaths = {
   deposits: `${CASHIER_BASE}/deposits`,
   depositReceipt: (paymentId: string) => `${CASHIER_BASE}/deposit-receipts/${enc(paymentId)}`,
   requests: `${CASHIER_BASE}/requests`,
-  request: (id: string) => `${CASHIER_BASE}/requests?id=${enc(id)}`,
   shift: `${CASHIER_BASE}/shift`,
   notifications: `${CASHIER_BASE}/notifications`,
   profile: `${CASHIER_BASE}/profile`,

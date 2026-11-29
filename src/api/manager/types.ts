@@ -1,10 +1,11 @@
+import type { TableChangeRequest } from '../tableChanges'
+
 export type Permission =
   | 'tables.edit'
   | 'reservations.edit'
   | 'employees.assign'
   | 'shifts.manage'
   | 'menu.manage'
-  | 'approvals.decide'
   | 'reports.export'
 export interface ManagerUser {
   id: string
@@ -13,7 +14,7 @@ export interface ManagerUser {
   role: 'MANAGER' | 'CASHIER'
   position: string
   permissions: Permission[]
-  approvalLimit: number
+  approvalLimit?: number
 }
 export interface Area {
   id: string
@@ -133,30 +134,6 @@ export interface MenuItem {
   unit?: 'portion' | 'kg'
   updatedAt: string
 }
-export type ApprovalType =
-  'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID' | 'CANCEL_ITEM' | 'RESERVATION' | 'MENU_STATUS'
-export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
-export type ApprovalTargetType = 'BILL' | 'PAYMENT' | 'ORDER_ITEM' | 'RESERVATION' | 'MENU_ITEM'
-export interface Approval {
-  id: string
-  code: string
-  type: ApprovalType
-  status: ApprovalStatus
-  targetType: ApprovalTargetType
-  targetId: string
-  billId?: string
-  paymentId?: string
-  itemId?: string
-  amount: number
-  menuStatus?: 'AVAILABLE' | 'SOLD_OUT'
-  reason: string
-  requestedBy: string
-  requestedAt: string
-  decidedBy?: string
-  decidedAt?: string
-  decisionNote?: string
-  targetLabel?: string
-}
 export interface ManagerNotification {
   id: string
   title: string
@@ -164,7 +141,7 @@ export interface ManagerNotification {
   at: string
   path: string
   readBy: string[]
-  kind: 'APPROVAL' | 'ORDER' | 'MENU_REQUEST' | 'CASHIER_SHIFT_CLOSED' | 'REQUEST_WITHDRAWN'
+  kind: 'TABLE_CHANGE_REQUESTED' | 'ORDER' | 'CASHIER_SHIFT_CLOSED'
   targetId?: string
 }
 export interface Bill {
@@ -213,7 +190,7 @@ export interface ManagerData {
   shifts: Shift[]
   categories: MenuCategory[]
   menu: MenuItem[]
-  approvals: Approval[]
+  tableChanges: TableChangeRequest[]
   notifications: ManagerNotification[]
   bills: Bill[]
   payments: Payment[]
@@ -259,5 +236,4 @@ export type ManagerCommand =
   | { type: 'menu.delete'; id: string }
   | { type: 'category.save'; category: MenuCategory; creating: boolean }
   | { type: 'category.delete'; id: string }
-  | { type: 'approval.decide'; id: string; approve: boolean; reason: string }
   | { type: 'notification.read'; id?: string }

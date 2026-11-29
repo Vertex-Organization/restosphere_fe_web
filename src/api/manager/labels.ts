@@ -29,9 +29,7 @@ export const STATUS: Record<
 }
 // Stored notification titles may be English legacy text, so the title is derived from the kind.
 export const NOTIFICATION_TITLE: Record<string, string> = {
-  APPROVAL: 'Có yêu cầu cần phê duyệt',
-  MENU_REQUEST: 'Bếp đề nghị đổi trạng thái món',
-  REQUEST_WITHDRAWN: 'Yêu cầu đã được rút lại',
+  TABLE_CHANGE_REQUESTED: 'Yêu cầu gộp/tách bàn',
   ORDER: 'Cập nhật đơn hàng',
   CASHIER_SHIFT_CLOSED: 'Thu ngân đã đóng ca',
 }
@@ -43,14 +41,6 @@ export const DEPARTMENT: Record<string, string> = {
   RECEPTION: 'Lễ tân',
   CASHIER: 'Thu ngân',
   MANAGEMENT: 'Quản lý',
-}
-export const APPROVAL_TYPE: Record<string, string> = {
-  DISCOUNT: 'Giảm giá',
-  CANCEL_ITEM: 'Hủy món',
-  BILL_ADJUSTMENT: 'Điều chỉnh hóa đơn',
-  PAYMENT_VOID: 'Hủy thanh toán',
-  RESERVATION: 'Đặt bàn đặc biệt',
-  MENU_STATUS: 'Trạng thái món',
 }
 export const optionsOf = (items: { id: string; name: string }[]) =>
   items.map((i) => ({ value: i.id, label: i.name }))

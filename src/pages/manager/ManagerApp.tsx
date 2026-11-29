@@ -53,7 +53,7 @@ function renderPage(page: ManagerPage | 'not-found', id: string): ReactNode {
     case 'categories':
       return <MenuCategoriesPage />
     case 'approvals':
-      return <ApprovalsPage key={id} selectedId={id} />
+      return <ApprovalsPage />
     case 'reports':
       return <ReportsPage />
     case 'notifications':

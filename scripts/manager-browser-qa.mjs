@@ -239,33 +239,17 @@ try {
     'reservation moved',
   )
   report.flows.push('Reservation reassignment and audit through real form')
-  await goto('/staff/manager/approvals?id=PD-021')
-  await until('!!document.querySelector("dialog[open]")', 'approval detail')
-  const current = await state()
-  // A dedicated profile keeps test writes separate from the user's browser.
-  if (current.approvals.find((a) => a.id === 'PD-021').status === 'PENDING') {
-    await click('Xử lý yêu cầu')
-    await field('Lý do xử lý', 'Đã kiểm tra với bộ phận thu ngân')
-    await click('Lưu quyết định')
-    await until(
-      `JSON.parse(localStorage.getItem('restosphere.manager.data.v1')).approvals.find(a=>a.id==='PD-021').status==='APPROVED'`,
-      'approval persisted',
-    )
-    report.flows.push('Approve a request through the form; audit saved')
-  }
-  await goto('/staff/manager/approvals?id=PD-022')
-  await until('!!document.querySelector("dialog[open]")', 'reject detail')
-  if ((await state()).approvals.find((a) => a.id === 'PD-022').status === 'PENDING') {
-    await click('Xử lý yêu cầu')
-    await field('Quyết định', 'REJECTED')
-    await field('Lý do xử lý', 'Món đã vào chế biến, không đủ điều kiện hủy')
-    await click('Lưu quyết định')
-    await until(
-      `JSON.parse(localStorage.getItem('restosphere.manager.data.v1')).approvals.find(a=>a.id==='PD-022').status==='REJECTED'`,
-      'rejection persisted',
-    )
-    report.flows.push('Reject a request with a reason')
-  }
+  await goto('/staff/manager/approvals')
+  await until('!!document.querySelector(".c-item-card .k-btn--danger")', 'table-change request')
+  await ev('document.querySelector(".c-item-card .k-btn--danger").click()')
+  await until('!!document.querySelector("dialog[open] textarea")', 'reject dialog')
+  await ev('document.querySelector("dialog[open] button[type=submit]").click()')
+  await until(
+    'document.querySelector("dialog[open] [role=alert]")?.textContent.includes("Nhập lý do từ chối.")',
+    'reject reason required',
+  )
+  await ev('document.querySelector("dialog[open] .k-btn--ghost").click()')
+  report.flows.push('Reject dialog requires a reason before sending')
   await goto('/staff/manager/menu')
   await click('Thêm món ăn')
   await field('Mã món', 'QA-MON')

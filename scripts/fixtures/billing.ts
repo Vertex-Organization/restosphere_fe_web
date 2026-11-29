@@ -1,4 +1,5 @@
-import { computeTotals, discountAmount, formatVnd, isBillable } from '../../src/api/billing/money'
+import { computeTotals, formatVnd, isBillable } from '../../src/api/billing/money'
+import { createTableChanges } from './tableChanges'
 import type {
   Bill,
   BillEvent,
@@ -6,7 +7,6 @@ import type {
   CashierData,
   CashierNotification,
   CashierPermission,
-  CashierRequest,
   CashierShift,
   CashierStaff,
   DiscountMode,
@@ -54,9 +54,6 @@ const CASHIER_ALL: CashierPermission[] = [
   'payments.confirm_transfer',
   'receipts.print',
   'transactions.view',
-  'discounts.apply',
-  'discounts.request',
-  'requests.create',
   'shifts.view',
   'shifts.manage',
 ]
@@ -69,7 +66,6 @@ const STAFF: CashierStaff[] = [
     role: 'CASHIER',
     position: 'Thu ngân chính',
     permissions: CASHIER_ALL,
-    discountLimitPercent: 10,
   },
   {
     id: 'NV021',
@@ -77,10 +73,7 @@ const STAFF: CashierStaff[] = [
     username: 'cashier2',
     role: 'CASHIER',
     position: 'Thu ngân',
-    permissions: CASHIER_ALL.filter(
-      (p) => p !== 'discounts.apply' && p !== 'payments.confirm_transfer',
-    ),
-    discountLimitPercent: 0,
+    permissions: CASHIER_ALL.filter((p) => p !== 'payments.confirm_transfer'),
   },
   {
     id: 'NV002',
@@ -89,7 +82,6 @@ const STAFF: CashierStaff[] = [
     role: 'WAITER',
     position: 'Phục vụ',
     permissions: [],
-    discountLimitPercent: 0,
   },
   {
     id: 'NV003',
@@ -98,7 +90,6 @@ const STAFF: CashierStaff[] = [
     role: 'WAITER',
     position: 'Phục vụ',
     permissions: [],
-    discountLimitPercent: 0,
   },
   {
     id: 'NV001',
@@ -107,7 +98,6 @@ const STAFF: CashierStaff[] = [
     role: 'MANAGER',
     position: 'Quản lý ca',
     permissions: [],
-    discountLimitPercent: 0,
   },
   {
     id: 'NV010',
@@ -116,7 +106,6 @@ const STAFF: CashierStaff[] = [
     role: 'KITCHEN',
     position: 'Bếp trưởng',
     permissions: [],
-    discountLimitPercent: 0,
   },
 ]
 
@@ -619,58 +608,6 @@ const SESSIONS: SeedSession[] = [
   },
 ]
 
-interface SeedRequest {
-  n: number
-  type: CashierRequest['type']
-  bill: number
-  at: number
-  reason: string
-  discount?: { mode: DiscountMode; value: number }
-  /** BILL_ADJUSTMENT: [round, line] */
-  line?: [number, number]
-  /** PAYMENT_VOID: index in the session's payments */
-  payment?: number
-  decided?: { at: number; approve: boolean; note: string }
-}
-
-const REQUESTS: SeedRequest[] = [
-  {
-    n: 1,
-    type: 'PAYMENT_VOID',
-    bill: 102,
-    payment: 0,
-    at: 94,
-    reason: 'Khách chuyển khoản, thu ngân ghi nhầm là tiền mặt',
-    decided: { at: 92, approve: true, note: 'Đã kiểm két, không có tiền mặt của bàn G03' },
-  },
-  {
-    n: 2,
-    type: 'DISCOUNT',
-    bill: 103,
-    discount: { mode: 'PERCENT', value: 20 },
-    at: 85,
-    reason: 'Khách doanh nghiệp, đặt tiệc thường xuyên',
-    decided: { at: 82, approve: true, note: 'Đồng ý theo chính sách khách doanh nghiệp' },
-  },
-  {
-    n: 3,
-    type: 'BILL_ADJUSTMENT',
-    bill: 104,
-    line: [0, 2],
-    at: 70,
-    reason: 'Khách báo chỉ gọi 1 ly Trà đào',
-    decided: { at: 66, approve: false, note: 'Phục vụ xác nhận bàn đã dùng 2 ly' },
-  },
-  {
-    n: 4,
-    type: 'DISCOUNT',
-    bill: 107,
-    discount: { mode: 'PERCENT', value: 15 },
-    at: 9,
-    reason: 'Khách thân thiết, tổ chức sinh nhật tại nhà hàng',
-  },
-]
-
 const CASHIER = 'NV020'
 const MANAGER = 'NV001'
 
@@ -946,61 +883,6 @@ export function createSeedData(now: Date): CashierData {
     }
   }
 
-  const requests: CashierRequest[] = REQUESTS.map((spec) => {
-    const bill = bills.find((b) => b.code === `HD${pad(spec.bill, 4)}`)!
-    const code = `YC-${pad(spec.n, 3)}`
-    const request: CashierRequest = {
-      id: `req_${pad(spec.n, 3)}`,
-      code,
-      type: spec.type,
-      status: spec.decided ? (spec.decided.approve ? 'APPROVED' : 'REJECTED') : 'PENDING',
-      billId: bill.id,
-      targetType: 'BILL',
-      targetId: bill.id,
-      amount: 0,
-      reason: spec.reason,
-      requestedBy: CASHIER,
-      requestedAt: ago(spec.at),
-    }
-    let detail = ''
-    if (spec.discount) {
-      const amount = discountAmount(spec.discount, bill.totals.subtotal)
-      request.discount = { ...spec.discount, amount }
-      request.amount = amount
-      detail = `giảm ${spec.discount.value}% (${formatVnd(amount)})`
-    }
-    if (spec.line) {
-      const order = orders.filter((o) => o.sessionId === bill.sessionId)[spec.line[0]]
-      const item = items.filter((i) => i.orderId === order.id)[spec.line[1]]
-      request.itemId = item.id
-      request.targetType = 'ORDER_ITEM'
-      request.targetId = item.id
-      request.amount = item.unitPrice * item.quantity
-      detail = `bỏ ${item.quantity} × ${item.name}`
-    }
-    if (spec.payment !== undefined) {
-      const payment = paymentsBySession.get(spec.bill)![spec.payment]
-      request.paymentId = payment.id
-      request.targetType = 'PAYMENT'
-      request.targetId = payment.id
-      request.amount = payment.amount
-      detail = `hủy ${payment.code}`
-    }
-    log(bill.id, spec.at, CASHIER, `Gửi ${code}: ${detail}`)
-    if (spec.decided) {
-      request.decidedAt = ago(spec.decided.at)
-      request.decidedBy = MANAGER
-      request.decisionNote = spec.decided.note
-      log(
-        bill.id,
-        spec.decided.at,
-        MANAGER,
-        `${code} ${spec.decided.approve ? 'được duyệt' : 'bị từ chối'}: ${spec.decided.note}`,
-      )
-    }
-    return request
-  }).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
-
   for (const bill of bills) {
     bill.history.push(...(events.get(bill.id) ?? []))
     bill.history.sort((a, b) => a.at.localeCompare(b.at))
@@ -1048,17 +930,6 @@ export function createSeedData(now: Date): CashierData {
     })
   }
   const paymentOf = (billNo: number) => paymentsBySession.get(billNo)!.at(-1)!
-  const decided = (id: number, n: number, at: number) => {
-    const r = requests.find((x) => x.id === `req_${pad(n, 3)}`)!
-    const bill = bills.find((b) => b.id === r.billId)!
-    return notification(id, at, true, {
-      kind: 'REQUEST_DECIDED',
-      billId: bill.id,
-      requestId: r.id,
-      title: `${r.code} ${r.status === 'APPROVED' ? 'đã được duyệt' : 'bị từ chối'}`,
-      body: `${bill.code} · Bàn ${tableOf(bill)} — ${r.decisionNote}`,
-    })
-  }
 
   const notifications: CashierNotification[] = [
     paymentRequest(11, 112, 4, false),
@@ -1081,9 +952,12 @@ export function createSeedData(now: Date): CashierData {
       title: `Đã nhận ${formatVnd(paymentOf(108).amount)} · Bàn A02`,
       body: `${paymentOf(108).code} · ${paymentOf(108).transferContent}`,
     }),
-    decided(3, 3, 66),
-    decided(2, 2, 82),
-    decided(1, 1, 92),
+    notification(3, 3, false, {
+      kind: 'TABLE_CHANGE_REQUESTED',
+      requestId: 'TC-001',
+      title: 'Yêu cầu gộp bàn',
+      body: 'B03 → gộp vào B02',
+    }),
   ]
 
   return {
@@ -1094,7 +968,6 @@ export function createSeedData(now: Date): CashierData {
     counters: {
       bill: 115,
       payment: 200 + payments.length,
-      request: REQUESTS.length,
       shift: 12,
       order: 85 + allRounds.length,
     },
@@ -1107,7 +980,7 @@ export function createSeedData(now: Date): CashierData {
     items,
     bills,
     payments,
-    requests,
+    tableChanges: createTableChanges(now),
     shifts,
     scheduledShifts: [
       { id: 'SH-AM', name: 'Ca sáng', start: '06:00', end: '14:00', cashierId: CASHIER },
@@ -1131,7 +1004,7 @@ export function isValidCashierData(value: unknown): value is CashierData {
     data.items,
     data.bills,
     data.payments,
-    data.requests,
+    data.tableChanges,
     data.shifts,
     data.scheduledShifts,
     data.notifications,
@@ -1170,8 +1043,6 @@ export function isValidCashierData(value: unknown): value is CashierData {
           'PAYMENT',
           'PAYMENT_RETURNED',
           'PAYMENT_VOIDED',
-          'APPROVAL',
-          'REQUEST_WITHDRAWN',
           'CASHIER_SHIFT_CLOSED',
         ].includes(m.kind),
     )

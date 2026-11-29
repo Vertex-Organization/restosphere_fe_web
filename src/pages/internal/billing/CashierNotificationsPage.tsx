@@ -24,7 +24,7 @@ const RANGE_OPTIONS: SelectOption<NotifyRange>[] = [
 
 /** The page a cashier usually wants next for this notification. */
 function targetOf(n: CashierNotification) {
-  if (n.kind === 'REQUEST_DECIDED' && n.requestId) return cashierPaths.request(n.requestId)
+  if (n.kind === 'TABLE_CHANGE_REQUESTED') return cashierPaths.requests
   if (n.kind === 'TRANSFER_FAILED' && n.billId) return cashierPaths.payment(n.billId)
   if (n.billId) return cashierPaths.posBill(n.billId)
   return null

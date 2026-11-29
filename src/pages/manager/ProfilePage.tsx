@@ -1,5 +1,5 @@
 import { managerSignOut, useManagerUser } from '../../api/manager/auth'
-import { businessDay, money } from '../../api/manager/dates'
+import { businessDay } from '../../api/manager/dates'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { Button, Facts, Icon, PageHeading, Panel } from '../../components/manager/ui'
 
@@ -35,7 +35,6 @@ export default function ProfilePage() {
                   'Ca hôm nay',
                   shifts.map((s) => `${s.name} · ${s.start}–${s.end}`).join(', ') || 'Chưa phân ca',
                 ],
-                ['Hạn mức phê duyệt', money(user.approvalLimit)],
                 ['Liên hệ', user.email || 'Chưa có thông tin liên hệ được cấp'],
               ]}
             />

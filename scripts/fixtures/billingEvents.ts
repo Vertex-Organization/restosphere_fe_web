@@ -1,4 +1,3 @@
-import { REQUEST_TYPE_LABEL } from '../../src/api/billing/labels'
 import { formatVnd, isBillable } from '../../src/api/billing/money'
 import {
   cleanText,
@@ -37,11 +36,8 @@ export type DevEvent =
   | { type: 'waiter-withdraw-payment'; sessionId: string }
   | { type: 'bank-confirm'; paymentId: string }
   | { type: 'bank-fail'; paymentId: string; reason: string }
-  | { type: 'manager-decide'; requestId: string; approve: boolean; note: string }
   | { type: 'guest-left'; sessionId: string }
   | { type: 'table-cleaned'; sessionId: string }
-
-const MANAGER = (data: CashierData) => data.staff.find((s) => s.role === 'MANAGER')?.id ?? 'NV001'
 
 function notifyCashiers(
   data: CashierData,
@@ -255,86 +251,6 @@ export function applyDevEvent(current: CashierData, event: DevEvent, now: Date):
         })
         summary = `Ngân hàng báo ${payment.code} thất bại`
       }
-      break
-    }
-
-    case 'manager-decide': {
-      const request = data.requests.find((r) => r.id === event.requestId)
-      const bill = data.bills.find((b) => b.id === request?.billId)
-      if (!request || !bill) throw new CashierError('NOT_FOUND', 'Không tìm thấy yêu cầu.')
-      if (request.status !== 'PENDING') throw new CashierError('CONFLICT', 'Yêu cầu đã được xử lý.')
-      const manager = MANAGER(data)
-      if (event.approve) {
-        const view = billView(data, bill.id)!
-        const started = view.payments.some(
-          (p) => p.status === 'SUCCEEDED' || p.status === 'PENDING',
-        )
-        if (request.type === 'DISCOUNT' && request.discount) {
-          if (bill.status === 'PAID' || started || bill.discount)
-            throw new CashierError('CONFLICT', 'Hóa đơn đã thay đổi, không thể áp dụng giảm giá.')
-          bill.discount = {
-            mode: request.discount.mode,
-            value: request.discount.value,
-            reason: request.reason,
-            appliedBy: request.requestedBy,
-            appliedAt: at,
-            requestId: request.id,
-            approvedBy: manager,
-          }
-          recompute(data, bill, at)
-        } else if (request.type === 'BILL_ADJUSTMENT') {
-          const item = data.items.find((i) => i.id === request.itemId)
-          if (!item || !isBillable(item) || bill.status === 'PAID' || started) {
-            throw new CashierError('CONFLICT', 'Hóa đơn đã thay đổi, không thể điều chỉnh.')
-          }
-          item.status = 'VOIDED'
-          item.cancelledAt = at
-          item.cancellationReason = `Điều chỉnh ${request.code}: ${request.reason}`
-          recompute(data, bill, at)
-        } else if (request.type === 'PAYMENT_VOID') {
-          const payment = data.payments.find((p) => p.id === request.paymentId)
-          if (!payment || payment.status !== 'SUCCEEDED')
-            throw new CashierError('CONFLICT', 'Giao dịch không còn ở trạng thái thành công.')
-          payment.status = 'VOIDED'
-          payment.voidedAt = at
-          payment.voidedBy = manager
-          payment.voidRequestId = request.id
-          if (bill.status === 'PAID') {
-            bill.status = 'PAYMENT_REQUESTED'
-            delete bill.paidAt
-          }
-          const session = data.sessions.find((s) => s.id === bill.sessionId)
-          data.outbox.unshift({
-            id: makeId(data, 'out'),
-            at,
-            kind: 'PAYMENT_VOIDED',
-            audience: 'WAITER',
-            staffId: session?.waiterId,
-            title: `Hủy thanh toán ${payment.code} · Bàn ${tableCodeOf(data, bill)}`,
-            body: `${bill.code} · ${formatVnd(payment.amount)}`,
-          })
-        }
-      }
-      request.status = event.approve ? 'APPROVED' : 'REJECTED'
-      request.decidedAt = at
-      request.decidedBy = manager
-      const note = event.note.trim()
-      if (note) request.decisionNote = note
-      touch(
-        bill,
-        at,
-        manager,
-        `${request.code} ${event.approve ? 'được duyệt' : 'bị từ chối'}${note ? `: ${note}` : ''}`,
-      )
-      if (event.approve) settleIfPaid(data, bill, at, manager)
-      notifyCashiers(data, at, {
-        kind: 'REQUEST_DECIDED',
-        billId: bill.id,
-        requestId: request.id,
-        title: `${request.code} ${event.approve ? 'đã được duyệt' : 'bị từ chối'}`,
-        body: `${REQUEST_TYPE_LABEL[request.type]} · ${bill.code} · Bàn ${tableCodeOf(data, bill)}${note ? ` — ${note}` : ''}`,
-      })
-      summary = `Quản lý đã ${event.approve ? 'duyệt' : 'từ chối'} ${request.code}`
       break
     }
 

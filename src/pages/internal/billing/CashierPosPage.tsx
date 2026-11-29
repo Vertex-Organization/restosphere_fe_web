@@ -81,8 +81,6 @@ function tileLook(row: PosRow, now: number): TileLook {
   const timeTone: Tone = waited >= WAIT_LATE ? 'danger' : 'warning'
   if (row.transferFailed)
     return { tone: 'danger', icon: 'xCircle', text: 'Chuyển khoản lỗi', time, timeTone }
-  if (row.requestPending)
-    return { tone: 'warning', icon: 'hourglass', text: 'Chờ QL duyệt', time, timeTone }
   if (row.transferPending)
     return { tone: 'info', icon: 'bank', text: 'Chờ tiền CK', time, timeTone }
   return { tone: 'warning', icon: 'receipt', text: 'Chờ thanh toán', time, timeTone }
@@ -520,24 +518,6 @@ function Notices({ view }: { view: BillView }) {
     out.push(
       <Alert key="pending" tone="info" icon="bank">
         Đang chờ tiền chuyển khoản {formatVnd(view.pending.amount)}
-      </Alert>,
-    )
-  }
-  if (view.blockingRequest) {
-    const r = view.blockingRequest
-    out.push(
-      <Alert
-        key="request"
-        tone="warning"
-        icon="hourglass"
-        action={
-          <Link to={cashierPaths.request(r.id)} className="c-alert-link">
-            Xem
-          </Link>
-        }
-      >
-        {r.code}
-        {r.discount ? ` giảm ${formatVnd(r.discount.amount)}` : ''} đang chờ Quản lý duyệt
       </Alert>,
     )
   }
