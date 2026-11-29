@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fs from 'node:fs'
+import path from 'node:path'
+import ts from 'typescript'
 import {
   BOOKING_COPY,
   addDays,
@@ -8,6 +11,70 @@ import {
 } from '../src/components/sites/sea-crown/catering/bookingCopy.ts'
 
 const rules = { depositRatePercent: 50, groupGuestThreshold: 20, groupDepositAmount: 2_000_000 }
+
+const urls = new Map()
+function moduleUrl(file) {
+  file = path.resolve(file)
+  if (urls.has(file)) return urls.get(file)
+  const js = ts
+    .transpileModule(fs.readFileSync(file, 'utf8'), {
+      compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
+    })
+    .outputText.replace('import.meta.env.VITE_API_BASE_URL', 'undefined')
+    .replace(
+      /from ['"](.+?)['"]/g,
+      (_, spec) => `from '${moduleUrl(path.resolve(path.dirname(file), `${spec}.ts`))}'`,
+    )
+  const url = `data:text/javascript;base64,${Buffer.from(js).toString('base64')}`
+  urls.set(file, url)
+  return url
+}
+
+const { reservationService } = await import(moduleUrl('src/api/reservations/service.ts'))
+
+test('settings reject missing or invalid booking rules before the form can use them', async () => {
+  const previous = globalThis.fetch
+  const valid = {
+    ...rules,
+    bookingWindowDays: 365,
+    closedDays: ['2028-02-29'],
+    onlineReservations: true,
+    timezone: 'Asia/Ho_Chi_Minh',
+    areas: [],
+  }
+  let response = valid
+  globalThis.fetch = async () => Response.json(response)
+  try {
+    assert.deepEqual(await reservationService.settings(), valid)
+    response = { ...valid, depositRatePercent: 0, groupDepositAmount: 0, closedDays: [] }
+    assert.deepEqual(await reservationService.settings(), response)
+    const invalid = [null]
+    for (const field of [
+      'bookingWindowDays',
+      'depositRatePercent',
+      'groupGuestThreshold',
+      'groupDepositAmount',
+      'closedDays',
+    ]) {
+      const missing = { ...valid }
+      delete missing[field]
+      invalid.push(missing)
+    }
+    for (const [field, values] of Object.entries({
+      bookingWindowDays: [0, 366, 1.5, '30'],
+      depositRatePercent: [-1, 101, null],
+      groupGuestThreshold: [1, 201],
+      groupDepositAmount: [-1, 50_000_001],
+      closedDays: [null, '2026-12-24', [null], ['2026-02-30'], ['2026-13-01']],
+    })) {
+      for (const value of values) invalid.push({ ...valid, [field]: value })
+    }
+    for (response of invalid)
+      await assert.rejects(reservationService.settings(), /Cấu hình đặt bàn không hợp lệ/)
+  } finally {
+    globalThis.fetch = previous
+  }
+})
 
 test('deposit is the larger of the food share and the group deposit', () => {
   assert.equal(depositAmount(6_000_000, 25, rules), 3_000_000)
