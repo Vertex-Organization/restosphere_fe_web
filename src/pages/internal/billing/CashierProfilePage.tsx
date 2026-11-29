@@ -50,15 +50,6 @@ const CAPABILITIES: Capability[] = [
     needs: ['bills.view', 'receipts.print'],
   },
   {
-    icon: 'percent',
-    title: 'Giảm giá',
-    needs: ['discounts.request'],
-    detail: (u) =>
-      hasPermission(u, 'discounts.apply')
-        ? `Tự áp dụng đến ${u.discountLimitPercent}%, cao hơn gửi Quản lý duyệt`
-        : 'Mọi mức giảm gửi Quản lý duyệt',
-  },
-  {
     icon: 'clock',
     title: 'Ca thu ngân',
     detail: () => 'Mở ca, đối soát két và đóng ca',
@@ -67,16 +58,12 @@ const CAPABILITIES: Capability[] = [
   {
     icon: 'list',
     title: 'Tra cứu giao dịch',
-    detail: () => 'Lịch sử thanh toán và yêu cầu hủy',
-    needs: ['transactions.view', 'requests.create'],
+    detail: () => 'Lịch sử thanh toán',
+    needs: ['transactions.view'],
   },
 ]
 
-const MANAGER_ONLY = [
-  'Duyệt giảm giá vượt hạn mức',
-  'Hủy thanh toán đã hoàn tất',
-  'Điều chỉnh món trên hóa đơn',
-]
+const MANAGER_ONLY = ['Hủy thanh toán đã hoàn tất']
 
 export default function CashierProfilePage() {
   const { data, user } = useCashierSnapshot()

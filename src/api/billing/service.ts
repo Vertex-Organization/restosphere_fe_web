@@ -63,16 +63,13 @@ async function call<T>(request: Promise<T>): Promise<T> {
 }
 
 const get = <T>(path: string) => call(authenticatedRequest<T>(path))
-const send = <T>(method: 'POST' | 'PUT', path: string, body?: unknown) =>
+const post = <T>(path: string, body?: unknown) =>
   call(
     authenticatedRequest<T>(path, {
-      method,
+      method: 'POST',
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
   )
-const post = <T>(path: string, body?: unknown) => send<T>('POST', path, body)
-const put = <T>(path: string, body: unknown) => send<T>('PUT', path, body)
-const del = <T>(path: string) => call(authenticatedRequest<T>(path, { method: 'DELETE' }))
 const id = encodeURIComponent
 
 // --- Backend DTOs (Cashier*Response.java) -> types.ts -------------------------
@@ -176,7 +173,6 @@ interface MeDto {
   role: CashierStaff['role']
   position?: string | null
   permissions?: string[] | null
-  discountLimitPercent: number
 }
 
 const REQUEST_TYPES: RequestType[] = ['DISCOUNT', 'BILL_ADJUSTMENT', 'PAYMENT_VOID']
@@ -318,7 +314,6 @@ function mergeStaff(staff: CashierStaff[], me: MeDto): CashierStaff[] {
     permissions: me.permissions
       ? (me.permissions as CashierPermission[])
       : (current?.permissions ?? []),
-    discountLimitPercent: me.discountLimitPercent,
   }
   return current
     ? staff.map((member) => (member.id === me.id ? merged : member))
@@ -337,19 +332,18 @@ async function load(): Promise<CashierData> {
     config,
     me,
     deposits,
-  ] =
-    await Promise.all([
-      get<CashierData>('workspaces/cashier'),
-      get<BillDto[] | null>('cashier/bills'),
-      get<PaymentDto[] | null>('cashier/payments'),
-      get<ShiftDto[] | null>('cashier/shifts'),
-      get<ScheduledShift[] | null>('cashier/scheduled-shifts'),
-      get<RequestDto[] | null>('cashier/requests'),
-      get<NotificationDto[] | null>('cashier/notifications'),
-      get<ConfigDto>('cashier/config'),
-      get<MeDto>('cashier/me'),
-      get<PendingDeposit[] | null>('cashier/deposits/pending'),
-    ])
+  ] = await Promise.all([
+    get<CashierData>('workspaces/cashier'),
+    get<BillDto[] | null>('cashier/bills'),
+    get<PaymentDto[] | null>('cashier/payments'),
+    get<ShiftDto[] | null>('cashier/shifts'),
+    get<ScheduledShift[] | null>('cashier/scheduled-shifts'),
+    get<RequestDto[] | null>('cashier/requests'),
+    get<NotificationDto[] | null>('cashier/notifications'),
+    get<ConfigDto>('cashier/config'),
+    get<MeDto>('cashier/me'),
+    get<PendingDeposit[] | null>('cashier/deposits/pending'),
+  ])
   return {
     ...snapshot,
     bills: (bills ?? []).map(toBill),
@@ -370,42 +364,13 @@ export const cashierService: CashierService = {
     let summary: string
     let ref: string | undefined
     switch (command.type) {
-      case 'apply-discount':
-        await put(`cashier/bills/${id(command.billId)}/discount`, {
+      case 'remove-line':
+        await post(`cashier/bills/${id(command.billId)}/items/${id(command.itemId)}/remove`, {
           billVersion: command.billVersion,
-          discount: command.discount,
+          reason: command.reason,
         })
-        summary = 'Đã áp dụng giảm giá'
-        break
-      case 'remove-discount':
-        await del(`cashier/bills/${id(command.billId)}/discount?billVersion=${command.billVersion}`)
-        summary = 'Đã bỏ giảm giá'
-        break
-      case 'request-discount':
-        ref = (
-          await post<{ id: string }>(`cashier/bills/${id(command.billId)}/discount-requests`, {
-            billVersion: command.billVersion,
-            discount: command.discount,
-          })
-        ).id
-        summary = 'Đã gửi yêu cầu giảm giá'
-        break
-      case 'request-adjustment':
-        ref = (
-          await post<{ id: string }>(`cashier/bills/${id(command.billId)}/adjustment-requests`, {
-            itemId: command.itemId,
-            reason: command.reason,
-          })
-        ).id
-        summary = 'Đã gửi yêu cầu điều chỉnh hóa đơn'
-        break
-      case 'request-void':
-        ref = (
-          await post<{ id: string }>(`cashier/payments/${id(command.paymentId)}/void-requests`, {
-            reason: command.reason,
-          })
-        ).id
-        summary = 'Đã gửi yêu cầu hủy thanh toán'
+        ref = command.billId
+        summary = 'Đã xóa món khỏi hóa đơn'
         break
       case 'withdraw-request':
         await post(`cashier/requests/${id(command.requestId)}/withdraw`)
@@ -462,10 +427,13 @@ export const cashierService: CashierService = {
         break
       case 'deposit-cash':
         ref = (
-          await post<{ id: string }>(`cashier/reservations/${id(command.reservationId)}/deposit/cash`, {
-            tendered: command.tendered,
-            idempotencyKey: command.idempotencyKey,
-          })
+          await post<{ id: string }>(
+            `cashier/reservations/${id(command.reservationId)}/deposit/cash`,
+            {
+              tendered: command.tendered,
+              idempotencyKey: command.idempotencyKey,
+            },
+          )
         ).id
         summary = 'Đã thu cọc tiền mặt'
         break

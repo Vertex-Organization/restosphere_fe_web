@@ -20,7 +20,7 @@ export function BillLines({
   menu: MenuEntry[]
   /** Payment summary: no photos, one line per dish. */
   compact?: boolean
-  /** Optional trailing control per billable line (e.g. "request removal"). */
+  /** Optional trailing control per billable line (e.g. "remove line"). */
   action?: (itemId: string) => ReactNode
 }) {
   const photos = new Map(menu.map((m) => [m.id, m.imageUrl]))
@@ -93,12 +93,10 @@ export function BillTotals({
   bill,
   config,
   paid = 0,
-  discountAction,
 }: {
   bill: Bill
   config: BillingConfig
   paid?: number
-  discountAction?: ReactNode
 }) {
   const t = bill.totals
   const d = bill.discount
@@ -111,7 +109,6 @@ export function BillTotals({
       <div className={d ? 'c-totals-discount' : 'c-totals-muted'}>
         <dt title={d ? `${d.reason}${d.requestId ? ' · Quản lý đã duyệt' : ''}` : undefined}>
           Giảm giá{d?.mode === 'PERCENT' ? ` ${d.value}%` : ''}
-          {discountAction}
         </dt>
         <dd>{t.discount ? `−${formatVnd(t.discount)}` : '0đ'}</dd>
       </div>

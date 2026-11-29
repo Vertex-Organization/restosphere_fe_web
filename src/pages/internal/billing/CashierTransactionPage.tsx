@@ -1,8 +1,6 @@
-import { useState } from 'react'
 import { METHOD_LABEL, REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
 import { hasPermission, staffName } from '../../../api/billing/selectors'
-import { VoidDialog } from '../../../components/billing/BillDialogs'
 import { Icon } from '../../../components/billing/Icon'
 import { PaymentStatusBadge, RequestStatusBadge } from '../../../components/billing/ui'
 import { formatDate, formatTime, shortCode } from '../../../components/kitchen/format'
@@ -14,7 +12,6 @@ const when = (iso?: string) => (iso ? `${formatTime(iso)} · ${formatDate(iso)}`
 
 export default function CashierTransactionPage({ id }: { id: string }) {
   const { data, user } = useCashierSnapshot()
-  const [voiding, setVoiding] = useState(false)
   const payment = data.payments.find((p) => p.id === id)
 
   if (!hasPermission(user, 'transactions.view')) {
@@ -40,12 +37,6 @@ export default function CashierTransactionPage({ id }: { id: string }) {
   const table = data.tables.find((t) => t.id === session?.tableId)
   const shift = data.shifts.find((s) => s.id === payment.shiftId)
   const requests = data.requests.filter((r) => r.paymentId === payment.id)
-  const pendingVoid = requests.find((r) => r.status === 'PENDING')
-  const canRequestVoid =
-    payment.status === 'SUCCEEDED' &&
-    !pendingVoid &&
-    !session?.closedAt &&
-    hasPermission(user, 'requests.create')
 
   return (
     <div className="k-page k-page--narrow">
@@ -66,12 +57,6 @@ export default function CashierTransactionPage({ id }: { id: string }) {
                 Hóa đơn in
               </Link>
             )}
-          {canRequestVoid && (
-            <button type="button" className="k-btn k-btn--danger" onClick={() => setVoiding(true)}>
-              <Icon name="undo" />
-              Yêu cầu hủy thanh toán
-            </button>
-          )}
         </div>
       </div>
 
@@ -175,12 +160,10 @@ export default function CashierTransactionPage({ id }: { id: string }) {
       <p className="k-callout">
         <Icon name="info" size={14} />
         <span>
-          Giao dịch đã ghi nhận không chỉnh sửa trực tiếp. Hủy thanh toán phải gửi yêu cầu và được
-          Quản lý duyệt; hoàn tiền sau khi khách rời cần Quản lý xử lý theo quy trình riêng.
+          Giao dịch đã ghi nhận không chỉnh sửa trực tiếp. Hủy thanh toán hoặc hoàn tiền cần Quản lý
+          xử lý.
         </span>
       </p>
-
-      {voiding && <VoidDialog payment={payment} onClose={() => setVoiding(false)} />}
     </div>
   )
 }

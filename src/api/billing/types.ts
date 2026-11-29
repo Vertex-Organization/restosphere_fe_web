@@ -34,8 +34,7 @@ export interface CashierStaff {
   role: StaffRole
   position: string
   permissions: CashierPermission[]
-  /** Largest discount, in percent of the subtotal, this person may apply without approval. */
-  discountLimitPercent: number
+  discountLimitPercent?: number
 }
 
 export type TableStatus = 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'OUT_OF_SERVICE'
@@ -342,20 +341,10 @@ export interface CashierData {
   processedKeys: Record<string, string>
 }
 
-export interface DiscountInput {
-  mode: DiscountMode
-  value: number
-  reason: string
-}
-
 /** Everything a cashier can ask the system to do. There is deliberately no
  * command that approves a request, frees a table or marks a dish served. */
 export type CashierCommand =
-  | { type: 'apply-discount'; billId: string; billVersion: number; discount: DiscountInput }
-  | { type: 'remove-discount'; billId: string; billVersion: number }
-  | { type: 'request-discount'; billId: string; billVersion: number; discount: DiscountInput }
-  | { type: 'request-adjustment'; billId: string; itemId: string; reason: string }
-  | { type: 'request-void'; paymentId: string; reason: string }
+  | { type: 'remove-line'; billId: string; itemId: string; billVersion: number; reason: string }
   | { type: 'withdraw-request'; requestId: string }
   | { type: 'return-payment-request'; billId: string; billVersion: number; reason: string }
   | {

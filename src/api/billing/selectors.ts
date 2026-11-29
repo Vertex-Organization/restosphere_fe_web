@@ -230,27 +230,15 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
   return null
 }
 
-/** Why the discount on this bill cannot be changed (empty when it can). */
-export function discountBlock(view: BillView, actor: CashierStaff) {
-  if (!hasPermission(actor, 'discounts.apply') && !hasPermission(actor, 'discounts.request'))
-    return 'Tài khoản không có quyền giảm giá.'
-  if (view.bill.status === 'PAID') return 'Hóa đơn đã thanh toán.'
-  if (view.bill.status === 'UNPAID') return 'Chỉ giảm giá khi bàn đã yêu cầu thanh toán.'
-  if (view.payments.some((p) => p.status === 'SUCCEEDED' || p.status === 'PENDING'))
-    return 'Hóa đơn đã có giao dịch, không thể đổi giảm giá.'
-  if (view.blockingRequest) return `Đang có yêu cầu ${view.blockingRequest.code} chờ duyệt.`
-  if (view.bill.totals.subtotal <= 0) return 'Chưa có món để giảm giá.'
-  return ''
-}
+export const LAST_LINE_HINT = 'Hóa đơn phải còn ít nhất một món.'
 
-/** Why a line cannot be submitted for removal (empty when it can). */
-export function adjustmentBlock(view: BillView, actor: CashierStaff) {
-  if (!hasPermission(actor, 'requests.create'))
-    return 'Tài khoản không có quyền gửi yêu cầu điều chỉnh.'
+export function removeLineBlock(view: BillView, actor: CashierStaff) {
+  if (!hasPermission(actor, 'bills.prepare')) return 'Tài khoản không có quyền xóa món.'
   if (view.bill.status === 'PAID') return 'Hóa đơn đã thanh toán.'
-  if (view.payments.some((p) => p.status === 'SUCCEEDED' || p.status === 'PENDING'))
-    return 'Hóa đơn đã có giao dịch.'
+  if (view.payments.some((p) => p.status === 'SUCCEEDED'))
+    return 'Hóa đơn đã có giao dịch thành công.'
   if (view.blockingRequest) return `Đang có yêu cầu ${view.blockingRequest.code} chờ duyệt.`
+  if (view.dishCount <= 1) return LAST_LINE_HINT
   return ''
 }
 

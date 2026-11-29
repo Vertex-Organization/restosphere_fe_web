@@ -49,6 +49,8 @@ test('role services call their REST endpoints through the shared authenticated c
       'cashier/shifts',
       'cashier/requests',
       'cashier/notifications',
+      '/items/',
+      '/remove',
     ],
     'src/api/manager/service.ts': [
       'manager/approvals',
@@ -69,6 +71,12 @@ test('role services no longer call endpoints removed from the backend', () => {
   const removed = {
     'src/api/kitchen/service.ts': ['kitchen/incidents', 'kitchen/menu-requests'],
     'src/api/manager/service.ts': ['manager/incidents'],
+    'src/api/billing/service.ts': [
+      '/discount',
+      'discount-requests',
+      'adjustment-requests',
+      'void-requests',
+    ],
   }
   for (const [file, paths] of Object.entries(removed)) {
     const source = fs.readFileSync(file, 'utf8')

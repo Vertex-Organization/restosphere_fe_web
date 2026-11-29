@@ -24,7 +24,9 @@ function moduleUrl(file) {
 const { createSeedData } = await import(moduleUrl('scripts/fixtures/billing.ts'))
 const { isBillable, subtotalOf } = await import(moduleUrl('src/api/billing/money.ts'))
 const { applyCashierCommand } = await import(moduleUrl('src/api/billing/rules.ts'))
-const { billView, posRows } = await import(moduleUrl('src/api/billing/selectors.ts'))
+const { billView, LAST_LINE_HINT, posRows, removeLineBlock } = await import(
+  moduleUrl('src/api/billing/selectors.ts')
+)
 const { applyDevEvent } = await import(moduleUrl('scripts/fixtures/billingEvents.ts'))
 
 const now = new Date('2026-11-12T12:00:00+07:00')
@@ -69,61 +71,32 @@ test('a pending request can be withdrawn only by its sender and becomes WITHDRAW
   )
 })
 
-test('requesting a discount creates a BILL request with the discount amount', () => {
+test('a line can be removed only while the bill keeps another line and has no money taken', () => {
   const d = seed()
-  const bill = d.bills.find(
-    (b) =>
-      b.status === 'PAYMENT_REQUESTED' &&
-      !b.discount &&
-      !d.requests.some((r) => r.billId === b.id && r.status === 'PENDING'),
-  )
-  const next = run(d, {
-    type: 'request-discount',
-    billId: bill.id,
-    billVersion: bill.version,
-    discount: { mode: 'PERCENT', value: 5, reason: 'Khách thân thiết' },
-  })
-  const r = next.requests[0]
-  assert.equal(r.type, 'DISCOUNT')
-  assert.equal(r.targetType, 'BILL')
-  assert.equal(r.targetId, bill.id)
-  assert.equal(r.amount, r.discount.amount)
-  assert.equal(r.status, 'PENDING')
-})
-
-test('approved item adjustment voids the line and refuses duplicate removal', () => {
-  const d = seed()
-  const bill = d.bills.find(
-    (b) =>
-      b.status === 'PAYMENT_REQUESTED' &&
-      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)),
-  )
-  const orders = d.orders.filter((o) => o.sessionId === bill.sessionId)
-  const item = d.items.find((i) => orders.some((o) => o.id === i.orderId) && i.status === 'SERVED')
   d.requests = []
-  const requested = run(d, {
-    type: 'request-adjustment',
-    billId: bill.id,
-    billVersion: bill.version,
-    itemId: item.id,
-    reason: 'Khách trả lại món',
+  const user = d.staff.find((s) => s.id === cashier)
+  const bill = d.bills.find((b) => {
+    const v = billView(d, b.id)
+    return b.status !== 'PAID' && v.dishCount > 1 && !v.payments.length
   })
-  const next = applyDevEvent(
-    requested,
-    { type: 'manager-decide', requestId: requested.requests[0].id, approve: true, note: 'Đồng ý' },
-    now,
-  ).data
-  assert.equal(next.items.find((i) => i.id === item.id).status, 'VOIDED')
-  assert.ok(next.bills.find((b) => b.id === bill.id).totals.total < bill.totals.total)
-  assert.throws(() =>
-    run(next, {
-      type: 'request-adjustment',
-      billId: bill.id,
-      billVersion: next.bills.find((b) => b.id === bill.id).version,
-      itemId: item.id,
-      reason: 'Khách trả lại món',
-    }),
-  )
+  const view = () => billView(d, bill.id)
+  assert.equal(removeLineBlock(view(), user), '')
+  assert.match(removeLineBlock(view(), { ...user, permissions: [] }), /quyền/)
+
+  d.payments.push({ id: 'p-x', billId: bill.id, method: 'PAYOS', status: 'PENDING', amount: 1 })
+  assert.equal(view().pending.method, 'PAYOS')
+  assert.equal(removeLineBlock(view(), user), '')
+  d.payments.at(-1).status = 'SUCCEEDED'
+  assert.match(removeLineBlock(view(), user), /giao dịch thành công/)
+  d.payments.pop()
+
+  const keep = view().items.find(isBillable)
+  for (const item of view().items) if (item !== keep) item.status = 'VOIDED'
+  assert.equal(view().dishCount, 1)
+  assert.equal(removeLineBlock(view(), user), LAST_LINE_HINT)
+  assert.equal(LAST_LINE_HINT, 'Hóa đơn phải còn ít nhất một món.')
+  bill.status = 'PAID'
+  assert.match(removeLineBlock(view(), user), /đã thanh toán/)
 })
 
 test('cashier can return payment request with reason and emit PAYMENT_RETURNED outbox', () => {
