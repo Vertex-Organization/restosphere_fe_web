@@ -22,6 +22,16 @@ function moduleUrl(file) {
   urls.set(file, url)
   return url
 }
+urls.set(
+  path.resolve('src/api/auth.ts'),
+  `data:text/javascript;base64,${Buffer.from(
+    `import { apiRequest } from '${moduleUrl('src/api/client.ts')}'\nexport const authenticatedRequest = (p, o) => apiRequest(p, o)`,
+  ).toString('base64')}`,
+)
+urls.set(
+  path.resolve('src/routes/managerRouter.ts'),
+  `data:text/javascript;base64,${Buffer.from(`export const managerPath = () => ''`).toString('base64')}`,
+)
 const { createManagerData, MOCK_USERS } = await import(moduleUrl('scripts/fixtures/manager.ts'))
 const { applyManagerCommand } = await import(moduleUrl('src/api/manager/rules.ts'))
 const { dashboard, tableCode, tableForOrder } = await import(
@@ -88,6 +98,44 @@ test('reservation uses server area IDs and propagates server validation and look
     await assert.rejects(service.create(input))
     status = 500
     await assert.rejects(service.lookup(first.code, input.phone))
+  } finally {
+    globalThis.fetch = previous
+  }
+})
+
+test('report keeps forfeited deposits apart from revenue and tolerates older servers', async () => {
+  const previous = globalThis.fetch
+  let summary = {
+    revenue: '1500000.00',
+    payments: 2,
+    bills: 2,
+    averageBill: '750000',
+    guests: 6,
+    forfeitedDeposits: '2000000.00',
+    forfeitedDepositCount: '3',
+  }
+  globalThis.fetch = async () =>
+    Response.json({
+      from: '2026-11-01',
+      to: '2026-11-12',
+      summary,
+      daily: [],
+      dishes: [],
+      operations: { paidGuests: 6, reservations: 4, arrived: 1, cancelledOrNoShow: 3 },
+    })
+  try {
+    const { managerService } = await import(moduleUrl('src/api/manager/service.ts'))
+    const q = { from: '2026-11-01', to: '2026-11-12' }
+    const report = await managerService.report(q)
+    assert.equal(report.summary.revenue, 1_500_000)
+    assert.equal(report.summary.forfeitedDeposits, 2_000_000)
+    assert.equal(report.summary.forfeitedDepositCount, 3)
+    const { forfeitedDeposits, forfeitedDepositCount, ...older } = summary
+    assert.ok(forfeitedDeposits && forfeitedDepositCount)
+    summary = older
+    const legacy = await managerService.report(q)
+    assert.equal(legacy.summary.forfeitedDeposits, 0)
+    assert.equal(legacy.summary.forfeitedDepositCount, 0)
   } finally {
     globalThis.fetch = previous
   }

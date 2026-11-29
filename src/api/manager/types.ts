@@ -224,7 +224,15 @@ export interface ManagerData {
 export interface ManagerReport {
   from: string
   to: string
-  summary: { revenue: number; payments: number; bills: number; averageBill: number; guests: number }
+  summary: {
+    revenue: number
+    payments: number
+    bills: number
+    averageBill: number
+    guests: number
+    forfeitedDeposits: number
+    forfeitedDepositCount: number
+  }
   daily: { day: string; payments: number; revenue: number }[]
   dishes: { name: string; quantity: number; revenue: number }[]
   operations: {

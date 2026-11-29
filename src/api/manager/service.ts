@@ -383,7 +383,15 @@ type Num = number | string
 interface ReportDto {
   from: string
   to: string
-  summary: { revenue: Num; payments: Num; bills: Num; averageBill: Num; guests: Num }
+  summary: {
+    revenue: Num
+    payments: Num
+    bills: Num
+    averageBill: Num
+    guests: Num
+    forfeitedDeposits?: Num
+    forfeitedDepositCount?: Num
+  }
   daily: { day: string; payments: Num; revenue: Num }[]
   dishes: { name: string; quantity: Num; revenue: Num }[]
   operations: { paidGuests: Num; reservations: Num; arrived: Num; cancelledOrNoShow: Num }
@@ -405,6 +413,8 @@ const toReport = ({
     bills: Number(s.bills),
     averageBill: Number(s.averageBill),
     guests: Number(s.guests),
+    forfeitedDeposits: Number(s.forfeitedDeposits ?? 0),
+    forfeitedDepositCount: Number(s.forfeitedDepositCount ?? 0),
   },
   daily: daily.map((r) => ({
     day: r.day,
