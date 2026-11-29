@@ -4,15 +4,21 @@ import fs from 'node:fs'
 import ts from 'typescript'
 
 test('production sources do not import fixture datasets or persist business state locally', () => {
+  const uiPreferenceFiles = new Set([
+    'hooks/kitchen/useKitchenStation.ts',
+    'hooks/kitchen/useNotifyPrefs.ts',
+  ])
   for (const file of fs
     .readdirSync('src', { recursive: true })
     .filter((file) => /\.(ts|tsx)$/.test(file))) {
     const source = fs.readFileSync(`src/${file}`, 'utf8')
     assert.doesNotMatch(
       source,
-      /\blocalStorage\b|from\s+['"][^'"]*(?:mockData|mockAccounts|mockService|devEvents|scripts\/fixtures)/,
+      /from\s+['"][^'"]*(?:mockData|mockAccounts|mockService|devEvents|scripts\/fixtures)/,
       file,
     )
+    if (!uiPreferenceFiles.has(file.replaceAll('\\', '/')))
+      assert.doesNotMatch(source, /\blocalStorage\b/, file)
   }
   const shifts = fs.readFileSync('src/pages/manager/ShiftsPage.tsx', 'utf8')
   assert.match(
