@@ -1,7 +1,6 @@
 import type {
   BillStatus,
   CashierNotificationKind,
-  DiscountMode,
   PaymentMethod,
   PaymentStatus,
   RequestStatus,
@@ -92,11 +91,6 @@ export const REQUEST_STATUS_TONE: Record<RequestStatus, Tone> = {
   APPROVED: 'success',
   REJECTED: 'danger',
   WITHDRAWN: 'neutral',
-}
-
-export const DISCOUNT_MODE_LABEL: Record<DiscountMode, string> = {
-  PERCENT: 'Theo %',
-  AMOUNT: 'Theo số tiền',
 }
 
 export const NOTIFICATION_KIND_LABEL: Record<CashierNotificationKind, string> = {

@@ -1,4 +1,4 @@
-import type { BillDiscount, BillTotals, BillingConfig, DiscountMode, OrderItem } from './types'
+import type { BillDiscount, BillTotals, BillingConfig, OrderItem } from './types'
 
 // Money is always a whole number of đồng (VND has no minor unit), so every
 // value here is a safe integer. Rates are basis points (1% = 100) and the only
@@ -64,23 +64,6 @@ export function computeTotals(
     tax,
     total: base + serviceCharge + tax,
   }
-}
-
-/** True when `amount` is within `limitPercent` of `subtotal` (integer comparison, no floats). */
-export function withinPercent(amount: number, subtotal: number, limitPercent: number) {
-  return amount * 100 <= subtotal * limitPercent
-}
-
-/** Largest discount (đồng) a percent limit allows on a subtotal. */
-export function limitAmount(subtotal: number, limitPercent: number) {
-  return Math.floor((subtotal * limitPercent) / 100)
-}
-
-export function validateDiscount(mode: DiscountMode, value: number, subtotal: number): string {
-  if (!Number.isSafeInteger(value) || value <= 0) return 'Nhập mức giảm lớn hơn 0.'
-  if (mode === 'PERCENT' && value > 100) return 'Giảm theo phần trăm từ 1 đến 100.'
-  if (mode === 'AMOUNT' && value > subtotal) return 'Số tiền giảm không được lớn hơn tạm tính.'
-  return ''
 }
 
 const groupFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 })

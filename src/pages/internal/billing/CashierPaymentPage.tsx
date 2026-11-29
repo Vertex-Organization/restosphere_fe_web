@@ -11,7 +11,6 @@ import type { CashierData, CashierStaff, Payment, PaymentMethod } from '../../..
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon, type IconName } from '../../../components/billing/Icon'
 import { QrCode } from '../../../components/billing/QrCode'
-import { buildVietQr } from '../../../api/billing/vietqr'
 import {
   Alert,
   CopyButton,
@@ -27,7 +26,6 @@ import { cashierPaths } from '../../../routes/cashierRouter'
 const METHODS: { id: PaymentMethod; icon: IconName; hint: string }[] = [
   { id: 'CASH', icon: 'cash', hint: 'Nhận tiền tại quầy' },
   { id: 'PAYOS', icon: 'bank', hint: 'Khách quét QR, tự ghi nhận' },
-  { id: 'MANUAL_TRANSFER', icon: 'bank', hint: 'Khi payOS lỗi, quản lý xác nhận' },
 ]
 
 /** One key per payment attempt: a retried submit of the same attempt can never be recorded twice. */
@@ -121,15 +119,6 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
           />
         )}
         {effective === 'PAYOS' && <PayosPanel data={data} view={view} user={user} />}
-        {effective === 'MANUAL_TRANSFER' && (
-          <ManualTransferPanel
-            key={`${bill.id}:${bill.version}`}
-            data={data}
-            view={view}
-            user={user}
-            onDone={setDoneId}
-          />
-        )}
       </>
     )
   }
@@ -514,215 +503,6 @@ function PendingPayos({ payment, user }: { payment: Payment; user: CashierStaff 
   )
 }
 
-function ManualTransferPanel({
-  data,
-  view,
-  user,
-  onDone,
-}: {
-  data: CashierData
-  view: BillView
-  user: CashierStaff
-  onDone: (id: string) => void
-}) {
-  const { run, isPending } = useCashierSnapshot()
-  const [split, setSplit] = useState(false)
-  const [amount, setAmount] = useState<number | null>(null)
-  const [reference, setReference] = useState('')
-  const [proof, setProof] = useState('')
-  const [managerEmail, setManagerEmail] = useState('')
-  const [managerPassword, setManagerPassword] = useState('')
-  const [checked, setChecked] = useState(false)
-  const [error, setError] = useState('')
-  const attempt = useRef<string | null>(null)
-  const busy = isPending(`pay:${view.bill.id}`)
-  const bank = data.config.bank
-  const block = paymentBlock(data, view, user)
-
-  if (block)
-    return (
-      <Alert tone="warning" icon="info">
-        {block.text}
-      </Alert>
-    )
-  if (!bank)
-    return (
-      <Alert tone="warning" icon="info">
-        Chưa cấu hình tài khoản nhận chuyển khoản.
-      </Alert>
-    )
-
-  const collect = split ? amount : view.remaining
-  const edit =
-    <T,>(setter: (value: T) => void) =>
-    (value: T) => {
-      attempt.current = null
-      setError('')
-      setter(value)
-    }
-
-  const submit = async () => {
-    if (busy) return
-    if (!collect || collect <= 0 || collect > view.remaining)
-      return setError(`Số tiền từ 1đ đến ${formatVnd(view.remaining)}.`)
-    if (!reference.trim()) return setError('Nhập mã giao dịch trên sao kê ngân hàng.')
-    if (!managerEmail.trim() || !managerPassword)
-      return setError('Quản lý nhập email và mật khẩu để xác nhận.')
-    if (!checked) return setError('Quản lý xác nhận đã thấy tiền vào tài khoản nhà hàng.')
-    attempt.current ??= newAttemptKey(view.bill.id)
-    const outcome = await run(
-      {
-        type: 'pay-manual-transfer',
-        billId: view.bill.id,
-        billVersion: view.bill.version,
-        amount: collect,
-        idempotencyKey: attempt.current,
-        transactionReference: reference.trim(),
-        ...(proof.trim() ? { proofImageUrl: proof.trim() } : {}),
-        managerEmail: managerEmail.trim(),
-        managerPassword,
-      },
-      [`pay:${view.bill.id}`],
-    )
-    if (!outcome) return
-    setManagerPassword('')
-    if (!outcome.ok) return setError(outcome.error)
-    attempt.current = null
-    if (outcome.result.ref) onDone(outcome.result.ref)
-  }
-
-  return (
-    <form
-      className="c-tender"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault()
-        void submit()
-      }}
-    >
-      <Alert tone="info" icon="info">
-        Chỉ dùng khi payOS lỗi. Khách chuyển vào đúng tài khoản chính thức của nhà hàng; quản lý
-        kiểm tra ứng dụng ngân hàng rồi xác nhận ngay tại quầy.
-      </Alert>
-      <div className="c-bankcard">
-        <Icon name="bank" size={18} />
-        <div>
-          <b>{bank.bankName}</b>
-          <span className="k-mono">
-            {bank.accountNumber} · {bank.accountName}
-          </span>
-        </div>
-      </div>
-      <StaticQr data={data} amount={collect} note={view.bill.code} />
-      {split && (
-        <MoneyInput
-          label="Số tiền chuyển khoản"
-          value={amount}
-          onChange={edit(setAmount)}
-          aside={<span className="k-hint">Tối đa {formatVnd(view.remaining)}</span>}
-        />
-      )}
-      <div className="k-field">
-        <label className="k-label" htmlFor="bank-ref">
-          Mã giao dịch ngân hàng
-        </label>
-        <input
-          id="bank-ref"
-          className="k-input k-mono"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={150}
-          value={reference}
-          onChange={(e) => edit(setReference)(e.target.value)}
-          placeholder="Mã trên sao kê hoặc app ngân hàng"
-        />
-      </div>
-      <div className="k-field">
-        <label className="k-label" htmlFor="bank-proof">
-          Ảnh chứng từ (đường dẫn, không bắt buộc)
-        </label>
-        <input
-          id="bank-proof"
-          className="k-input"
-          autoComplete="off"
-          maxLength={500}
-          value={proof}
-          onChange={(e) => edit(setProof)(e.target.value)}
-          placeholder="https://"
-        />
-      </div>
-      <div className="k-field">
-        <label className="k-label" htmlFor="mgr-email">
-          Email quản lý
-        </label>
-        <input
-          id="mgr-email"
-          className="k-input"
-          type="email"
-          autoComplete="off"
-          value={managerEmail}
-          onChange={(e) => edit(setManagerEmail)(e.target.value)}
-        />
-      </div>
-      <div className="k-field">
-        <label className="k-label" htmlFor="mgr-password">
-          Mật khẩu quản lý
-        </label>
-        <input
-          id="mgr-password"
-          className="k-input"
-          type="password"
-          autoComplete="new-password"
-          value={managerPassword}
-          onChange={(e) => edit(setManagerPassword)(e.target.value)}
-        />
-      </div>
-      <label className="k-check">
-        <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-        Tôi đã thấy {collect ? formatVnd(collect) : 'số tiền'} vào tài khoản nhà hàng.
-      </label>
-      {error && (
-        <Alert tone="danger" icon="alert">
-          {error}
-        </Alert>
-      )}
-      <button
-        type="submit"
-        className="k-btn k-btn--primary c-confirm"
-        disabled={busy || !collect}
-        aria-busy={busy}
-      >
-        {busy ? 'Đang ghi nhận…' : `Quản lý xác nhận ${collect ? formatVnd(collect) : ''}`}
-      </button>
-      <button type="button" className="c-text-btn" onClick={() => edit(setSplit)(!split)}>
-        {split ? 'Chuyển khoản toàn bộ' : 'Chia nhiều phương thức (thu một phần)'}
-      </button>
-    </form>
-  )
-}
-
-/** Static VietQR of the restaurant account; shown only when the BIN and account are set. */
-function StaticQr({
-  data,
-  amount,
-  note,
-}: {
-  data: CashierData
-  amount: number | null
-  note: string
-}) {
-  const bank = data.config.bank
-  if (!bank) return null
-  const payload = buildVietQr({
-    bin: bank.bin ?? '',
-    accountNumber: bank.accountNumber,
-    ...(amount && amount > 0 ? { amount } : {}),
-    note,
-  })
-  if (!payload) return null
-  return <QrCode value={payload} label="Mã QR chuyển khoản vào tài khoản nhà hàng" />
-}
-
 function PayosQr({ payment }: { payment: Payment }) {
   if (!payment.qrCode) {
     return <p className="k-hint">payOS chưa trả nội dung QR, dùng link thanh toán ở trên.</p>
@@ -812,9 +592,6 @@ function PaidPanel({ view }: { view: BillView }) {
           </li>
         ))}
       </ul>
-      <p className="k-hint">
-        Muốn hủy một giao dịch đã hoàn tất, gửi yêu cầu từ trang chi tiết giao dịch.
-      </p>
       <div className="c-result-actions">
         <Link to={cashierPaths.pos} className="k-btn k-btn--lg">
           Về quầy

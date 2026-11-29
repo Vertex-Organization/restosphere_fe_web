@@ -269,14 +269,6 @@ export interface OutboxMessage {
   at: string
 }
 
-export interface BankAccount {
-  bankName: string
-  accountNumber: string
-  accountName: string
-  /** 6-digit napas BIN; with the account number it builds the static VietQR. */
-  bin?: string
-}
-
 /**
  * Restaurant billing settings. In production these come from the backend
  * (maintained by Admin). Nothing here assumes VAT or a service charge: a rate
@@ -290,9 +282,6 @@ export interface BillingConfig {
   taxRate: number | null
   /** Which payment methods the restaurant can actually record. */
   methods: Record<PaymentMethod, boolean>
-  bank: BankAccount | null
-  /** Static QR image of the receiving account, if the restaurant uploaded one. */
-  qrImageUrl?: string
 }
 
 export interface MenuEntry {
@@ -341,20 +330,10 @@ export interface CashierData {
   processedKeys: Record<string, string>
 }
 
-export interface DiscountInput {
-  mode: DiscountMode
-  value: number
-  reason: string
-}
-
 /** Everything a cashier can ask the system to do. There is deliberately no
  * command that approves a request, frees a table or marks a dish served. */
 export type CashierCommand =
-  | { type: 'apply-discount'; billId: string; billVersion: number; discount: DiscountInput }
   | { type: 'remove-discount'; billId: string; billVersion: number }
-  | { type: 'request-discount'; billId: string; billVersion: number; discount: DiscountInput }
-  | { type: 'request-adjustment'; billId: string; itemId: string; reason: string }
-  | { type: 'request-void'; paymentId: string; reason: string }
   | { type: 'withdraw-request'; requestId: string }
   | { type: 'return-payment-request'; billId: string; billVersion: number; reason: string }
   | {
@@ -368,27 +347,7 @@ export type CashierCommand =
   | { type: 'create-payos-link'; billId: string; billVersion: number }
   | { type: 'refresh-payment'; paymentId: string }
   | { type: 'cancel-payos-link'; billId: string }
-  | {
-      type: 'pay-manual-transfer'
-      billId: string
-      billVersion: number
-      amount: number
-      idempotencyKey: string
-      transactionReference: string
-      proofImageUrl?: string
-      managerEmail: string
-      managerPassword: string
-    }
   | { type: 'deposit-cash'; reservationId: string; tendered: number; idempotencyKey: string }
-  | {
-      type: 'deposit-manual-transfer'
-      reservationId: string
-      idempotencyKey: string
-      transactionReference: string
-      proofImageUrl?: string
-      managerEmail: string
-      managerPassword: string
-    }
   | { type: 'open-shift'; openingFloat: number; scheduledShiftId?: string }
   | { type: 'close-shift'; shiftId: string; countedCash: number; note: string }
   | { type: 'read-notifications'; ids?: string[] }

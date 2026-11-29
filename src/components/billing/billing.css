@@ -202,9 +202,6 @@
 .kds .c-open-shift .c-card-title {
   margin-bottom: 0;
 }
-.kds .c-manager-only {
-  margin-top: 12px;
-}
 .kds .c-open-shift-text p {
   margin-top: 4px;
 }
@@ -861,19 +858,6 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.c-line-action {
-  white-space: nowrap;
-}
-.c-line-action .c-link-btn {
-  color: var(--k-text-2);
-  font-weight: 500;
-  text-decoration: none;
-}
-.c-line-action .c-link-btn:hover,
-.c-line-action .c-link-btn:focus-visible {
-  color: var(--k-primary);
-  text-decoration: underline;
-}
 .c-line--off .c-line-name {
   color: var(--k-text-2);
   text-decoration: line-through;
@@ -1018,29 +1002,6 @@
   background: var(--k-surface-alt);
   border-top: 1px solid var(--k-border);
 }
-.c-dialog-line {
-  font-size: 13.5px;
-}
-.c-dialog .k-chips {
-  margin-top: 2px;
-}
-.c-seg-2 {
-  grid-template-columns: 1fr 1fr;
-}
-.c-inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.c-percent {
-  width: 110px;
-}
-.c-chip-sm {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 12px;
-}
 
 /* Money fields */
 .c-field-head {
@@ -1137,8 +1098,8 @@
 }
 .c-methods {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 .c-method {
   position: relative;
@@ -1275,25 +1236,6 @@
   gap: 8px;
   font-size: 15px;
 }
-.c-bankcard {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  color: var(--k-text-2);
-  background: var(--k-surface-alt);
-  border: 1px solid var(--k-border);
-  border-radius: 8px;
-}
-.c-bankcard > div {
-  display: flex;
-  flex-direction: column;
-  font-size: 12.5px;
-}
-.c-bankcard b {
-  font-size: 13.5px;
-  color: var(--k-text);
-}
 .c-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1362,14 +1304,6 @@
 }
 .c-qr {
   display: block;
-  border: 1px solid var(--k-border);
-  border-radius: 8px;
-}
-.c-manual {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
   border: 1px solid var(--k-border);
   border-radius: 8px;
 }
@@ -2108,20 +2042,6 @@
 .c-cap--off b {
   color: var(--k-text-2);
 }
-.c-manager-only {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 12px;
-  font-size: 12.5px;
-  color: var(--k-text-2);
-}
-.c-manager-only .k-icon {
-  margin-top: 2px;
-}
-.c-manager-only b {
-  color: var(--k-text);
-}
 
 /* ── Bill detail ──────────────────────────────────────────────────────── */
 .c-bill-page {
@@ -2616,7 +2536,8 @@
   .c-detail-pane {
     padding: 14px 16px;
   }
-  .c-tender-row {
+  .c-tender-row,
+  .c-methods {
     grid-template-columns: minmax(0, 1fr);
   }
   .c-method-text small {

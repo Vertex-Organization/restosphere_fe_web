@@ -14,14 +14,11 @@ export function BillLines({
   view,
   menu,
   compact,
-  action,
 }: {
   view: BillView
   menu: MenuEntry[]
   /** Payment summary: no photos, one line per dish. */
   compact?: boolean
-  /** Optional trailing control per billable line (e.g. "request removal"). */
-  action?: (itemId: string) => ReactNode
 }) {
   const photos = new Map(menu.map((m) => [m.id, m.imageUrl]))
   const labelRounds = view.rounds.length > 1
@@ -73,9 +70,6 @@ export function BillLines({
                   <span className="c-line-total">
                     {cancelled ? ITEM_STATUS_LABEL[item.status] : formatAmount(lineTotal(item))}
                   </span>
-                  {action && (
-                    <span className="c-line-action">{cancelled ? null : action(item.id)}</span>
-                  )}
                 </li>
               )
             })}

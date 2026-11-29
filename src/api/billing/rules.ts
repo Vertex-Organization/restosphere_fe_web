@@ -1,16 +1,6 @@
-import { METHOD_LABEL, PAYMENT_STATUS_LABEL, REQUEST_TYPE_LABEL } from './labels'
+import { PAYMENT_STATUS_LABEL } from './labels'
+import { computeTotals, formatVnd, isMoney, MAX_AMOUNT } from './money'
 import {
-  computeTotals,
-  discountAmount,
-  formatVnd,
-  isBillable,
-  isMoney,
-  MAX_AMOUNT,
-  validateDiscount,
-  withinPercent,
-} from './money'
-import {
-  adjustmentBlock,
   billView,
   discountBlock,
   hasPermission,
@@ -27,13 +17,10 @@ import {
   type CashierCommand,
   type CashierData,
   type CashierPermission,
-  type CashierRequest,
   type CashierStaff,
   type CommandResult,
-  type DiscountInput,
   type OutboxKind,
   type Payment,
-  type RequestType,
 } from './types'
 
 // Pure business rules. The mock service runs them locally as if it were the
@@ -161,64 +148,6 @@ export function cleanText(text: string, label: string, min = 5, max = 200) {
   return value
 }
 
-function checkDiscount(view: BillView, input: DiscountInput) {
-  if (input.mode !== 'PERCENT' && input.mode !== 'AMOUNT')
-    throw new CashierError('INVALID', 'Chọn cách giảm giá.')
-  const error = validateDiscount(input.mode, input.value, view.bill.totals.subtotal)
-  if (error) throw new CashierError('INVALID', error)
-  return {
-    reason: cleanText(input.reason, 'Lý do giảm giá', 3),
-    amount: discountAmount(input, view.bill.totals.subtotal),
-  }
-}
-
-export function describeDiscount(mode: DiscountInput['mode'], value: number, amount: number) {
-  return mode === 'PERCENT' ? `${value}% (${formatVnd(amount)})` : formatVnd(amount)
-}
-
-function createRequest(
-  data: CashierData,
-  actor: CashierStaff,
-  at: string,
-  bill: Bill,
-  type: RequestType,
-  reason: string,
-  extra: Pick<
-    CashierRequest,
-    'targetType' | 'targetId' | 'amount' | 'paymentId' | 'itemId' | 'discount'
-  >,
-  detail: string,
-) {
-  const request: CashierRequest = {
-    id: makeId(data, 'req'),
-    code: nextCode(data, 'request'),
-    type,
-    status: 'PENDING',
-    billId: bill.id,
-    reason,
-    requestedBy: actor.id,
-    requestedAt: at,
-    ...extra,
-  }
-  data.requests.unshift(request)
-  for (const manager of managers(data)) {
-    outbox(data, at, {
-      kind: 'APPROVAL',
-      audience: manager.role,
-      staffId: manager.id,
-      title: `${request.code}: yêu cầu ${REQUEST_TYPE_LABEL[type].toLowerCase()} · Bàn ${tableCodeOf(data, bill)}`,
-      body: `${bill.code} · ${detail} · ${reason} — ${actor.name}`,
-    })
-  }
-  touch(
-    bill,
-    at,
-    actor.id,
-    `Gửi ${request.code}: ${REQUEST_TYPE_LABEL[type].toLowerCase()} (${detail})`,
-  )
-  return request
-}
-
 function finish(data: CashierData, summary: string, ref?: string): CommandResult {
   data.revision += 1
   return { data, summary, ref }
@@ -283,46 +212,6 @@ export function applyCashierCommand(
   const at = now.toISOString()
 
   switch (command.type) {
-    case 'apply-discount': {
-      requirePermission(
-        actor,
-        'discounts.apply',
-        'Bạn không được áp dụng giảm giá trực tiếp. Hãy gửi yêu cầu để Quản lý duyệt.',
-      )
-      const view = findView(data, command.billId)
-      checkVersion(view.bill, command.billVersion)
-      const block = discountBlock(view, actor)
-      if (block) throw new CashierError('INVALID', block)
-      if (view.bill.discount)
-        throw new CashierError('CONFLICT', 'Hóa đơn đã có giảm giá. Gỡ giảm giá hiện tại trước.')
-      const { reason, amount } = checkDiscount(view, command.discount)
-      if (!withinPercent(amount, view.bill.totals.subtotal, actor.discountLimitPercent)) {
-        throw new CashierError(
-          'FORBIDDEN',
-          `Mức giảm vượt hạn mức ${actor.discountLimitPercent}% của bạn. Hãy gửi yêu cầu để Quản lý duyệt.`,
-        )
-      }
-      const bill = view.bill
-      bill.discount = {
-        mode: command.discount.mode,
-        value: command.discount.value,
-        reason,
-        appliedBy: actor.id,
-        appliedAt: at,
-      }
-      recompute(data, bill, at)
-      touch(
-        bill,
-        at,
-        actor.id,
-        `Giảm giá ${describeDiscount(command.discount.mode, command.discount.value, amount)} · ${reason}`,
-      )
-      return finish(
-        data,
-        `Đã giảm ${formatVnd(amount)} cho ${bill.code} · Còn ${formatVnd(bill.totals.total)}`,
-      )
-    }
-
     case 'remove-discount': {
       requirePermission(actor, 'bills.prepare')
       const view = findView(data, command.billId)
@@ -335,103 +224,6 @@ export function applyCashierCommand(
       recompute(data, bill, at)
       touch(bill, at, actor.id, 'Gỡ giảm giá')
       return finish(data, `Đã gỡ giảm giá ${bill.code} · Tổng ${formatVnd(bill.totals.total)}`)
-    }
-
-    case 'request-discount': {
-      requirePermission(actor, 'discounts.request')
-      const view = findView(data, command.billId)
-      checkVersion(view.bill, command.billVersion)
-      const block = discountBlock(view, actor)
-      if (block) throw new CashierError('INVALID', block)
-      if (view.bill.discount)
-        throw new CashierError('CONFLICT', 'Hóa đơn đã có giảm giá. Gỡ giảm giá hiện tại trước.')
-      const { amount } = checkDiscount(view, command.discount)
-      const reason = cleanText(command.discount.reason, 'Lý do giảm giá')
-      const { mode, value } = command.discount
-      const request = createRequest(
-        data,
-        actor,
-        at,
-        view.bill,
-        'DISCOUNT',
-        reason,
-        { targetType: 'BILL', targetId: view.bill.id, amount, discount: { mode, value, amount } },
-        `Giảm ${describeDiscount(mode, value, amount)}`,
-      )
-      return finish(
-        data,
-        `Đã gửi ${request.code} (giảm ${formatVnd(amount)}) · Chờ Quản lý duyệt`,
-        request.id,
-      )
-    }
-
-    case 'request-adjustment': {
-      requirePermission(actor, 'requests.create')
-      const view = findView(data, command.billId)
-      const block = adjustmentBlock(view, actor)
-      if (block) throw new CashierError('INVALID', block)
-      const item = view.items.find((i) => i.id === command.itemId)
-      if (!item) throw new CashierError('INVALID', 'Món không thuộc hóa đơn này.')
-      if (!isBillable(item))
-        throw new CashierError('CONFLICT', `${item.name} đã được hủy khỏi hóa đơn.`)
-      const reason = cleanText(command.reason, 'Lý do điều chỉnh')
-      const request = createRequest(
-        data,
-        actor,
-        at,
-        view.bill,
-        'BILL_ADJUSTMENT',
-        reason,
-        {
-          targetType: 'ORDER_ITEM',
-          targetId: item.id,
-          amount: item.unitPrice * item.quantity,
-          itemId: item.id,
-        },
-        `Bỏ ${item.quantity} × ${item.name}`,
-      )
-      return finish(data, `Đã gửi ${request.code} · Chờ Quản lý duyệt điều chỉnh`, request.id)
-    }
-
-    case 'request-void': {
-      requirePermission(actor, 'requests.create')
-      const payment = findPayment(data, command.paymentId)
-      if (payment.status !== 'SUCCEEDED')
-        throw new CashierError('INVALID', 'Chỉ yêu cầu hủy giao dịch đã thành công.')
-      if (data.requests.some((r) => r.paymentId === payment.id && r.status === 'PENDING')) {
-        throw new CashierError(
-          'CONFLICT',
-          `Giao dịch ${payment.code} đã có yêu cầu hủy đang chờ duyệt.`,
-        )
-      }
-      const view = findView(data, payment.billId)
-      if (view.session.closedAt) {
-        throw new CashierError(
-          'INVALID',
-          'Lượt phục vụ đã đóng. Việc hoàn tiền cần Quản lý xử lý theo quy trình riêng.',
-        )
-      }
-      const reason = cleanText(command.reason, 'Lý do hủy thanh toán')
-      const request = createRequest(
-        data,
-        actor,
-        at,
-        view.bill,
-        'PAYMENT_VOID',
-        reason,
-        {
-          targetType: 'PAYMENT',
-          targetId: payment.id,
-          amount: payment.amount,
-          paymentId: payment.id,
-        },
-        `Hủy ${payment.code} · ${METHOD_LABEL[payment.method]} ${formatVnd(payment.amount)}`,
-      )
-      return finish(
-        data,
-        `Đã gửi ${request.code} · Chờ Quản lý duyệt hủy ${payment.code}`,
-        request.id,
-      )
     }
 
     case 'return-payment-request': {
@@ -484,8 +276,7 @@ export function applyCashierCommand(
       return finish(data, `Đã rút ${request.code}`, request.id)
     }
 
-    case 'pay-cash':
-    case 'pay-manual-transfer': {
+    case 'pay-cash': {
       // A retried submit (lost response, double click in two tabs) returns the
       // payment already recorded under this key instead of charging again.
       const done = data.processedKeys[command.idempotencyKey]
@@ -494,12 +285,8 @@ export function applyCashierCommand(
       if (!/^[\w-]{8,64}$/.test(command.idempotencyKey))
         throw new CashierError('INVALID', 'Thiếu mã chống trùng giao dịch.')
 
-      const method = command.type === 'pay-cash' ? 'CASH' : 'MANUAL_TRANSFER'
-      if (!data.config.methods[method])
-        throw new CashierError(
-          'INVALID',
-          `Nhà hàng chưa bật thanh toán ${METHOD_LABEL[method].toLowerCase()}.`,
-        )
+      if (!data.config.methods.CASH)
+        throw new CashierError('INVALID', 'Nhà hàng chưa bật thanh toán tiền mặt.')
       requirePermission(actor, 'payments.create', 'Tài khoản không có quyền thu tiền.')
       const view = findView(data, command.billId)
       checkVersion(view.bill, command.billVersion)
@@ -511,55 +298,33 @@ export function applyCashierCommand(
         code: nextCode(data, 'payment'),
         billId: view.bill.id,
         shiftId: shift.id,
-        method,
+        method: 'CASH',
         status: 'SUCCEEDED',
         amount: command.amount,
         createdBy: actor.id,
         createdAt: at,
         completedAt: at,
       }
-      if (command.type === 'pay-cash') {
-        if (!isMoney(command.tendered) || command.tendered > MAX_AMOUNT)
-          throw new CashierError('INVALID', 'Số tiền khách đưa không hợp lệ.')
-        if (command.tendered < command.amount) {
-          throw new CashierError(
-            'INVALID',
-            `Khách đưa ${formatVnd(command.tendered)}, thấp hơn số cần thu ${formatVnd(command.amount)}.`,
-          )
-        }
-        payment.tendered = command.tendered
-        payment.change = command.tendered - command.amount
-      } else {
-        const reference = command.transactionReference.trim().toUpperCase()
-        if (!reference)
-          throw new CashierError('INVALID', 'Nhập mã giao dịch trên sao kê ngân hàng.')
-        if (data.payments.some((p) => p.bankReference === reference)) {
-          throw new CashierError(
-            'CONFLICT',
-            `Mã ngân hàng ${reference} đã được dùng cho giao dịch khác.`,
-          )
-        }
-        if (!command.managerEmail.trim() || !command.managerPassword)
-          throw new CashierError('FORBIDDEN', 'Quản lý cần nhập email và mật khẩu để xác nhận.')
-        payment.bankReference = reference
-        payment.verifiedBy = command.managerEmail.trim()
-        if (command.proofImageUrl) payment.proofImageUrl = command.proofImageUrl
+      if (!isMoney(command.tendered) || command.tendered > MAX_AMOUNT)
+        throw new CashierError('INVALID', 'Số tiền khách đưa không hợp lệ.')
+      if (command.tendered < command.amount) {
+        throw new CashierError(
+          'INVALID',
+          `Khách đưa ${formatVnd(command.tendered)}, thấp hơn số cần thu ${formatVnd(command.amount)}.`,
+        )
       }
+      payment.tendered = command.tendered
+      payment.change = command.tendered - command.amount
       data.payments.push(payment)
       data.processedKeys[command.idempotencyKey] = payment.id
 
       const bill = view.bill
-      touch(
-        bill,
-        at,
-        actor.id,
-        `${method === 'CASH' ? 'Thu tiền mặt' : 'Chuyển khoản thủ công'} ${formatVnd(payment.amount)} (${payment.code})`,
-      )
+      touch(bill, at, actor.id, `Thu tiền mặt ${formatVnd(payment.amount)} (${payment.code})`)
       const settled = settleIfPaid(data, bill, at, actor.id)
       const change = payment.change ? ` · Trả lại ${formatVnd(payment.change)}` : ''
       return finish(
         data,
-        `Đã thu ${formatVnd(payment.amount)} ${METHOD_LABEL[method].toLowerCase()} · ${bill.code}${change}${settled ? ' · Đã thanh toán đủ' : ''}`,
+        `Đã thu ${formatVnd(payment.amount)} tiền mặt · ${bill.code}${change}${settled ? ' · Đã thanh toán đủ' : ''}`,
         payment.id,
       )
     }
@@ -621,7 +386,6 @@ export function applyCashierCommand(
     }
 
     case 'deposit-cash':
-    case 'deposit-manual-transfer':
       throw new CashierError('INVALID', 'Thu cọc chỉ thực hiện được qua máy chủ.')
 
     case 'open-shift': {

@@ -71,7 +71,6 @@ const send = <T>(method: 'POST' | 'PUT', path: string, body?: unknown) =>
     }),
   )
 const post = <T>(path: string, body?: unknown) => send<T>('POST', path, body)
-const put = <T>(path: string, body: unknown) => send<T>('PUT', path, body)
 const del = <T>(path: string) => call(authenticatedRequest<T>(path, { method: 'DELETE' }))
 const id = encodeURIComponent
 
@@ -167,7 +166,6 @@ interface ConfigDto {
   serviceChargeRate?: number | null
   taxRate?: number | null
   methods?: Record<string, boolean> | null
-  bank?: BillingConfig['bank']
 }
 interface MeDto {
   id: string
@@ -302,7 +300,6 @@ function toConfig(dto: ConfigDto, base: BillingConfig): BillingConfig {
     serviceChargeRate: dto.serviceChargeRate ?? null,
     taxRate: dto.taxRate ?? null,
     methods: { ...base.methods, ...(dto.methods ?? {}) },
-    bank: dto.bank ?? null,
   }
 }
 
@@ -369,42 +366,9 @@ export const cashierService: CashierService = {
     let summary: string
     let ref: string | undefined
     switch (command.type) {
-      case 'apply-discount':
-        await put(`cashier/bills/${id(command.billId)}/discount`, {
-          billVersion: command.billVersion,
-          discount: command.discount,
-        })
-        summary = 'Đã áp dụng giảm giá'
-        break
       case 'remove-discount':
         await del(`cashier/bills/${id(command.billId)}/discount?billVersion=${command.billVersion}`)
         summary = 'Đã bỏ giảm giá'
-        break
-      case 'request-discount':
-        ref = (
-          await post<{ id: string }>(`cashier/bills/${id(command.billId)}/discount-requests`, {
-            billVersion: command.billVersion,
-            discount: command.discount,
-          })
-        ).id
-        summary = 'Đã gửi yêu cầu giảm giá'
-        break
-      case 'request-adjustment':
-        ref = (
-          await post<{ id: string }>(`cashier/bills/${id(command.billId)}/adjustment-requests`, {
-            itemId: command.itemId,
-            reason: command.reason,
-          })
-        ).id
-        summary = 'Đã gửi yêu cầu điều chỉnh hóa đơn'
-        break
-      case 'request-void':
-        ref = (
-          await post<{ id: string }>(`cashier/payments/${id(command.paymentId)}/void-requests`, {
-            reason: command.reason,
-          })
-        ).id
-        summary = 'Đã gửi yêu cầu hủy thanh toán'
         break
       case 'withdraw-request':
         await post(`cashier/requests/${id(command.requestId)}/withdraw`)
@@ -447,23 +411,6 @@ export const cashierService: CashierService = {
         ref = command.billId
         summary = 'Đã hủy mã QR payOS'
         break
-      case 'pay-manual-transfer':
-        ref = (
-          await post<{ id: string }>(
-            `cashier/bills/${id(command.billId)}/payments/manual-transfer`,
-            {
-              billVersion: command.billVersion,
-              amount: command.amount,
-              idempotencyKey: command.idempotencyKey,
-              transactionReference: command.transactionReference,
-              ...(command.proofImageUrl ? { proofImageUrl: command.proofImageUrl } : {}),
-              managerEmail: command.managerEmail,
-              managerPassword: command.managerPassword,
-            },
-          )
-        ).id
-        summary = 'Đã ghi nhận chuyển khoản thủ công, quản lý đã xác nhận'
-        break
       case 'deposit-cash':
         ref = (
           await post<{ id: string }>(
@@ -475,21 +422,6 @@ export const cashierService: CashierService = {
           )
         ).id
         summary = 'Đã thu cọc tiền mặt'
-        break
-      case 'deposit-manual-transfer':
-        ref = (
-          await post<{ id: string }>(
-            `cashier/reservations/${id(command.reservationId)}/deposit/manual-transfer`,
-            {
-              idempotencyKey: command.idempotencyKey,
-              transactionReference: command.transactionReference,
-              ...(command.proofImageUrl ? { proofImageUrl: command.proofImageUrl } : {}),
-              managerEmail: command.managerEmail,
-              managerPassword: command.managerPassword,
-            },
-          )
-        ).id
-        summary = 'Đã thu cọc chuyển khoản thủ công, quản lý đã xác nhận'
         break
       case 'open-shift':
         ref = (

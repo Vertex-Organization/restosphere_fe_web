@@ -34,29 +34,14 @@ const CAPABILITIES: Capability[] = [
   {
     icon: 'cash',
     title: 'Thu tiền',
-    detail: () => 'Tiền mặt và chuyển khoản, chia nhiều phương thức',
+    detail: () => 'Tiền mặt và payOS, chia nhiều phương thức',
     needs: ['payments.create'],
-  },
-  {
-    icon: 'bank',
-    title: 'Xác nhận chuyển khoản',
-    needs: ['payments.confirm_transfer'],
-    detail: () => 'Xác nhận thủ công khi tiền đã vào tài khoản',
   },
   {
     icon: 'receipt',
     title: 'Hóa đơn',
     detail: () => 'Xem, in tạm tính và in hóa đơn',
     needs: ['bills.view', 'receipts.print'],
-  },
-  {
-    icon: 'percent',
-    title: 'Giảm giá',
-    needs: ['discounts.request'],
-    detail: (u) =>
-      hasPermission(u, 'discounts.apply')
-        ? `Tự áp dụng đến ${u.discountLimitPercent}%, cao hơn gửi Quản lý duyệt`
-        : 'Mọi mức giảm gửi Quản lý duyệt',
   },
   {
     icon: 'clock',
@@ -67,15 +52,9 @@ const CAPABILITIES: Capability[] = [
   {
     icon: 'list',
     title: 'Tra cứu giao dịch',
-    detail: () => 'Lịch sử thanh toán và yêu cầu hủy',
-    needs: ['transactions.view', 'requests.create'],
+    detail: () => 'Lịch sử thanh toán',
+    needs: ['transactions.view'],
   },
-]
-
-const MANAGER_ONLY = [
-  'Duyệt giảm giá vượt hạn mức',
-  'Hủy thanh toán đã hoàn tất',
-  'Điều chỉnh món trên hóa đơn',
 ]
 
 export default function CashierProfilePage() {
@@ -184,12 +163,6 @@ export default function CashierProfilePage() {
             )
           })}
         </ul>
-        <p className="c-manager-only">
-          <Icon name="info" size={14} />
-          <span>
-            <b>Cần Quản lý duyệt:</b> {MANAGER_ONLY.join(' · ')}.
-          </span>
-        </p>
       </section>
     </div>
   )

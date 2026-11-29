@@ -226,17 +226,6 @@ export function discountBlock(view: BillView, actor: CashierStaff) {
   return ''
 }
 
-/** Why a line cannot be submitted for removal (empty when it can). */
-export function adjustmentBlock(view: BillView, actor: CashierStaff) {
-  if (!hasPermission(actor, 'requests.create'))
-    return 'Tài khoản không có quyền gửi yêu cầu điều chỉnh.'
-  if (view.bill.status === 'PAID') return 'Hóa đơn đã thanh toán.'
-  if (view.payments.some((p) => p.status === 'SUCCEEDED' || p.status === 'PENDING'))
-    return 'Hóa đơn đã có giao dịch.'
-  if (view.blockingRequest) return `Đang có yêu cầu ${view.blockingRequest.code} chờ duyệt.`
-  return ''
-}
-
 // ── Counter list ──────────────────────────────────────────────────────────
 
 export type PosFilter = 'due' | 'serving' | 'paid' | 'all'
