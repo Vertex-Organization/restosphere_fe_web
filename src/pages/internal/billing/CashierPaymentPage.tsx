@@ -3,7 +3,9 @@ import { METHOD_LABEL } from '../../../api/billing/labels'
 import { cashSuggestions, formatAmount, formatVnd } from '../../../api/billing/money'
 import {
   billView,
+  discountBlock,
   hasPermission,
+  needsMemberPhone,
   paymentBlock,
   type BillView,
 } from '../../../api/billing/selectors'
@@ -155,6 +157,7 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
             <BillLines view={view} menu={data.menu} compact />
           </div>
           <BillTotals bill={bill} config={data.config} />
+          <DiscountCodeBox view={view} user={user} />
           <div className="c-summary-total">
             <span>Tổng hóa đơn</span>
             <b>{formatVnd(bill.totals.total)}</b>
@@ -181,6 +184,152 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
         </aside>
       </div>
     </div>
+  )
+}
+
+function DiscountCodeBox({ view, user }: { view: BillView; user: CashierStaff }) {
+  const { run, isPending } = useCashierSnapshot()
+  const [code, setCode] = useState('')
+  const [phone, setPhone] = useState('')
+  const [askPhone, setAskPhone] = useState(false)
+  const [error, setError] = useState('')
+  const { bill } = view
+  const busy = isPending(`discount:${bill.id}`)
+  const applied = bill.discount?.code
+
+  const apply = async () => {
+    const trimmed = code.trim()
+    if (busy) return
+    if (!trimmed) return setError('Nhập mã giảm giá.')
+    if (askPhone && !phone.trim()) return setError('Nhập số điện thoại thành viên.')
+    const outcome = await run(
+      {
+        type: 'apply-discount-code',
+        billId: bill.id,
+        billVersion: bill.version,
+        code: trimmed,
+        ...(askPhone ? { phone: phone.trim() } : {}),
+      },
+      [`discount:${bill.id}`],
+    )
+    if (!outcome) return
+    if (outcome.ok) {
+      setCode('')
+      setPhone('')
+      setAskPhone(false)
+      setError('')
+      return
+    }
+    if (needsMemberPhone(outcome.error)) setAskPhone(true)
+    setError(outcome.error)
+  }
+
+  const remove = async () => {
+    if (busy) return
+    const outcome = await run(
+      { type: 'remove-discount', billId: bill.id, billVersion: bill.version },
+      [`discount:${bill.id}`],
+    )
+    if (outcome && !outcome.ok) setError(outcome.error)
+  }
+
+  if (view.pending) {
+    return (
+      <div className="c-discount-code">
+        {applied && (
+          <div className="c-discount-applied">
+            <span>Mã {applied}</span>
+            <b>−{formatVnd(bill.totals.discount)}</b>
+          </div>
+        )}
+        <p className="k-hint">Hủy QR trước khi đổi mã</p>
+      </div>
+    )
+  }
+
+  if (applied) {
+    const canRemove = !discountBlock(view, user) && hasPermission(user, 'bills.prepare')
+    return (
+      <div className="c-discount-code">
+        <div className="c-discount-applied">
+          <span>Mã {applied}</span>
+          <b>−{formatVnd(bill.totals.discount)}</b>
+          {canRemove && (
+            <button
+              type="button"
+              className="c-link-btn"
+              disabled={busy}
+              onClick={() => void remove()}
+            >
+              Gỡ mã
+            </button>
+          )}
+        </div>
+        {error && (
+          <p className="k-hint" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  if (bill.status === 'PAID') return null
+  const block = discountBlock(view, user)
+  if (block) return <p className="k-hint">{block}</p>
+
+  return (
+    <form
+      className="c-discount-code"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        void apply()
+      }}
+    >
+      <label className="k-field">
+        <span className="k-label">Mã giảm giá</span>
+        <span className="c-discount-row">
+          <input
+            className="k-input"
+            autoComplete="off"
+            spellCheck={false}
+            value={code}
+            disabled={busy}
+            aria-invalid={!!error}
+            onChange={(e) => {
+              setCode(e.target.value)
+              setError('')
+            }}
+          />
+          <button type="submit" className="k-btn" disabled={busy || !code.trim()} aria-busy={busy}>
+            {busy ? 'Đang áp…' : 'Áp dụng'}
+          </button>
+        </span>
+      </label>
+      {askPhone && (
+        <label className="k-field">
+          <span className="k-label">SĐT thành viên</span>
+          <input
+            className="k-input"
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            value={phone}
+            disabled={busy}
+            onChange={(e) => {
+              setPhone(e.target.value)
+              setError('')
+            }}
+          />
+        </label>
+      )}
+      {error && (
+        <p className="k-hint" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
   )
 }
 

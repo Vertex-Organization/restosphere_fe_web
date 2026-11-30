@@ -156,7 +156,10 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
           </div>
           {t.discount > 0 && (
             <div>
-              <dt>Giảm giá{bill.discount?.mode === 'PERCENT' ? ` ${bill.discount.value}%` : ''}</dt>
+              <dt>
+                Giảm giá{bill.discount?.code ? ` ${bill.discount.code}` : ''}
+                {bill.discount?.mode === 'PERCENT' ? ` ${bill.discount.value}%` : ''}
+              </dt>
               <dd>-{formatAmount(t.discount)}</dd>
             </div>
           )}

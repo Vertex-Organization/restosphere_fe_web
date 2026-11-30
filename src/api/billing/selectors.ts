@@ -214,6 +214,8 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
 }
 
 /** Why the discount on this bill cannot be changed (empty when it can). */
+export const needsMemberPhone = (message: string) => /số điện thoại|sđt/i.test(message)
+
 export function discountBlock(view: BillView, actor: CashierStaff) {
   if (!hasPermission(actor, 'discounts.apply') && !hasPermission(actor, 'discounts.request'))
     return 'Tài khoản không có quyền giảm giá.'

@@ -2577,3 +2577,29 @@
   display: flex;
   margin: 10px auto 4px;
 }
+.c-discount-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.c-discount-row {
+  display: flex;
+  gap: 8px;
+}
+.c-discount-row .k-input {
+  flex: 1;
+  min-width: 0;
+}
+.c-discount-applied {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.c-discount-applied b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.c-discount-applied .c-link-btn {
+  margin-left: 0;
+}

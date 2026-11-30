@@ -55,6 +55,7 @@ async function call<T>(request: Promise<T>): Promise<T> {
         throw new CashierError(
           code,
           rejected ? describeRejection(error.detail, error.message) : error.message,
+          error.field,
         )
       }
     }
@@ -89,6 +90,7 @@ interface BillDto {
   discount?: {
     mode: string
     value: number
+    code?: string | null
     reason?: string | null
     appliedBy?: string | null
     appliedAt?: string | null
@@ -191,6 +193,7 @@ function toBill(dto: BillDto): Bill {
     ? {
         mode: mode(dto.discount.mode),
         value: dto.discount.value,
+        ...(dto.discount.code ? { code: dto.discount.code } : {}),
         reason: dto.discount.reason ?? '',
         appliedBy: dto.discount.appliedBy ?? '',
         appliedAt: dto.discount.appliedAt ?? dto.createdAt,
@@ -369,6 +372,15 @@ export const cashierService: CashierService = {
       case 'remove-discount':
         await del(`cashier/bills/${id(command.billId)}/discount?billVersion=${command.billVersion}`)
         summary = 'Đã bỏ giảm giá'
+        break
+      case 'apply-discount-code':
+        await post(`cashier/bills/${id(command.billId)}/discount-code`, {
+          code: command.code,
+          ...(command.phone ? { phone: command.phone } : {}),
+          billVersion: command.billVersion,
+        })
+        ref = command.billId
+        summary = `Đã áp mã ${command.code}`
         break
       case 'withdraw-request':
         await post(`cashier/requests/${id(command.requestId)}/withdraw`)

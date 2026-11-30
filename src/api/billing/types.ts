@@ -92,6 +92,7 @@ export interface BillDiscount {
   mode: DiscountMode
   /** Percent (1–100) or amount in đồng, as entered. */
   value: number
+  code?: string
   reason: string
   appliedBy: string
   appliedAt: string
@@ -333,6 +334,13 @@ export interface CashierData {
  * command that approves a request, frees a table or marks a dish served. */
 export type CashierCommand =
   | { type: 'remove-discount'; billId: string; billVersion: number }
+  | {
+      type: 'apply-discount-code'
+      billId: string
+      billVersion: number
+      code: string
+      phone?: string
+    }
   | { type: 'withdraw-request'; requestId: string }
   | { type: 'return-payment-request'; billId: string; billVersion: number; reason: string }
   | {
@@ -363,10 +371,12 @@ export type CashierErrorCode = 'FORBIDDEN' | 'CONFLICT' | 'INVALID' | 'NOT_FOUND
 
 export class CashierError extends Error {
   readonly code: CashierErrorCode
+  readonly field?: string
 
-  constructor(code: CashierErrorCode, message: string) {
+  constructor(code: CashierErrorCode, message: string, field?: string) {
     super(message)
     this.name = 'CashierError'
     this.code = code
+    this.field = field
   }
 }
