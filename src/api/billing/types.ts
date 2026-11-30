@@ -127,6 +127,10 @@ export interface Bill {
   requestedBy?: string
   paidAt?: string
   discount?: BillDiscount
+  /** Reservation deposit already counted against this bill, in đồng. */
+  deposit?: number
+  /** What is still to be collected, as the server computes it. */
+  outstanding?: number
   /** Server-computed snapshot, refreshed whenever items or adjustments change. */
   totals: BillTotals
   history: BillEvent[]

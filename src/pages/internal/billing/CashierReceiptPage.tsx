@@ -179,6 +179,12 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
             <dt>{paid ? 'TỔNG THANH TOÁN' : 'TỔNG CỘNG'}</dt>
             <dd>{formatVnd(t.total)}</dd>
           </div>
+          {!!bill.deposit && (
+            <div>
+              <dt>Đã cọc</dt>
+              <dd>-{formatAmount(bill.deposit)}</dd>
+            </div>
+          )}
         </dl>
 
         {paid ? (
@@ -212,10 +218,12 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
           </dl>
         ) : view.paid > 0 ? (
           <dl className="c-r-pay">
-            <div>
-              <dt>Đã thanh toán</dt>
-              <dd>{formatAmount(view.paid)}</dd>
-            </div>
+            {view.counterPaid > 0 && (
+              <div>
+                <dt>Đã thanh toán</dt>
+                <dd>{formatAmount(view.counterPaid)}</dd>
+              </div>
+            )}
             <div>
               <dt>Còn phải thu</dt>
               <dd>{formatAmount(view.remaining)}</dd>

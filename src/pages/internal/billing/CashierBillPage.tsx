@@ -81,7 +81,12 @@ export default function CashierBillPage({ id }: { id: string }) {
           </div>
           <BillLines view={view} menu={data.menu} />
           <div className="c-bill-page-total">
-            <BillTotals bill={bill} config={data.config} paid={paid ? 0 : view.paid} />
+            <BillTotals
+              bill={bill}
+              config={data.config}
+              paid={paid ? 0 : view.counterPaid}
+              deposit={bill.deposit}
+            />
             <div className="c-due">
               <span className="c-due-label">{paid ? 'Đã thanh toán' : 'Còn phải thu'}</span>
               <span className={paid ? 'c-due-amount c-due-amount--paid' : 'c-due-amount'}>

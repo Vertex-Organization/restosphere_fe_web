@@ -83,11 +83,13 @@ export function BillTotals({
   bill,
   config,
   paid = 0,
+  deposit = 0,
   discountAction,
 }: {
   bill: Bill
   config: BillingConfig
   paid?: number
+  deposit?: number
   discountAction?: ReactNode
 }) {
   const t = bill.totals
@@ -117,16 +119,24 @@ export function BillTotals({
           <dd>{formatVnd(t.tax)}</dd>
         </div>
       ) : null}
-      {paid > 0 && (
+      {(paid > 0 || deposit > 0) && (
         <>
           <div className="c-totals-sum">
             <dt>Tổng hóa đơn</dt>
             <dd>{formatVnd(t.total)}</dd>
           </div>
-          <div className="c-totals-paid">
-            <dt>Đã thu</dt>
-            <dd>−{formatVnd(paid)}</dd>
-          </div>
+          {deposit > 0 && (
+            <div className="c-totals-paid">
+              <dt>Đã cọc</dt>
+              <dd>−{formatVnd(deposit)}</dd>
+            </div>
+          )}
+          {paid > 0 && (
+            <div className="c-totals-paid">
+              <dt>Đã thu</dt>
+              <dd>−{formatVnd(paid)}</dd>
+            </div>
+          )}
         </>
       )}
     </dl>

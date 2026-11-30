@@ -235,6 +235,7 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
                     <span className="c-tile-state">
                       <Icon name={look.icon} size={13} />
                       {look.text}
+                      {row.hasDeposit && <span className="c-tile-deposit">Có cọc</span>}
                     </span>
                   </button>
                 )
@@ -396,7 +397,8 @@ function BillPanel({ billId }: { billId: string }) {
           <BillTotals
             bill={bill}
             config={data.config}
-            paid={paid ? 0 : view.paid}
+            paid={paid ? 0 : view.counterPaid}
+            deposit={bill.deposit}
             discountAction={
               canRemoveDiscount ? (
                 <button

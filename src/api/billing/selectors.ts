@@ -111,6 +111,8 @@ export interface BillView {
   payments: Payment[]
   /** Sum of succeeded payments. */
   paid: number
+  /** Money collected at the counter: succeeded payments minus the reservation deposit. */
+  counterPaid: number
   remaining: number
   pending?: Payment
   /** Latest payment was a failed transfer that has not been replaced yet. */
@@ -153,7 +155,8 @@ export function billView(data: CashierData, billId: string): BillView | null {
     items,
     payments,
     paid,
-    remaining: Math.max(0, bill.totals.total - paid),
+    counterPaid: Math.max(0, paid - (bill.deposit ?? 0)),
+    remaining: Math.max(0, bill.outstanding ?? bill.totals.total - paid),
     pending: payments.find((p) => p.status === 'PENDING'),
     failed: last?.status === 'FAILED' ? last : undefined,
     requests,
@@ -245,6 +248,7 @@ export interface PosRow {
   dishCount: number
   total: number
   remaining: number
+  hasDeposit: boolean
   transferPending: boolean
   transferFailed: boolean
   requestPending: boolean
@@ -288,6 +292,7 @@ export function posRows(data: CashierData, now: number): PosRow[] {
       dishCount: view.dishCount,
       total: bill.totals.total,
       remaining: view.remaining,
+      hasDeposit: (bill.deposit ?? 0) > 0,
       transferPending: !!view.pending,
       transferFailed: !!view.failed,
       requestPending: !!view.blockingRequest,

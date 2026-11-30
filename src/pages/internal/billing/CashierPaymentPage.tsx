@@ -81,7 +81,9 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
           <b className="c-pay-due-amount">{formatVnd(view.remaining)}</b>
           {view.paid > 0 && (
             <span className="c-pay-due-sub">
-              Tổng {formatVnd(bill.totals.total)} · đã thu {formatVnd(view.paid)}
+              Tổng {formatVnd(bill.totals.total)}
+              {bill.deposit ? ` · đã cọc ${formatVnd(bill.deposit)}` : ''}
+              {view.counterPaid > 0 ? ` · đã thu ${formatVnd(view.counterPaid)}` : ''}
             </span>
           )}
         </div>
@@ -162,6 +164,12 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
             <span>Tổng hóa đơn</span>
             <b>{formatVnd(bill.totals.total)}</b>
           </div>
+          {!!bill.deposit && (
+            <div className="c-summary-deposit">
+              <span>Đã cọc</span>
+              <b>−{formatVnd(bill.deposit)}</b>
+            </div>
+          )}
           {view.payments.length > 0 && (
             <details className="c-pay-history">
               <summary>{view.payments.length} giao dịch của hóa đơn</summary>
@@ -361,7 +369,11 @@ function ZeroDuePanel({
 
   return (
     <div className="c-tender">
-      <p className="c-pay-due-sub">Hóa đơn 0đ, không cần thu tiền</p>
+      <p className="c-pay-due-sub">
+        {view.bill.deposit
+          ? 'Tiền cọc đã đủ, không cần thu thêm'
+          : 'Hóa đơn 0đ, không cần thu tiền'}
+      </p>
       {blocked && (
         <Alert tone="warning" icon="info">
           {blocked.text}

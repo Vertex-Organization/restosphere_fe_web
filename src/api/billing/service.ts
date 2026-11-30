@@ -95,6 +95,8 @@ interface BillDto {
     appliedBy?: string | null
     appliedAt?: string | null
   } | null
+  deposit?: number | null
+  outstanding?: number | null
   totals: Bill['totals']
   history?: Bill['history'] | null
 }
@@ -216,6 +218,8 @@ function toBill(dto: BillDto): Bill {
     ...(dto.requestedAt ? { requestedAt: dto.requestedAt } : {}),
     ...(dto.paidAt ? { paidAt: dto.paidAt } : {}),
     ...(discount ? { discount } : {}),
+    ...(dto.deposit ? { deposit: dto.deposit } : {}),
+    ...(dto.outstanding != null ? { outstanding: dto.outstanding } : {}),
     totals: dto.totals,
     history: dto.history ?? [],
   }
