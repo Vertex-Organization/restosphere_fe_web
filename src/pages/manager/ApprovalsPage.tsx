@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { Approval } from '../../api/manager/types'
 import { dateLabel, money, time } from '../../api/manager/dates'
 import { employeeName } from '../../api/manager/selectors'
+import { describeTableChange, isTableChange } from '../../api/manager/tableChanges'
 import { useManagerUser } from '../../api/manager/auth'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { managerPath } from '../../routes/managerRouter'
@@ -24,6 +25,9 @@ import {
 import { APPROVAL_TYPE, matchesSearch, statusOptions } from '../../api/manager/labels'
 import { ManagerError } from '../../api/manager/rules'
 import { ApiError } from '../../api/client'
+
+const failureOf = (e: unknown) =>
+  e instanceof ApiError ? (e.detail ?? e.message) : e instanceof Error ? e.message : String(e)
 
 function target(a: Approval) {
   const label = a.targetLabel ?? a.targetId
@@ -56,6 +60,8 @@ export default function ApprovalsPage({ selectedId }: { selectedId: string }) {
   const [type, setType] = useState('')
   const [selected, setSelected] = useState(selectedId)
   const [deciding, setDeciding] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [decideError, setDecideError] = useState('')
   if (!d) return null
   const rows = d.approvals.filter(
     (a) =>
@@ -65,6 +71,7 @@ export default function ApprovalsPage({ selectedId }: { selectedId: string }) {
         a.code,
         a.targetId,
         a.targetLabel ?? '',
+        isTableChange(a) ? describeTableChange(d, a) : '',
         employeeName(d, a.requestedBy),
       ) &&
       (!status || a.status === status) &&
@@ -72,6 +79,18 @@ export default function ApprovalsPage({ selectedId }: { selectedId: string }) {
   )
   const a = d.approvals.find((a) => a.id === selected)
   const pending = d.approvals.filter((a) => a.status === 'PENDING').length
+  const approveTableChange = async (approval: Approval) => {
+    if (busy) return
+    setBusy(true)
+    setDecideError('')
+    try {
+      await execute({ type: 'approval.decide', id: approval.id, approve: true, reason: '' })
+    } catch (e) {
+      setDecideError(failureOf(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <>
       <PageHeading
@@ -121,7 +140,11 @@ export default function ApprovalsPage({ selectedId }: { selectedId: string }) {
                 </span>
               </td>
               <td>{employeeName(d, a.requestedBy)}</td>
-              <td>{a.targetLabel ?? shortCode(a.targetId)}</td>
+              <td>
+                {isTableChange(a)
+                  ? describeTableChange(d, a)
+                  : (a.targetLabel ?? shortCode(a.targetId))}
+              </td>
               <td className="m-num m-request-amount">
                 {a.amount ? money(a.amount) : '—'}
                 {a.amount > user.approvalLimit && <small className="m-danger">Vượt hạn mức</small>}
@@ -145,20 +168,40 @@ export default function ApprovalsPage({ selectedId }: { selectedId: string }) {
           title={`${a.code} · ${APPROVAL_TYPE[a.type]}`}
           subtitle={`Gửi bởi ${employeeName(d, a.requestedBy)}`}
           entityId={a.id}
-          onClose={() => setSelected('')}
+          onClose={() => {
+            setSelected('')
+            setDecideError('')
+          }}
           actions={
             a.status === 'PENDING' &&
             a.requestedBy !== user.id &&
             user.permissions.includes('approvals.decide') ? (
-              <Button primary onClick={() => setDeciding(true)}>
-                Xử lý yêu cầu
-              </Button>
+              isTableChange(a) ? (
+                <>
+                  <Button primary disabled={busy} onClick={() => void approveTableChange(a)}>
+                    Duyệt
+                  </Button>
+                  <Button
+                    disabled={busy}
+                    onClick={() => {
+                      setDecideError('')
+                      setDeciding(true)
+                    }}
+                  >
+                    Từ chối
+                  </Button>
+                </>
+              ) : (
+                <Button primary onClick={() => setDeciding(true)}>
+                  Xử lý yêu cầu
+                </Button>
+              )
             ) : undefined
           }
         >
           <Facts
             items={[
-              ['Đối tượng', target(a)],
+              ['Đối tượng', isTableChange(a) ? describeTableChange(d, a) : target(a)],
               ['Giá trị ảnh hưởng', a.amount ? money(a.amount) : 'Không có'],
               ['Trạng thái', <Status value={a.status} />],
               ['Thời gian gửi', `${dateLabel(a.requestedAt)} · ${time(a.requestedAt)}`],
@@ -182,12 +225,37 @@ export default function ApprovalsPage({ selectedId }: { selectedId: string }) {
               </small>
             </div>
           )}
+          {decideError && (
+            <p className="m-form-error" role="alert">
+              {decideError}
+            </p>
+          )}
           <p className="m-footnote">
             Khi phê duyệt, hệ thống tự áp dụng và gửi kết quả về người gửi.
           </p>
         </DetailDialog>
       )}
-      {a && deciding && (
+      {a && deciding && isTableChange(a) && (
+        <FormDialog
+          title={`Từ chối ${a.code}`}
+          description={describeTableChange(d, a)}
+          initial={{ reason: '' }}
+          fields={[{ key: 'reason', label: 'Lý do từ chối', type: 'textarea' }]}
+          onClose={() => setDeciding(false)}
+          onSubmit={async (v) => {
+            const reason = String(v.reason ?? '').trim()
+            if (reason.length < 5 || reason.length > 200)
+              throw new ManagerError('Lý do từ chối phải từ 5 đến 200 ký tự.', 'reason')
+            try {
+              await execute({ type: 'approval.decide', id: a.id, approve: false, reason })
+            } catch (e) {
+              throw new Error(failureOf(e), { cause: e })
+            }
+          }}
+          submitLabel="Từ chối yêu cầu"
+        />
+      )}
+      {a && deciding && !isTableChange(a) && (
         <FormDialog
           title={`Xử lý ${a.code}`}
           description={`${APPROVAL_TYPE[a.type]} · ${a.amount ? money(a.amount) : (a.targetLabel ?? a.targetId)}`}

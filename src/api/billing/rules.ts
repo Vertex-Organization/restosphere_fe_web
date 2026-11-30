@@ -398,6 +398,9 @@ export function applyCashierCommand(
       return finish(data, 'Đã hủy mã QR payOS', pending[0].id)
     }
 
+    case 'decide-table-change':
+      throw new CashierError('INVALID', 'Ghép/tách bàn chỉ duyệt được qua máy chủ.')
+
     case 'apply-discount-code':
       throw new CashierError('INVALID', 'Mã giảm giá chỉ áp dụng được qua máy chủ.')
 

@@ -77,6 +77,8 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   DISCOUNT: 'Giảm giá',
   BILL_ADJUSTMENT: 'Điều chỉnh hóa đơn',
   PAYMENT_VOID: 'Hủy thanh toán',
+  MERGE_TABLE: 'Ghép bàn',
+  SPLIT_TABLE: 'Tách bàn',
 }
 
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
@@ -99,4 +101,6 @@ export const NOTIFICATION_KIND_LABEL: Record<CashierNotificationKind, string> = 
   TRANSFER_RECEIVED: 'Đã nhận chuyển khoản',
   TRANSFER_FAILED: 'Chuyển khoản lỗi',
   REQUEST_DECIDED: 'Kết quả yêu cầu',
+  TABLE_CHANGE_REQUEST: 'Yêu cầu ghép/tách bàn',
+  TABLE_CHANGE_DECIDED: 'Kết quả ghép/tách bàn',
 }

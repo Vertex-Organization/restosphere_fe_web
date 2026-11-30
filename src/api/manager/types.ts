@@ -135,9 +135,17 @@ export interface MenuItem {
   updatedAt: string
 }
 export type ApprovalType =
-  'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID' | 'CANCEL_ITEM' | 'RESERVATION' | 'MENU_STATUS'
+  | 'DISCOUNT'
+  | 'BILL_ADJUSTMENT'
+  | 'PAYMENT_VOID'
+  | 'CANCEL_ITEM'
+  | 'RESERVATION'
+  | 'MENU_STATUS'
+  | 'MERGE_TABLE'
+  | 'SPLIT_TABLE'
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
-export type ApprovalTargetType = 'BILL' | 'PAYMENT' | 'ORDER_ITEM' | 'RESERVATION' | 'MENU_ITEM'
+export type ApprovalTargetType =
+  'BILL' | 'PAYMENT' | 'ORDER_ITEM' | 'RESERVATION' | 'MENU_ITEM' | 'TABLE_SESSION'
 export interface Approval {
   id: string
   code: string
@@ -150,6 +158,7 @@ export interface Approval {
   itemId?: string
   amount: number
   menuStatus?: 'AVAILABLE' | 'SOLD_OUT'
+  payload?: string
   reason: string
   requestedBy: string
   requestedAt: string
@@ -198,6 +207,8 @@ export interface ManagerNotification {
     | 'MENU_REQUEST'
     | 'CASHIER_SHIFT_CLOSED'
     | 'REQUEST_WITHDRAWN'
+    | 'TABLE_CHANGE_REQUEST'
+    | 'TABLE_CHANGE_DECIDED'
   targetId?: string
 }
 export interface Bill {

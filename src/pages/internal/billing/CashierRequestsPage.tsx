@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { describeTableChange, isTableChange } from '../../../api/billing/tableChanges'
 import { METHOD_LABEL, REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
 import { billView, isHandledToday, isRequestStale, staffName } from '../../../api/billing/selectors'
@@ -6,9 +7,10 @@ import type { CashierData, CashierRequest, RequestType } from '../../../api/bill
 import { minutesBetween } from '../../../api/kitchen/selectors'
 import { ago } from '../../../components/billing/format'
 import { Icon, type IconName } from '../../../components/billing/Icon'
-import { RequestStatusBadge } from '../../../components/billing/ui'
+import { Alert, Dialog, RequestStatusBadge } from '../../../components/billing/ui'
 import { formatDate, formatTime, shortCode } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
+import { REASON_MIN_LENGTH, ReasonHint } from '../../../components/kitchen/ReasonHint'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
 import { useNow } from '../../../hooks/kitchen/useNow'
 import { cashierPaths, navigate } from '../../../routes/cashierRouter'
@@ -24,6 +26,8 @@ const TYPE_LOOK: Record<RequestType, { icon: IconName; tone: string }> = {
   DISCOUNT: { icon: 'percent', tone: 'primary' },
   BILL_ADJUSTMENT: { icon: 'edit', tone: 'info' },
   PAYMENT_VOID: { icon: 'undo', tone: 'danger' },
+  MERGE_TABLE: { icon: 'users', tone: 'info' },
+  SPLIT_TABLE: { icon: 'users', tone: 'info' },
 }
 
 const inTab = (r: CashierRequest, tab: Tab, now: number, olderShown: boolean) => {
@@ -34,6 +38,7 @@ const inTab = (r: CashierRequest, tab: Tab, now: number, olderShown: boolean) =>
 
 /** One-line summary of what is asked, e.g. "Giảm 15% · 151.050đ". */
 function headline(data: CashierData, r: CashierRequest) {
+  if (isTableChange(r)) return describeTableChange(data, r)
   if (r.type === 'DISCOUNT' && r.discount) {
     return `Giảm ${r.discount.mode === 'PERCENT' ? `${r.discount.value}% · ` : ''}${formatVnd(r.discount.amount)}`
   }
@@ -110,7 +115,8 @@ export default function CashierRequestsPage({ selectedId }: { selectedId: string
                     <span className="c-item-card-main">
                       <span className="c-item-card-title">{headline(data, r)}</span>
                       <span className="c-item-card-sub">
-                        Bàn {tableOf(r.billId)} · {REQUEST_TYPE_LABEL[r.type]} ·{' '}
+                        {isTableChange(r) ? '' : `Bàn ${tableOf(r.billId)} · `}
+                        {REQUEST_TYPE_LABEL[r.type]} · {staffName(data, r.requestedBy)} ·{' '}
                         {ago(minutesBetween(r.requestedAt, now))}
                       </span>
                     </span>
@@ -161,6 +167,30 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
   const view = billView(data, r.billId)
   const look = TYPE_LOOK[r.type]
   const decided = r.status === 'APPROVED' || r.status === 'REJECTED'
+  const tableChange = isTableChange(r)
+  const [rejecting, setRejecting] = useState(false)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const deciding = isPending(`request:${r.id}`)
+  const canDecide = tableChange && r.status === 'PENDING' && r.requestedBy !== user.id
+
+  const decide = async (approve: boolean) => {
+    if (deciding) return
+    const outcome = await run(
+      {
+        type: 'decide-table-change',
+        requestId: r.id,
+        approve,
+        reason: approve ? '' : reason.trim(),
+      },
+      [`request:${r.id}`],
+    )
+    if (!outcome) return
+    if (!outcome.ok) return setError(outcome.error)
+    setRejecting(false)
+    setReason('')
+    setError('')
+  }
 
   return (
     <div className="c-detail-pane">
@@ -230,13 +260,25 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
         </li>
         {r.status === 'PENDING' && (
           <li className="c-tl c-tl--current">
-            <b>Chờ Quản lý duyệt</b>
-            <span>Thu ngân không tự duyệt yêu cầu của mình.</span>
+            <b>{tableChange ? 'Chờ duyệt' : 'Chờ Quản lý duyệt'}</b>
+            <span>
+              {tableChange
+                ? 'Thu ngân hoặc Quản lý duyệt, không tự duyệt yêu cầu của mình.'
+                : 'Thu ngân không tự duyệt yêu cầu của mình.'}
+            </span>
           </li>
         )}
         {decided && (
           <li className={r.status === 'APPROVED' ? 'c-tl c-tl--done' : 'c-tl c-tl--rejected'}>
-            <b>{r.status === 'APPROVED' ? 'Quản lý đã duyệt' : 'Quản lý từ chối'}</b>
+            <b>
+              {r.status === 'APPROVED'
+                ? tableChange
+                  ? 'Đã duyệt'
+                  : 'Quản lý đã duyệt'
+                : tableChange
+                  ? 'Đã từ chối'
+                  : 'Quản lý từ chối'}
+            </b>
             <span>
               {staffName(data, r.decidedBy)} · {r.decidedAt ? formatTime(r.decidedAt) : ''}
             </span>
@@ -253,7 +295,38 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
         )}
       </ol>
 
+      {error && (
+        <Alert tone="danger" icon="alert">
+          {error}
+        </Alert>
+      )}
+
       <div className="c-detail-actions">
+        {canDecide && (
+          <>
+            <button
+              type="button"
+              className="k-btn k-btn--primary"
+              disabled={deciding}
+              aria-busy={deciding}
+              onClick={() => void decide(true)}
+            >
+              <Icon name="check" />
+              Duyệt
+            </button>
+            <button
+              type="button"
+              className="k-btn k-btn--danger"
+              disabled={deciding}
+              onClick={() => {
+                setError('')
+                setRejecting(true)
+              }}
+            >
+              Từ chối
+            </button>
+          </>
+        )}
         {view && (
           <Link to={cashierPaths.posBill(view.bill.id)} className="k-btn">
             <Icon name="receipt" />
@@ -274,6 +347,46 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
           </button>
         )}
       </div>
+      {rejecting && (
+        <Dialog
+          title="Từ chối yêu cầu"
+          onClose={() => setRejecting(false)}
+          onSubmit={() => void decide(false)}
+          footer={
+            <>
+              <button type="button" className="k-btn" onClick={() => setRejecting(false)}>
+                Quay lại
+              </button>
+              <button
+                type="submit"
+                className="k-btn k-btn--danger"
+                disabled={deciding || reason.trim().length < REASON_MIN_LENGTH}
+              >
+                Từ chối
+              </button>
+            </>
+          }
+        >
+          <label className="k-field">
+            <span className="k-label">Lý do từ chối</span>
+            <textarea
+              className="k-input"
+              required
+              minLength={REASON_MIN_LENGTH}
+              maxLength={200}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              aria-describedby="reject-reason-hint"
+            />
+            <ReasonHint id="reject-reason-hint" value={reason} />
+          </label>
+          {error && (
+            <Alert tone="danger" icon="alert">
+              {error}
+            </Alert>
+          )}
+        </Dialog>
+      )}
     </div>
   )
 }

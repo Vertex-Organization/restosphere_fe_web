@@ -177,7 +177,8 @@ export interface Payment {
   voidRequestId?: string
 }
 
-export type RequestType = 'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID'
+export type RequestType =
+  'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID' | 'MERGE_TABLE' | 'SPLIT_TABLE'
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 
 export interface CashierRequest {
@@ -187,7 +188,7 @@ export interface CashierRequest {
   status: RequestStatus
   billId: string
   /** What the request acts on; same shape as the manager's Approval. */
-  targetType: 'BILL' | 'PAYMENT' | 'ORDER_ITEM'
+  targetType: 'BILL' | 'PAYMENT' | 'ORDER_ITEM' | 'TABLE_SESSION'
   targetId: string
   /** Amount in đồng the request affects (the manager's limit is compared against it). */
   amount: number
@@ -197,6 +198,8 @@ export interface CashierRequest {
   itemId?: string
   /** DISCOUNT */
   discount?: { mode: DiscountMode; value: number; amount: number }
+  /** MERGE_TABLE / SPLIT_TABLE: JSON detail of the change. */
+  payload?: string
   reason: string
   requestedBy: string
   requestedAt: string
@@ -235,6 +238,8 @@ export type CashierNotificationKind =
   | 'TRANSFER_RECEIVED'
   | 'TRANSFER_FAILED'
   | 'REQUEST_DECIDED'
+  | 'TABLE_CHANGE_REQUEST'
+  | 'TABLE_CHANGE_DECIDED'
 
 export interface CashierNotification {
   id: string
@@ -342,6 +347,7 @@ export type CashierCommand =
       phone?: string
     }
   | { type: 'withdraw-request'; requestId: string }
+  | { type: 'decide-table-change'; requestId: string; approve: boolean; reason: string }
   | { type: 'return-payment-request'; billId: string; billVersion: number; reason: string }
   | {
       type: 'pay-cash'

@@ -190,7 +190,14 @@ const toEmployee = ({
 type Nullable<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: T[P] | null }
 type ApprovalDto = Nullable<
   Approval,
-  'billId' | 'paymentId' | 'itemId' | 'menuStatus' | 'decidedBy' | 'decidedAt' | 'decisionNote'
+  | 'billId'
+  | 'paymentId'
+  | 'itemId'
+  | 'menuStatus'
+  | 'payload'
+  | 'decidedBy'
+  | 'decidedAt'
+  | 'decisionNote'
 > & { targetLabel: string }
 
 const toApproval = ({
@@ -198,6 +205,7 @@ const toApproval = ({
   paymentId,
   itemId,
   menuStatus,
+  payload,
   decidedBy,
   decidedAt,
   decisionNote,
@@ -210,6 +218,7 @@ const toApproval = ({
   paymentId: paymentId ?? undefined,
   itemId: itemId ?? undefined,
   menuStatus: menuStatus ?? undefined,
+  payload: payload ?? undefined,
   decidedBy: decidedBy ?? undefined,
   decidedAt: decidedAt ?? undefined,
   decisionNote: decisionNote ?? undefined,
@@ -353,6 +362,8 @@ const NOTIFICATION_PAGE: Record<string, [ManagerPage, boolean]> = {
   APPROVAL: ['approvals', true],
   MENU_REQUEST: ['approvals', true],
   REQUEST_WITHDRAWN: ['approvals', true],
+  TABLE_CHANGE_REQUEST: ['approvals', true],
+  TABLE_CHANGE_DECIDED: ['approvals', true],
   ORDER: ['orders', false],
   CASHIER_SHIFT_CLOSED: ['reports', false],
 }

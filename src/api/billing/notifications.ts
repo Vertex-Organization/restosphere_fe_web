@@ -10,6 +10,8 @@ const SHORT_KIND_LABEL: Record<string, string> = {
   TRANSFER_RECEIVED: 'Đã nhận CK',
   TRANSFER_FAILED: 'CK lỗi',
   REQUEST_DECIDED: 'Kết quả',
+  TABLE_CHANGE_REQUEST: 'Ghép/tách bàn',
+  TABLE_CHANGE_DECIDED: 'Kết quả',
 }
 
 export function cashierKindShort(kind: string) {

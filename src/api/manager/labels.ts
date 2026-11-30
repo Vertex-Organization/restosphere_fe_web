@@ -68,6 +68,8 @@ export const APPROVAL_TYPE: Record<string, string> = {
   PAYMENT_VOID: 'Hủy thanh toán',
   RESERVATION: 'Đặt bàn đặc biệt',
   MENU_STATUS: 'Trạng thái món',
+  MERGE_TABLE: 'Ghép bàn',
+  SPLIT_TABLE: 'Tách bàn',
 }
 export const optionsOf = (items: { id: string; name: string }[]) =>
   items.map((i) => ({ value: i.id, label: i.name }))

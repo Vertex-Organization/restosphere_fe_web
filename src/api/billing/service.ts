@@ -128,6 +128,7 @@ interface RequestDto {
   billId?: string | null
   targetType: string
   targetId: string
+  payload?: string | null
   amount?: number | null
   paymentId?: string | null
   itemId?: string | null
@@ -179,7 +180,13 @@ interface MeDto {
   discountLimitPercent: number
 }
 
-const REQUEST_TYPES: RequestType[] = ['DISCOUNT', 'BILL_ADJUSTMENT', 'PAYMENT_VOID']
+const REQUEST_TYPES: RequestType[] = [
+  'DISCOUNT',
+  'BILL_ADJUSTMENT',
+  'PAYMENT_VOID',
+  'MERGE_TABLE',
+  'SPLIT_TABLE',
+]
 const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'VOIDED']
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'PAYOS', 'MANUAL_TRANSFER']
 const REQUEST_STATUSES: RequestStatus[] = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN']
@@ -243,19 +250,25 @@ function toPayment(dto: PaymentDto): Payment {
 function toRequest(dto: RequestDto): CashierRequest | null {
   const type = REQUEST_TYPES.find((value) => value === dto.type)
   const status = REQUEST_STATUSES.find((value) => value === dto.status)
-  if (!type || !status || !dto.billId) return null
+  const tableChange = type === 'MERGE_TABLE' || type === 'SPLIT_TABLE'
+  if (!type || !status || (!dto.billId && !tableChange)) return null
   return {
     id: dto.id,
     code: dto.code,
     type,
     status,
-    billId: dto.billId,
+    billId: dto.billId ?? '',
     targetType:
-      dto.targetType === 'PAYMENT' || dto.targetType === 'ORDER_ITEM' ? dto.targetType : 'BILL',
+      dto.targetType === 'PAYMENT' ||
+      dto.targetType === 'ORDER_ITEM' ||
+      dto.targetType === 'TABLE_SESSION'
+        ? dto.targetType
+        : 'BILL',
     targetId: dto.targetId,
     amount: dto.amount ?? 0,
     ...(dto.paymentId ? { paymentId: dto.paymentId } : {}),
     ...(dto.itemId ? { itemId: dto.itemId } : {}),
+    ...(dto.payload ? { payload: dto.payload } : {}),
     ...(dto.discount ? { discount: { ...dto.discount, mode: mode(dto.discount.mode) } } : {}),
     reason: dto.reason ?? '',
     requestedBy: dto.requestedBy,
@@ -386,6 +399,14 @@ export const cashierService: CashierService = {
         await post(`cashier/requests/${id(command.requestId)}/withdraw`)
         ref = command.requestId
         summary = 'Đã rút yêu cầu'
+        break
+      case 'decide-table-change':
+        await post(`cashier/requests/${id(command.requestId)}/decision`, {
+          approve: command.approve,
+          ...(command.reason ? { reason: command.reason } : {}),
+        })
+        ref = command.requestId
+        summary = command.approve ? 'Đã duyệt yêu cầu' : 'Đã từ chối yêu cầu'
         break
       case 'return-payment-request':
         await post(`cashier/bills/${id(command.billId)}/return-payment-request`, {
