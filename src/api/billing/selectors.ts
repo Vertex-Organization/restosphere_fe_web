@@ -15,6 +15,7 @@ import type {
   ScheduledShift,
   TableSession,
 } from './types'
+import { countUnread } from './unread'
 
 export function hasPermission(
   user: CashierStaff | null | undefined,
@@ -249,6 +250,7 @@ export interface PosRow {
   total: number
   remaining: number
   hasDeposit: boolean
+  hasDiscount: boolean
   transferPending: boolean
   transferFailed: boolean
   requestPending: boolean
@@ -293,6 +295,7 @@ export function posRows(data: CashierData, now: number): PosRow[] {
       total: bill.totals.total,
       remaining: view.remaining,
       hasDeposit: (bill.deposit ?? 0) > 0,
+      hasDiscount: !!bill.discount,
       transferPending: !!view.pending,
       transferFailed: !!view.failed,
       requestPending: !!view.blockingRequest,
@@ -416,7 +419,7 @@ export function shiftSummary(data: CashierData, shift: CashierShift): ShiftSumma
 }
 
 export function unreadCount(data: CashierData, userId: string) {
-  return data.notifications.filter((n) => !n.readBy.includes(userId)).length
+  return countUnread(data.notifications, userId)
 }
 
 export function pendingRequestCount(data: CashierData) {

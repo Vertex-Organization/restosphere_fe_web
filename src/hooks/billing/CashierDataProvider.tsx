@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cashierService } from '../../api/billing/service'
+import { markNotificationsRead } from '../../api/billing/unread'
 import { isPollDue, POLL_VISIBLE_MS } from '../../api/kitchen/polling'
 import { ApiError } from '../../api/client'
 import {
@@ -109,6 +110,16 @@ export function CashierDataProvider({
       if (keys.some((key) => pendingRef.current.has(key))) return null
       keys.forEach((key) => pendingRef.current.add(key))
       setPending(new Set(pendingRef.current))
+      if (command.type === 'read-notifications') {
+        setData((current) =>
+          current
+            ? {
+                ...current,
+                notifications: markNotificationsRead(current.notifications, user.id, command.ids),
+              }
+            : current,
+        )
+      }
       try {
         const result = await cashierService.execute(user, command)
         accept(result.data)
@@ -122,6 +133,7 @@ export function CashierDataProvider({
             : error instanceof CashierError && error.code === 'NETWORK'
         const text = messageOf(error)
         setFeedback({ id: ++feedbackId.current, tone: 'error', text, network })
+        if (command.type === 'read-notifications') void refresh()
         if (
           (error instanceof ApiError && [404, 409].includes(error.status)) ||
           (error instanceof CashierError &&

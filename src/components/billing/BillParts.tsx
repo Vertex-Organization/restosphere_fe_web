@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { ITEM_STATUS_LABEL } from '../../api/billing/labels'
 import { formatAmount, formatVnd, isBillable, lineTotal } from '../../api/billing/money'
 import type { BillView } from '../../api/billing/selectors'
-import type { Bill, BillingConfig, MenuEntry } from '../../api/billing/types'
+import type { Bill, BillDiscount, BillingConfig, MenuEntry } from '../../api/billing/types'
 import { formatTime } from '../kitchen/format'
 import { DishThumb } from './ui'
 
@@ -78,6 +78,13 @@ export function BillLines({
 
 const rate = (basisPoints: number) => `${basisPoints / 100}%`
 
+function discountLabel(discount?: BillDiscount) {
+  if (!discount) return 'Giảm giá'
+  const percent = discount.mode === 'PERCENT' ? `${discount.value}%` : ''
+  if (discount.code) return `Giảm giá · ${discount.code}${percent ? ` (${percent})` : ''}`
+  return `Giảm giá${percent ? ` ${percent}` : ''}`
+}
+
 /** Subtotal and adjustments. Charges the restaurant has not configured are not shown. */
 export function BillTotals({
   bill,
@@ -102,8 +109,8 @@ export function BillTotals({
       </div>
       <div className={d ? 'c-totals-discount' : 'c-totals-muted'}>
         <dt title={d ? `${d.reason}${d.requestId ? ' · Quản lý đã duyệt' : ''}` : undefined}>
-          Giảm giá{d?.mode === 'PERCENT' ? ` ${d.value}%` : ''}
-          {discountAction}
+          <span className="c-totals-label">{discountLabel(d)}</span>
+          {d && discountAction}
         </dt>
         <dd>{t.discount ? `−${formatVnd(t.discount)}` : '0đ'}</dd>
       </div>

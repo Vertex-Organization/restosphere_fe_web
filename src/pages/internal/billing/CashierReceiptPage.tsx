@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { METHOD_LABEL } from '../../../api/billing/labels'
 import { formatAmount, formatVnd, isBillable } from '../../../api/billing/money'
 import { billView, hasPermission, staffName } from '../../../api/billing/selectors'
+import type { PaymentMethod } from '../../../api/billing/types'
 import { Icon } from '../../../components/billing/Icon'
 import { QrCode } from '../../../components/billing/QrCode'
 import { formatDate, formatTime } from '../../../components/kitchen/format'
@@ -63,6 +64,25 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
       })
   }
   const succeeded = view.payments.filter((p) => p.status === 'SUCCEEDED')
+  const groups: {
+    method: PaymentMethod
+    amount: number
+    tendered: number
+    change: number
+    references: string[]
+  }[] = []
+  for (const p of succeeded) {
+    let group = groups.find((g) => g.method === p.method)
+    if (!group) {
+      group = { method: p.method, amount: 0, tendered: 0, change: 0, references: [] }
+      groups.push(group)
+    }
+    group.amount += p.amount
+    group.tendered += p.tendered ?? p.amount
+    group.change += p.change ?? 0
+    if (p.bankReference) group.references.push(p.bankReference)
+  }
+  const settled = groups.reduce((sum, g) => sum + g.amount, 0) + (bill.deposit ?? 0)
   const livePayos = view.payments.find((p) => p.method === 'PAYOS' && p.status === 'PENDING')
   const cashierId = succeeded.at(-1)?.createdBy ?? user.id
   const at = paid && bill.paidAt ? bill.paidAt : new Date(now).toISOString()
@@ -179,7 +199,7 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
             <dt>{paid ? 'TỔNG THANH TOÁN' : 'TỔNG CỘNG'}</dt>
             <dd>{formatVnd(t.total)}</dd>
           </div>
-          {!!bill.deposit && (
+          {!paid && !!bill.deposit && (
             <div>
               <dt>Đã cọc</dt>
               <dd>-{formatAmount(bill.deposit)}</dd>
@@ -188,34 +208,50 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
         </dl>
 
         {paid ? (
-          <dl className="c-r-pay">
-            {succeeded.map((p) => (
-              <div key={p.id} className="c-r-paygroup">
-                <div>
-                  <dt>{METHOD_LABEL[p.method]}</dt>
-                  <dd>{formatAmount(p.amount)}</dd>
-                </div>
-                {p.method === 'CASH' && (
-                  <>
-                    <div className="c-r-sub">
-                      <dt>Khách đưa</dt>
-                      <dd>{formatAmount(p.tendered ?? p.amount)}</dd>
-                    </div>
-                    <div className="c-r-sub">
-                      <dt>Tiền thừa</dt>
-                      <dd>{formatAmount(p.change ?? 0)}</dd>
-                    </div>
-                  </>
-                )}
-                {p.method !== 'CASH' && p.bankReference && (
-                  <div className="c-r-sub">
-                    <dt>Mã GD</dt>
-                    <dd>{p.bankReference}</dd>
+          <section className="c-r-paysection">
+            <p className="c-r-paytitle">THANH TOÁN</p>
+            <dl className="c-r-pay">
+              {groups.map((g) => (
+                <div key={g.method} className="c-r-paygroup">
+                  <div>
+                    <dt>{METHOD_LABEL[g.method]}</dt>
+                    <dd>{formatAmount(g.amount)}</dd>
                   </div>
-                )}
+                  {g.method === 'CASH' && (
+                    <>
+                      <div className="c-r-sub">
+                        <dt>Khách đưa</dt>
+                        <dd>{formatAmount(g.tendered)}</dd>
+                      </div>
+                      {g.change > 0 && (
+                        <div className="c-r-sub">
+                          <dt>Tiền thừa</dt>
+                          <dd>{formatAmount(g.change)}</dd>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {g.method !== 'CASH' &&
+                    g.references.map((reference) => (
+                      <div key={reference} className="c-r-sub">
+                        <dt>Mã GD</dt>
+                        <dd>{reference}</dd>
+                      </div>
+                    ))}
+                </div>
+              ))}
+              {!!bill.deposit && (
+                <div>
+                  <dt>Đã cọc</dt>
+                  <dd>{formatAmount(bill.deposit)}</dd>
+                </div>
+              )}
+              <div className="c-r-paid-total">
+                <dt>Đã thanh toán</dt>
+                <dd>{formatVnd(settled)}</dd>
               </div>
-            ))}
-          </dl>
+            </dl>
+          </section>
         ) : view.paid > 0 ? (
           <dl className="c-r-pay">
             {view.counterPaid > 0 && (

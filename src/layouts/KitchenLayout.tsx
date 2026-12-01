@@ -45,7 +45,7 @@ const NAV: NavItem[] = [
     routes: ['menu-status'],
   },
   {
-    to: kitchenPaths.notifications,
+    to: `${kitchenPaths.notifications}?view=unread`,
     label: 'Thông báo',
     short: 'Thông báo',
     icon: 'bell',
@@ -200,7 +200,7 @@ export function KitchenLayout({ route, title, fill, children }: Props) {
           <Icon name={item.icon} size={18} />
           <span className="k-nav-label">{variant === 'side' ? item.label : item.short}</span>
           {badge && (
-            <span className="k-nav-count" aria-label={`${unread} chưa đọc`}>
+            <span className="k-nav-count k-count-alert" aria-label={`${unread} chưa đọc`}>
               {unread}
             </span>
           )}
@@ -288,8 +288,9 @@ export function KitchenLayout({ route, title, fill, children }: Props) {
               </span>
             </div>
             <KitchenLink
-              to={kitchenPaths.notifications}
+              to={`${kitchenPaths.notifications}?view=unread`}
               className="k-bell"
+              aria-current={route.name === 'notifications' ? 'page' : undefined}
               aria-label={`Thông báo${unread ? `, ${unread} chưa đọc` : ''}`}
             >
               <Icon name="bell" size={18} />

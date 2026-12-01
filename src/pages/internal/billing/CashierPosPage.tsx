@@ -235,8 +235,13 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
                     <span className="c-tile-state">
                       <Icon name={look.icon} size={13} />
                       {look.text}
-                      {row.hasDeposit && <span className="c-tile-deposit">Có cọc</span>}
                     </span>
+                    {(row.hasDeposit || row.hasDiscount) && (
+                      <span className="c-tile-badges">
+                        {row.hasDeposit && <span className="c-tile-badge">Có cọc</span>}
+                        {row.hasDiscount && <span className="c-tile-badge">Đã áp mã</span>}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -403,7 +408,7 @@ function BillPanel({ billId }: { billId: string }) {
               canRemoveDiscount ? (
                 <button
                   type="button"
-                  className="c-link-btn"
+                  className="k-btn k-btn--outline c-mini-btn"
                   onClick={() => {
                     void run(
                       { type: 'remove-discount', billId: bill.id, billVersion: bill.version },
@@ -544,8 +549,9 @@ function Notices({ view }: { view: BillView }) {
         tone="warning"
         icon="hourglass"
         action={
-          <Link to={cashierPaths.request(r.id)} className="c-alert-link">
+          <Link to={cashierPaths.request(r.id)} className="k-btn k-btn--ghost c-bill-more">
             Xem
+            <Icon name="chevronRight" size={14} />
           </Link>
         }
       >

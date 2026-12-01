@@ -1008,7 +1008,7 @@
   background: transparent;
 }
 .k-notif--unread .k-notif-dot {
-  background: var(--k-text);
+  background: var(--k-danger);
 }
 .k-notif-kind,
 .k-notif-progress,

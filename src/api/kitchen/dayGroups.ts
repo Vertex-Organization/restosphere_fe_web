@@ -1,7 +1,7 @@
 export const RECENT_DAYS = 3
 export const NOTIFICATION_PAGE_SIZE = 20
 
-export type NotifyRange = 'today' | '3days'
+export type NotifyRange = 'today' | '3days' | 'all'
 export type DayGroupId = 'today' | 'yesterday' | 'earlier'
 
 export interface DayGroup<T> {
@@ -30,6 +30,7 @@ export function filterByRange<T extends { at: string }>(
   now: number,
   range: NotifyRange,
 ) {
+  if (range === 'all') return items
   const days = range === 'today' ? 1 : RECENT_DAYS
   return items.filter((item) => daysAgo(item.at, now) < days)
 }
