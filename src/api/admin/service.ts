@@ -5,21 +5,24 @@ import type {
   AdminUser,
   AuditLog,
   ClosedDay,
-  DiscountLimits,
+  ReservationRules,
   RestaurantProfile,
 } from './types'
 
+const CLOSED_DAYS = 'admin/settings/closed-days'
+
 export const adminService: AdminService = {
   async load(signal) {
-    const [users, restaurant, settings, discountLimits, closedDays, auditLogs] = await Promise.all([
-      authenticatedRequest<AdminUser[]>('admin/employees', { signal }),
-      authenticatedRequest<RestaurantProfile>('admin/restaurant', { signal }),
-      authenticatedRequest<AdminSettings>('admin/settings', { signal }),
-      authenticatedRequest<DiscountLimits>('admin/settings/discount-limits', { signal }),
-      authenticatedRequest<ClosedDay[]>('admin/settings/closed-days', { signal }),
-      adminService.auditLogs({ limit: 200 }, signal),
-    ])
-    return { users, restaurant, settings, discountLimits, closedDays, auditLogs }
+    const [users, restaurant, settings, reservationRules, closedDays, auditLogs] =
+      await Promise.all([
+        authenticatedRequest<AdminUser[]>('admin/employees', { signal }),
+        authenticatedRequest<RestaurantProfile>('admin/restaurant', { signal }),
+        authenticatedRequest<AdminSettings>('admin/settings', { signal }),
+        authenticatedRequest<ReservationRules>('admin/settings/reservation-rules', { signal }),
+        authenticatedRequest<ClosedDay[]>(CLOSED_DAYS, { signal }),
+        adminService.auditLogs({ limit: 200 }, signal),
+      ])
+    return { users, restaurant, settings, reservationRules, closedDays, auditLogs }
   },
   auditLogs(filters, signal) {
     const query = new URLSearchParams()
@@ -83,25 +86,24 @@ export const adminService: AdminService = {
       })
       return adminService.load()
     }
-    if (command.type === 'discountLimits.update') {
-      await authenticatedRequest<DiscountLimits>('admin/settings/discount-limits', {
+    if (command.type === 'reservationRules.update') {
+      await authenticatedRequest<ReservationRules>('admin/settings/reservation-rules', {
         method: 'PUT',
-        body: JSON.stringify(command.limits),
+        body: JSON.stringify(command.rules),
       })
       return adminService.load()
     }
     if (command.type === 'closedDay.create') {
-      await authenticatedRequest<ClosedDay>('admin/settings/closed-days', {
+      await authenticatedRequest<ClosedDay>(CLOSED_DAYS, {
         method: 'POST',
         body: JSON.stringify(command.closedDay),
       })
       return adminService.load()
     }
     if (command.type === 'closedDay.delete') {
-      await authenticatedRequest<void>(
-        `admin/settings/closed-days/${encodeURIComponent(command.id)}`,
-        { method: 'DELETE' },
-      )
+      await authenticatedRequest<void>(`${CLOSED_DAYS}/${encodeURIComponent(command.id)}`, {
+        method: 'DELETE',
+      })
       return adminService.load()
     }
     // Compile error here means a new AdminCommand was added without a handler.

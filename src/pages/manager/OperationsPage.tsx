@@ -1,5 +1,5 @@
 import { businessDay, dayAt, minutes, time } from '../../api/manager/dates'
-import { DEPARTMENT, incidentTitle } from '../../api/manager/labels'
+import { DEPARTMENT } from '../../api/manager/labels'
 import {
   dashboard,
   orderCode,
@@ -55,14 +55,6 @@ export default function OperationsPage() {
       icon: 'clock' as const,
       tone: 'danger' as const,
     })),
-    ...s.incidents.map((incident) => ({
-      id: incident.id,
-      title: incidentTitle(incident),
-      meta: `${incident.code} · ${incident.status === 'OPEN' ? 'Chưa tiếp nhận' : 'Đang xử lý'}`,
-      path: managerPath('incidents', incident.id),
-      icon: 'alert' as const,
-      tone: incident.severity === 'HIGH' ? ('danger' as const) : ('warning' as const),
-    })),
     ...paymentRequests.map((session) => ({
       id: session.id,
       title: `Bàn ${tableCode(d, session.tableId)} yêu cầu thanh toán`,
@@ -83,10 +75,7 @@ export default function OperationsPage() {
       })),
   ]
 
-  const immediateCount =
-    s.lateOrders.length +
-    s.incidents.filter((incident) => incident.severity === 'HIGH').length +
-    failedPayments.length
+  const immediateCount = s.lateOrders.length + failedPayments.length
   const todayPayments = d.payments.filter((payment) => businessDay(payment.at) === today)
   const currentShift = d.shifts.find(
     (shift) =>
@@ -227,8 +216,8 @@ export default function OperationsPage() {
           </strong>
           <p>
             {immediateCount
-              ? 'Đơn chậm, sự cố mức cao hoặc giao dịch thất bại đang được đưa lên đầu hàng đợi.'
-              : 'Luồng phục vụ hiện không có đơn chậm, sự cố mức cao hay giao dịch thất bại.'}
+              ? 'Đơn chậm hoặc giao dịch thất bại đang được đưa lên đầu hàng đợi.'
+              : 'Luồng phục vụ hiện không có đơn chậm hay giao dịch thất bại.'}
           </p>
         </div>
         <a href="#priority-queue">

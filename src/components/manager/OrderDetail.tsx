@@ -54,10 +54,7 @@ export function OrderDetail({
           </p>
         ))}
       </div>
-      <p className="m-note">
-        Yêu cầu hủy hoặc sửa món được xử lý qua phê duyệt. Giá trong đơn được giữ theo thời điểm gọi
-        món.
-      </p>
+      <p className="m-note">Giá trong đơn được giữ theo thời điểm gọi món.</p>
     </DetailDialog>
   )
 }

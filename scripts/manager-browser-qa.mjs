@@ -208,7 +208,6 @@ try {
     'menu/categories',
     'approvals',
     'reports',
-    'incidents',
     'notifications',
     'profile',
   ]
@@ -240,33 +239,17 @@ try {
     'reservation moved',
   )
   report.flows.push('Reservation reassignment and audit through real form')
-  await goto('/staff/manager/approvals?id=PD-021')
-  await until('!!document.querySelector("dialog[open]")', 'approval detail')
-  const current = await state()
-  // A dedicated profile keeps test writes separate from the user's browser.
-  if (current.approvals.find((a) => a.id === 'PD-021').status === 'PENDING') {
-    await click('Xử lý yêu cầu')
-    await field('Lý do xử lý', 'Đã kiểm tra với bộ phận thu ngân')
-    await click('Lưu quyết định')
-    await until(
-      `JSON.parse(localStorage.getItem('restosphere.manager.data.v1')).approvals.find(a=>a.id==='PD-021').status==='APPROVED'`,
-      'approval persisted',
-    )
-    report.flows.push('Approve a request through the form; audit saved')
-  }
-  await goto('/staff/manager/approvals?id=PD-022')
-  await until('!!document.querySelector("dialog[open]")', 'reject detail')
-  if ((await state()).approvals.find((a) => a.id === 'PD-022').status === 'PENDING') {
-    await click('Xử lý yêu cầu')
-    await field('Quyết định', 'REJECTED')
-    await field('Lý do xử lý', 'Món đã vào chế biến, không đủ điều kiện hủy')
-    await click('Lưu quyết định')
-    await until(
-      `JSON.parse(localStorage.getItem('restosphere.manager.data.v1')).approvals.find(a=>a.id==='PD-022').status==='REJECTED'`,
-      'rejection persisted',
-    )
-    report.flows.push('Reject a request with a reason')
-  }
+  await goto('/staff/manager/approvals')
+  await until('!!document.querySelector(".c-item-card .k-btn--danger")', 'table-change request')
+  await ev('document.querySelector(".c-item-card .k-btn--danger").click()')
+  await until('!!document.querySelector("dialog[open] textarea")', 'reject dialog')
+  await ev('document.querySelector("dialog[open] button[type=submit]").click()')
+  await until(
+    'document.querySelector("dialog[open] [role=alert]")?.textContent.includes("Nhập lý do từ chối.")',
+    'reject reason required',
+  )
+  await ev('document.querySelector("dialog[open] .k-btn--ghost").click()')
+  report.flows.push('Reject dialog requires a reason before sending')
   await goto('/staff/manager/menu')
   await click('Thêm món ăn')
   await field('Mã món', 'QA-MON')
@@ -334,21 +317,6 @@ try {
     'valid shift create',
   )
   report.flows.push('Create a valid non-overlapping shift')
-  await goto('/staff/manager/incidents?id=SC-008')
-  await until('!!document.querySelector("dialog[open]")', 'incident')
-  if ((await state()).incidents.find((i) => i.id === 'SC-008').status !== 'RESOLVED') {
-    const before = (await state()).orders
-    await click('Cập nhật xử lý')
-    await field('Tiến độ xử lý', 'RESOLVED')
-    await field('Ghi chú xử lý', 'Đã bổ sung nguyên liệu và kiểm tra với bếp')
-    await click('Lưu thay đổi')
-    await until(
-      `JSON.parse(localStorage.getItem('restosphere.manager.data.v1')).incidents.find(i=>i.id==='SC-008').status==='RESOLVED'`,
-      'incident resolved',
-    )
-    assert.deepEqual((await state()).orders, before)
-    report.flows.push('Resolve incident without changing orders')
-  }
   await goto('/staff/manager/notifications')
   if ((await state()).notifications.some((n) => !n.readBy.includes('NV001')))
     await click('Đánh dấu tất cả đã đọc')

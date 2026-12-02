@@ -75,7 +75,15 @@ export default function ReportsPage() {
   const report = current?.report ?? null
   const loadError = current?.error ?? ''
   const loading = !invalid && (result?.filter !== filter || result.paymentsKey !== paymentsKey)
-  const s = report?.summary ?? { revenue: 0, payments: 0, bills: 0, averageBill: 0, guests: 0 }
+  const s = report?.summary ?? {
+    revenue: 0,
+    payments: 0,
+    bills: 0,
+    averageBill: 0,
+    guests: 0,
+    forfeitedDeposits: 0,
+    forfeitedDepositCount: 0,
+  }
   const op = report?.operations ?? {
     paidGuests: 0,
     reservations: 0,
@@ -219,6 +227,12 @@ export default function ReportsPage() {
                 },
                 { label: 'Giá trị hóa đơn trung bình', value: money(s.averageBill), icon: 'list' },
                 { label: 'Lượt khách đã thanh toán', value: s.guests, icon: 'users' },
+                {
+                  label: 'Cọc bị giữ',
+                  value: money(s.forfeitedDeposits),
+                  hint: `từ ${s.forfeitedDepositCount} lịch hủy/không đến. Không cộng vào doanh thu.`,
+                  icon: 'cash',
+                },
               ]}
             />
             {tab === 'revenue' ? (

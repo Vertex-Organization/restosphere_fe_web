@@ -1,12 +1,11 @@
 import { authenticatedRequest } from '../auth'
+import { list as listTableChanges } from '../tableChanges'
 import { managerPath, type ManagerPage } from '../../routes/managerRouter'
 import { businessDay } from './dates'
 import type {
-  Approval,
   Area,
   AuditEvent,
   Employee,
-  Incident,
   ManagerCommand,
   ManagerData,
   ManagerNotification,
@@ -32,7 +31,6 @@ interface MeDto {
   role: string
   position: string
   permissions: string[]
-  approvalLimit: number | string
 }
 interface SessionDto {
   id: string
@@ -63,11 +61,10 @@ interface ActivityDto {
 }
 export type Activity = AuditEvent & { actorName?: string }
 
-const toMe = ({ role, permissions, approvalLimit, ...rest }: MeDto): ManagerUser => ({
+const toMe = ({ role, permissions, ...rest }: MeDto): ManagerUser => ({
   ...rest,
   role: role as ManagerUser['role'],
   permissions: permissions as Permission[],
-  approvalLimit: Number(approvalLimit),
 })
 const toSession = ({
   id,
@@ -188,87 +185,6 @@ const toEmployee = ({
   areaId,
   areaName,
 })
-type Nullable<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: T[P] | null }
-type ApprovalDto = Nullable<
-  Approval,
-  'billId' | 'paymentId' | 'itemId' | 'menuStatus' | 'decidedBy' | 'decidedAt' | 'decisionNote'
-> & { targetLabel: string }
-
-const toApproval = ({
-  billId,
-  paymentId,
-  itemId,
-  menuStatus,
-  decidedBy,
-  decidedAt,
-  decisionNote,
-  amount,
-  ...rest
-}: ApprovalDto): Approval => ({
-  ...rest,
-  amount: Number(amount ?? 0),
-  billId: billId ?? undefined,
-  paymentId: paymentId ?? undefined,
-  itemId: itemId ?? undefined,
-  menuStatus: menuStatus ?? undefined,
-  decidedBy: decidedBy ?? undefined,
-  decidedAt: decidedAt ?? undefined,
-  decisionNote: decisionNote ?? undefined,
-})
-interface IncidentDto {
-  id: string
-  code: string
-  type: Incident['type']
-  severity: Incident['severity'] | 'CRITICAL'
-  status: Incident['status'] | 'CLOSED'
-  title: string
-  description: string
-  orderId: string | null
-  itemId: string | null
-  orderLabel: string | null
-  itemName: string | null
-  reporterId: string
-  reporterName: string
-  assigneeId: string | null
-  assigneeName: string | null
-  at: string
-  response: { by: string | null; at: string; text: string } | null
-}
-
-// The UI knows 3 severities and 3 statuses: CRITICAL shows as HIGH, CLOSED as RESOLVED. Names come from employeeName().
-const toIncident = ({
-  id,
-  code,
-  type,
-  title,
-  description,
-  reporterId,
-  at,
-  severity,
-  status,
-  orderId,
-  itemId,
-  orderLabel,
-  itemName,
-  assigneeId,
-  response,
-}: IncidentDto): Incident => ({
-  id,
-  code,
-  type,
-  title,
-  description,
-  reporterId,
-  at,
-  severity: severity === 'CRITICAL' ? 'HIGH' : severity,
-  status: status === 'CLOSED' ? 'RESOLVED' : status,
-  orderId: orderId ?? undefined,
-  itemId: itemId ?? undefined,
-  orderLabel: orderLabel ?? undefined,
-  itemName: itemName ?? undefined,
-  assigneeId: assigneeId ?? undefined,
-  response: response ? { ...response, by: response.by ?? '' } : undefined,
-})
 interface OrderItemDto {
   id: string
   menuItemId: string
@@ -351,10 +267,7 @@ interface NotificationDto {
 
 // Detail page per kind; ORDER and CASHIER_SHIFT_CLOSED have no per-item page, unknown kinds have none at all.
 const NOTIFICATION_PAGE: Record<string, [ManagerPage, boolean]> = {
-  INCIDENT: ['incidents', true],
-  APPROVAL: ['approvals', true],
-  MENU_REQUEST: ['approvals', true],
-  REQUEST_WITHDRAWN: ['approvals', true],
+  TABLE_CHANGE_REQUESTED: ['approvals', true],
   ORDER: ['orders', false],
   CASHIER_SHIFT_CLOSED: ['reports', false],
 }
@@ -440,7 +353,15 @@ type Num = number | string
 interface ReportDto {
   from: string
   to: string
-  summary: { revenue: Num; payments: Num; bills: Num; averageBill: Num; guests: Num }
+  summary: {
+    revenue: Num
+    payments: Num
+    bills: Num
+    averageBill: Num
+    guests: Num
+    forfeitedDeposits?: Num
+    forfeitedDepositCount?: Num
+  }
   daily: { day: string; payments: Num; revenue: Num }[]
   dishes: { name: string; quantity: Num; revenue: Num }[]
   operations: { paidGuests: Num; reservations: Num; arrived: Num; cancelledOrNoShow: Num }
@@ -462,6 +383,8 @@ const toReport = ({
     bills: Number(s.bills),
     averageBill: Number(s.averageBill),
     guests: Number(s.guests),
+    forfeitedDeposits: Number(s.forfeitedDeposits ?? 0),
+    forfeitedDepositCount: Number(s.forfeitedDepositCount ?? 0),
   },
   daily: daily.map((r) => ({
     day: r.day,
@@ -520,8 +443,7 @@ export const managerService = {
       reservations,
       employees,
       shifts,
-      approvals,
-      incidents,
+      tableChanges,
       notifications,
       orders,
     ] = await Promise.all([
@@ -536,8 +458,7 @@ export const managerService = {
       authenticatedRequest<ReservationDto[]>('manager/reservations'),
       authenticatedRequest<EmployeeDto[]>('manager/employees'),
       authenticatedRequest<Shift[]>('manager/shifts'),
-      authenticatedRequest<ApprovalDto[]>('manager/approvals'),
-      authenticatedRequest<IncidentDto[]>('manager/incidents'),
+      listTableChanges(),
       authenticatedRequest<NotificationDto[]>('manager/notifications'),
       authenticatedRequest<OrderDto[]>('manager/orders'),
     ])
@@ -558,8 +479,7 @@ export const managerService = {
       reservations: reservations.map(toReservation),
       employees: employees.map(toEmployee),
       shifts,
-      approvals: approvals.map(toApproval),
-      incidents: incidents.map(toIncident),
+      tableChanges,
       notifications: notifications.map(toNotification),
       orders: orders.map(toOrder),
     }
@@ -609,16 +529,6 @@ export const managerService = {
       )
       return managerService.load()
     }
-    if (command.type === 'approval.decide') {
-      await authenticatedRequest<ApprovalDto>(
-        `manager/approvals/${encodeURIComponent(command.id)}/decision`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ approve: command.approve, reason: command.reason }),
-        },
-      )
-      return managerService.load()
-    }
     if (command.type === 'shift.save') {
       const { id, name, date, start, end, minimum, employeeIds } = command.shift
       await authenticatedRequest<Shift>(
@@ -662,20 +572,6 @@ export const managerService = {
       await authenticatedRequest<void>(`menu/items/${encodeURIComponent(command.id)}`, {
         method: 'DELETE',
       })
-      return managerService.load()
-    }
-    if (command.type === 'incident.update') {
-      await authenticatedRequest<IncidentDto>(
-        `manager/incidents/${encodeURIComponent(command.id)}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({
-            assigneeId: command.assigneeId || null,
-            status: command.status,
-            reply: (command.reply ?? command.note)?.trim() || null,
-          }),
-        },
-      )
       return managerService.load()
     }
     if (command.type === 'notification.read') {

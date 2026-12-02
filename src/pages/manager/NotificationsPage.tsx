@@ -77,17 +77,11 @@ export default function NotificationsPage() {
             {rows.map((n) => (
               <div
                 key={n.id}
-                className={`m-notification ${n.kind === 'INCIDENT' ? 'is-incident' : ''} ${n.readBy.includes(user.id) ? '' : 'is-unread'}`}
+                className={`m-notification ${n.readBy.includes(user.id) ? '' : 'is-unread'}`}
               >
                 <span className="m-notification-icon">
                   <Icon
-                    name={
-                      n.kind === 'INCIDENT'
-                        ? 'alert'
-                        : n.kind === 'APPROVAL' || n.kind === 'MENU_REQUEST'
-                          ? 'checkCircle'
-                          : 'clock'
-                    }
+                    name={n.kind === 'TABLE_CHANGE_REQUESTED' ? 'checkCircle' : 'clock'}
                     size={19}
                   />
                 </span>

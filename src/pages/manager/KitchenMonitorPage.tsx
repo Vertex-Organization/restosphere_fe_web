@@ -3,11 +3,9 @@ import { minutes, time } from '../../api/manager/dates'
 import { employeeName, orderCode, tableForOrder } from '../../api/manager/selectors'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { useNow } from '../../hooks/kitchen/useNow'
-import { managerPath } from '../../routes/managerRouter'
 import {
   DataTable,
   Filter,
-  Link,
   Metrics,
   PageHeading,
   Panel,
@@ -41,11 +39,6 @@ export default function KitchenMonitorPage() {
       <PageHeading
         title="Giám sát bếp"
         description="Theo dõi tiến độ món và thời gian chờ. Trạng thái do bếp và phục vụ cập nhật."
-        actions={
-          <Link className="k-btn" to={managerPath('incidents')}>
-            Xem sự cố bếp
-          </Link>
-        }
       />
       <Metrics
         items={[

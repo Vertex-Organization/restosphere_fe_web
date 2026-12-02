@@ -13,7 +13,6 @@ type SummaryPage =
   | 'menu'
   | 'categories'
   | 'approvals'
-  | 'incidents'
   | 'notifications'
 type Stat = {
   label: string
@@ -29,7 +28,6 @@ export function WorkspaceSummary({ page }: { page: SummaryPage }) {
   if (!d || !user) return null
   const today = businessDay(now)
   const reservations = d.reservations.filter((r) => businessDay(r.at) === today)
-  const openIncidents = d.incidents.filter((i) => i.status !== 'RESOLVED')
   const shifts = d.shifts.filter((s) => s.date === today)
   const stats: Record<SummaryPage, Stat[]> = {
     reservations: [
@@ -145,47 +143,26 @@ export function WorkspaceSummary({ page }: { page: SummaryPage }) {
     ],
     approvals: [
       {
-        label: 'Chờ phê duyệt',
-        value: d.approvals.filter((a) => a.status === 'PENDING').length,
+        label: 'Chờ duyệt',
+        value: d.tableChanges.filter((a) => a.status === 'PENDING').length,
         icon: 'clock',
         tone: 'warning',
       },
       {
-        label: 'Đã phê duyệt',
-        value: d.approvals.filter((a) => a.status === 'APPROVED').length,
+        label: 'Đã duyệt',
+        value: d.tableChanges.filter((a) => a.status === 'APPROVED').length,
         icon: 'checkCircle',
         tone: 'success',
       },
       {
         label: 'Đã từ chối',
-        value: d.approvals.filter((a) => a.status === 'REJECTED').length,
+        value: d.tableChanges.filter((a) => a.status === 'REJECTED').length,
         icon: 'xCircle',
       },
       {
         label: 'Đã rút yêu cầu',
-        value: d.approvals.filter((a) => a.status === 'WITHDRAWN').length,
+        value: d.tableChanges.filter((a) => a.status === 'WITHDRAWN').length,
         icon: 'history',
-      },
-    ],
-    incidents: [
-      { label: 'Sự cố đang mở', value: openIncidents.length, icon: 'flag' },
-      {
-        label: 'Mức độ cao',
-        value: openIncidents.filter((i) => i.severity === 'HIGH').length,
-        icon: 'alert',
-        tone: 'danger',
-      },
-      {
-        label: 'Đang xử lý',
-        value: d.incidents.filter((i) => i.status === 'ACKNOWLEDGED').length,
-        icon: 'clock',
-        tone: 'warning',
-      },
-      {
-        label: 'Đã giải quyết',
-        value: d.incidents.filter((i) => i.status === 'RESOLVED').length,
-        icon: 'checkCircle',
-        tone: 'success',
       },
     ],
     notifications: [
@@ -201,11 +178,6 @@ export function WorkspaceSummary({ page }: { page: SummaryPage }) {
         value: d.notifications.filter((n) => n.readBy.includes(user.id)).length,
         icon: 'checkCircle',
         tone: 'success',
-      },
-      {
-        label: 'Thông báo sự cố',
-        value: d.notifications.filter((n) => n.kind === 'INCIDENT').length,
-        icon: 'alert',
       },
     ],
   }

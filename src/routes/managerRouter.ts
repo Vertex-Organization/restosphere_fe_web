@@ -18,7 +18,6 @@ export const managerPages = [
   'categories',
   'approvals',
   'reports',
-  'incidents',
   'notifications',
   'profile',
 ] as const

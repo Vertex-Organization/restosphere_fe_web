@@ -27,9 +27,8 @@ const NAV: {
     group: 'Quản lý',
   },
   { page: 'menu', label: 'Thực đơn', icon: 'utensils', children: ['categories'] },
-  { page: 'approvals', label: 'Phê duyệt', icon: 'checkCircle' },
+  { page: 'approvals', label: 'Yêu cầu gộp/tách bàn', icon: 'checkCircle' },
   { page: 'reports', label: 'Báo cáo', icon: 'list' },
-  { page: 'incidents', label: 'Sự cố', icon: 'flag' },
   { page: 'notifications', label: 'Thông báo', icon: 'bell', group: 'Tài khoản' },
   { page: 'profile', label: 'Cá nhân', icon: 'user' },
 ]
@@ -44,9 +43,8 @@ const MANAGER_TITLES: Record<ManagerPage, string> = {
   shifts: 'Ca làm',
   menu: 'Thực đơn',
   categories: 'Danh mục thực đơn',
-  approvals: 'Phê duyệt',
+  approvals: 'Yêu cầu gộp/tách bàn',
   reports: 'Doanh thu & báo cáo',
-  incidents: 'Sự cố',
   notifications: 'Thông báo',
   profile: 'Cá nhân',
 }
@@ -64,7 +62,7 @@ export function ManagerLayout({
   const content = useRef<HTMLElement>(null)
   const sidebar = useRef<HTMLElement>(null)
   const now = useNow()
-  const pending = data?.approvals.filter((a) => a.status === 'PENDING').length ?? 0
+  const pending = data?.tableChanges.filter((a) => a.status === 'PENDING').length ?? 0
   const unread = data?.notifications.filter((n) => !n.readBy.includes(user.id)).length ?? 0
   useEffect(() => {
     document.title = `${page === 'not-found' ? 'Không tìm thấy trang' : MANAGER_TITLES[page]} · RestoSphere Manager`

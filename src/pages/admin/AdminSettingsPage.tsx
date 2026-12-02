@@ -2,8 +2,19 @@ import { useState } from 'react'
 import { useAdminData } from '../../hooks/admin/AdminDataProvider'
 import { ApiError } from '../../api/client'
 import { QRCodeSVG } from 'qrcode.react'
-import type { AdminCommand, AdminSettings, ClosedDay, DiscountLimits } from '../../api/admin/types'
+import type { AdminCommand, AdminSettings, ClosedDay, ReservationRules } from '../../api/admin/types'
+import {
+  RULE_FIELDS,
+  RULE_LIMITS,
+  apiFieldErrors,
+  groupDepositHint,
+  rulesToForm,
+  validateReservationRules,
+  type FieldErrors,
+  type RuleField,
+} from '../../api/admin/reservationRules'
 import { buildVietQr } from '../../api/billing/vietqr'
+import { SelectMenu } from '../../components/shared/SelectMenu'
 import {
   Button,
   DataTable,
@@ -14,108 +25,87 @@ import {
 } from '../../components/admin/ui'
 
 const TWO_DECIMALS = /^\d+(\.\d{1,2})?$/
-const MAX_APPROVAL_LIMIT = 999999999999
-const vnd = new Intl.NumberFormat('vi-VN')
 
-function DiscountLimitsCard({ source }: { source: DiscountLimits }) {
+const RULE_LABELS: Record<RuleField, string> = {
+  bookingWindowDays: 'Đặt trước tối đa (ngày)',
+  depositRatePercent: 'Tỷ lệ cọc món đặt trước (%)',
+  groupGuestThreshold: 'Số khách tính là đoàn',
+  groupDepositAmount: 'Tiền cọc đoàn (đ)',
+}
+
+function errorText(reason: unknown, fallback: string) {
+  if (reason instanceof ApiError) return reason.detail || reason.message
+  return reason instanceof Error ? reason.message : fallback
+}
+
+function ReservationRulesCard({ source }: { source: ReservationRules }) {
   const { execute } = useAdminData()
-  const toForm = () => ({
-    percent: String(source.cashierDiscountPercent),
-    limit: String(source.managerApprovalLimit),
-  })
-  const [form, setForm] = useState(toForm)
+  const [form, setForm] = useState(() => rulesToForm(source))
+  const [errors, setErrors] = useState<FieldErrors<RuleField>>({})
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
-  const change = (key: keyof typeof form, value: string) => {
-    setForm((current) => ({ ...current, [key]: value }))
+  const change = (field: RuleField, value: string) => {
+    setForm((current) => ({ ...current, [field]: value }))
+    setErrors((current) => ({ ...current, [field]: undefined }))
     setMessage('')
   }
-  const percent = form.percent === '' ? NaN : Number(form.percent)
-  const limit = form.limit === '' ? NaN : Number(form.limit)
   const save = async () => {
-    if (!Number.isInteger(percent) || percent < 0 || percent > 100)
-      return setMessage('Hạn mức thu ngân là số nguyên từ 0 đến 100.')
-    if (!Number.isInteger(limit) || limit < 0 || limit > MAX_APPROVAL_LIMIT)
-      return setMessage('Hạn mức Quản lý là số nguyên từ 0 đến 999.999.999.999 đồng.')
-    setSaving(true)
+    const result = validateReservationRules(form)
+    setErrors(result.errors)
     setMessage('')
+    if (!result.rules) return
+    setSaving(true)
     try {
-      await execute({
-        type: 'discountLimits.update',
-        limits: { cashierDiscountPercent: percent, managerApprovalLimit: limit },
-      })
-      setMessage('Đã lưu hạn mức giảm giá.')
+      await execute({ type: 'reservationRules.update', rules: result.rules })
+      setMessage('Đã lưu quy định đặt bàn.')
     } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 400) setMessage('Hạn mức chưa hợp lệ.')
-      else if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403))
-        setMessage('Bạn không có quyền đổi hạn mức.')
-      else setMessage(reason instanceof Error ? reason.message : 'Không lưu được hạn mức.')
+      const fieldErrors = reason instanceof ApiError ? apiFieldErrors(reason, RULE_FIELDS) : {}
+      setErrors(fieldErrors)
+      if (!Object.keys(fieldErrors).length)
+        setMessage(errorText(reason, 'Không lưu được quy định đặt bàn.'))
     } finally {
       setSaving(false)
     }
   }
   return (
     <SectionCard
-      icon="percent"
-      title="Hạn mức giảm giá"
-      description="Áp dụng cho thu ngân và Quản lý. ADMIN không bị giới hạn khi duyệt."
+      icon="clipboard"
+      title="Quy định đặt bàn"
+      description="Cọc = số lớn hơn giữa (tạm tính món đặt trước × tỷ lệ) và tiền cọc đoàn khi đủ số khách."
       action={
-        <div className="a-page-actions">
-          <Button
-            disabled={saving}
-            onClick={() => {
-              setForm(toForm())
-              setMessage('')
-            }}
-          >
-            Hủy
-          </Button>
-          <Button tone="primary" disabled={saving} onClick={save}>
-            Lưu hạn mức
-          </Button>
-        </div>
+        <Button tone="primary" disabled={saving} onClick={save}>
+          Lưu
+        </Button>
       }
     >
-      <div className="a-setting-row">
-        <div>
-          <h3>Thu ngân tự giảm tối đa (%)</h3>
-          <p>
-            Vượt mức này thu ngân phải gửi yêu cầu để Quản lý duyệt. Đặt 0 nếu mọi mức giảm đều cần
-            duyệt.
-          </p>
+      {RULE_FIELDS.map((field) => (
+        <div className="a-setting-row" key={field}>
+          <div>
+            <h3>{RULE_LABELS[field]}</h3>
+          </div>
+          <label className="a-compact-field a-field">
+            <span className="a-sr-only">{RULE_LABELS[field]}</span>
+            <input
+              className="a-input"
+              type="number"
+              inputMode="numeric"
+              min={RULE_LIMITS[field].min}
+              max={RULE_LIMITS[field].max}
+              step={field === 'groupDepositAmount' ? 1000 : 1}
+              value={form[field]}
+              aria-invalid={Boolean(errors[field])}
+              onChange={(event) => change(field, event.target.value)}
+            />
+            {errors[field] ? (
+              <small className="a-field-error" role="alert">
+                {errors[field]}
+              </small>
+            ) : (
+              field === 'groupDepositAmount' && <small>{groupDepositHint(form[field])}</small>
+            )}
+          </label>
         </div>
-        <input
-          className="a-input"
-          type="number"
-          min={0}
-          max={100}
-          step={1}
-          aria-label="Thu ngân tự giảm tối đa (%)"
-          value={form.percent}
-          onChange={(event) => change('percent', event.target.value)}
-        />
-      </div>
-      <div className="a-setting-row">
-        <div>
-          <h3>Quản lý được duyệt tối đa (đồng / yêu cầu)</h3>
-          <p>
-            Áp dụng cho giảm giá, hủy món, điều chỉnh hóa đơn và hoàn tiền. Yêu cầu vượt mức chỉ có
-            thể bị từ chối.
-          </p>
-        </div>
-        <label className="a-compact-field a-field">
-          <span className="a-sr-only">Quản lý được duyệt tối đa (đồng / yêu cầu)</span>
-          <input
-            className="a-input"
-            type="number"
-            min={0}
-            step={1000}
-            value={form.limit}
-            onChange={(event) => change('limit', event.target.value)}
-          />
-          <small>{Number.isFinite(limit) ? `${vnd.format(limit)} ₫` : '—'}</small>
-        </label>
-      </div>
+      ))}
       {message && (
         <p className="a-inline-warning a-form-message" role="status">
           {message}
@@ -419,16 +409,18 @@ export default function AdminSettingsPage() {
             </div>
             <label className="a-compact-field">
               <span className="a-sr-only">Thời gian giữ bàn</span>
-              <select
-                className="a-select"
-                value={settings.tableHoldMinutes}
-                onChange={(event) => update('tableHoldMinutes', Number(event.target.value))}
-              >
-                <option value={10}>10 phút</option>
-                <option value={15}>15 phút</option>
-                <option value={20}>20 phút</option>
-                <option value={30}>30 phút</option>
-              </select>
+              <SelectMenu
+                value={String(settings.tableHoldMinutes)}
+                options={[
+                  { value: '10', label: '10 phút' },
+                  { value: '15', label: '15 phút' },
+                  { value: '20', label: '20 phút' },
+                  { value: '30', label: '30 phút' },
+                ]}
+                buttonLabel="Thời gian giữ bàn"
+                listLabel="Thời gian giữ bàn"
+                onChange={(next) => update('tableHoldMinutes', Number(next))}
+              />
             </label>
           </div>
           <div className="a-setting-row">
@@ -566,7 +558,7 @@ export default function AdminSettingsPage() {
           </div>
           <StaticQrPreview billing={settings.billing} />
         </SectionCard>
-        {data?.discountLimits && <DiscountLimitsCard source={data.discountLimits} />}
+        {data?.reservationRules && <ReservationRulesCard source={data.reservationRules} />}
         <SectionCard
           icon="bell"
           title="Email thông báo"
@@ -611,26 +603,26 @@ export default function AdminSettingsPage() {
               <h3>Múi giờ hệ thống</h3>
               <p>Dùng để hiển thị thời gian trong Admin Web.</p>
             </div>
-            <select
-              className="a-select"
+            <SelectMenu
               value={settings.timezone}
-              onChange={(event) => update('timezone', event.target.value)}
-            >
-              <option value="Asia/Ho_Chi_Minh">Asia/Ho_Chi_Minh</option>
-            </select>
+              options={[{ value: 'Asia/Ho_Chi_Minh', label: 'Asia/Ho_Chi_Minh' }]}
+              buttonLabel="Múi giờ hệ thống"
+              listLabel="Múi giờ hệ thống"
+              onChange={(next) => update('timezone', next)}
+            />
           </div>
           <div className="a-setting-row">
             <div>
               <h3>Đơn vị tiền tệ</h3>
               <p>Đồng bộ với dữ liệu thanh toán khi Backend hỗ trợ cấu hình chung.</p>
             </div>
-            <select
-              className="a-select"
+            <SelectMenu
               value={settings.currency}
-              onChange={(event) => update('currency', event.target.value)}
-            >
-              <option value="VND">VND</option>
-            </select>
+              options={[{ value: 'VND', label: 'VND' }]}
+              buttonLabel="Đơn vị tiền tệ"
+              listLabel="Đơn vị tiền tệ"
+              onChange={(next) => update('currency', next)}
+            />
           </div>
         </SectionCard>
         {message && (

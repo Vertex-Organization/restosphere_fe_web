@@ -1,11 +1,11 @@
+import type { TableChangeRequest } from '../tableChanges'
+
 export type Permission =
   | 'tables.edit'
   | 'reservations.edit'
   | 'employees.assign'
   | 'shifts.manage'
   | 'menu.manage'
-  | 'approvals.decide'
-  | 'incidents.manage'
   | 'reports.export'
 export interface ManagerUser {
   id: string
@@ -14,7 +14,7 @@ export interface ManagerUser {
   role: 'MANAGER' | 'CASHIER'
   position: string
   permissions: Permission[]
-  approvalLimit: number
+  approvalLimit?: number
 }
 export interface Area {
   id: string
@@ -136,56 +136,6 @@ export interface MenuItem {
   unit?: 'portion' | 'kg'
   updatedAt: string
 }
-export type ApprovalType =
-  'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID' | 'CANCEL_ITEM' | 'RESERVATION' | 'MENU_STATUS'
-export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
-export type ApprovalTargetType = 'BILL' | 'PAYMENT' | 'ORDER_ITEM' | 'RESERVATION' | 'MENU_ITEM'
-export interface Approval {
-  id: string
-  code: string
-  type: ApprovalType
-  status: ApprovalStatus
-  targetType: ApprovalTargetType
-  targetId: string
-  billId?: string
-  paymentId?: string
-  itemId?: string
-  amount: number
-  menuStatus?: 'AVAILABLE' | 'SOLD_OUT'
-  reason: string
-  requestedBy: string
-  requestedAt: string
-  decidedBy?: string
-  decidedAt?: string
-  decisionNote?: string
-  targetLabel?: string
-}
-export type IncidentType =
-  'OUT_OF_STOCK' | 'EQUIPMENT' | 'CANNOT_PREPARE' | 'NOTE_CLARIFICATION' | 'OTHER'
-export type IncidentSeverity = 'HIGH' | 'MEDIUM' | 'LOW'
-export type IncidentStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'
-export interface IncidentResponse {
-  by: string
-  at: string
-  text: string
-}
-export interface Incident {
-  id: string
-  code: string
-  type: IncidentType
-  severity: IncidentSeverity
-  status: IncidentStatus
-  title: string
-  description: string
-  orderId?: string
-  itemId?: string
-  reporterId: string
-  assigneeId?: string
-  response?: IncidentResponse
-  at: string
-  orderLabel?: string
-  itemName?: string
-}
 export interface ManagerNotification {
   id: string
   title: string
@@ -193,13 +143,7 @@ export interface ManagerNotification {
   at: string
   path: string
   readBy: string[]
-  kind:
-    | 'APPROVAL'
-    | 'INCIDENT'
-    | 'ORDER'
-    | 'MENU_REQUEST'
-    | 'CASHIER_SHIFT_CLOSED'
-    | 'REQUEST_WITHDRAWN'
+  kind: 'TABLE_CHANGE_REQUESTED' | 'ORDER' | 'CASHIER_SHIFT_CLOSED'
   targetId?: string
 }
 export interface Bill {
@@ -221,7 +165,7 @@ export interface Payment {
 /** Messages the manager side sends to other roles (shown only in dev tools until a backend exists). */
 export interface OutboxMessage {
   id: string
-  kind: 'REQUEST_DECIDED' | 'INCIDENT_REPLY' | 'CANCELLED' | 'TABLE_REASSIGNED'
+  kind: 'REQUEST_DECIDED' | 'CANCELLED' | 'TABLE_REASSIGNED'
   audience: 'CASHIER' | 'WAITER' | 'KITCHEN' | 'RECEPTIONIST' | 'MANAGER'
   staffId: string
   title: string
@@ -248,8 +192,7 @@ export interface ManagerData {
   shifts: Shift[]
   categories: MenuCategory[]
   menu: MenuItem[]
-  approvals: Approval[]
-  incidents: Incident[]
+  tableChanges: TableChangeRequest[]
   notifications: ManagerNotification[]
   bills: Bill[]
   payments: Payment[]
@@ -260,7 +203,15 @@ export interface ManagerData {
 export interface ManagerReport {
   from: string
   to: string
-  summary: { revenue: number; payments: number; bills: number; averageBill: number; guests: number }
+  summary: {
+    revenue: number
+    payments: number
+    bills: number
+    averageBill: number
+    guests: number
+    forfeitedDeposits: number
+    forfeitedDepositCount: number
+  }
   daily: { day: string; payments: number; revenue: number }[]
   dishes: { name: string; quantity: number; revenue: number }[]
   operations: {
@@ -287,13 +238,4 @@ export type ManagerCommand =
   | { type: 'menu.delete'; id: string }
   | { type: 'category.save'; category: MenuCategory; creating: boolean }
   | { type: 'category.delete'; id: string }
-  | { type: 'approval.decide'; id: string; approve: boolean; reason: string }
-  | {
-      type: 'incident.update'
-      id: string
-      assigneeId?: string
-      status: IncidentStatus
-      note?: string
-      reply?: string
-    }
   | { type: 'notification.read'; id?: string }

@@ -10,16 +10,8 @@ import {
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { useNow } from '../../hooks/kitchen/useNow'
 import { managerPath } from '../../routes/managerRouter'
-import {
-  Button,
-  DataTable,
-  Icon,
-  Link,
-  PageHeading,
-  Panel,
-  Status,
-} from '../../components/manager/ui'
-import { APPROVAL_TYPE, incidentTitle } from '../../api/manager/labels'
+import { DataTable, Icon, Link, PageHeading, Panel, Status } from '../../components/manager/ui'
+import { describeTableChange, TABLE_CHANGE_TYPE_LABEL } from '../../api/tableChanges'
 
 export default function ManagerDashboardPage() {
   const { data: d, refresh } = useManagerData()
@@ -44,14 +36,6 @@ export default function ManagerDashboardPage() {
       icon: 'clock' as const,
       tone: 'danger',
     })),
-    ...s.incidents.map((i) => ({
-      id: i.id,
-      title: incidentTitle(i),
-      description: `${i.code} · ${employeeName(d, i.reporterId)}`,
-      path: managerPath('incidents', i.id),
-      icon: 'alert' as const,
-      tone: i.severity === 'HIGH' ? 'danger' : 'warning',
-    })),
     ...d.reservations.filter(isLate).map((r) => ({
       id: r.id,
       title: `${r.customer} trễ giờ nhận bàn`,
@@ -72,14 +56,17 @@ export default function ManagerDashboardPage() {
               <i />
               Theo dõi vận hành
             </span>
-            <Button
-              icon="refresh"
+            <button
+              type="button"
+              className="k-btn k-icon-btn"
+              aria-label="Làm mới dữ liệu"
+              title="Làm mới dữ liệu"
               onClick={() => {
                 void refresh()
               }}
             >
-              Làm mới dữ liệu
-            </Button>
+              <Icon name="refresh" />
+            </button>
           </>
         }
       />
@@ -323,41 +310,26 @@ export default function ManagerDashboardPage() {
         </Panel>
         <Panel
           className="m-dashboard-approvals"
-          title="Yêu cầu phê duyệt"
+          title="Yêu cầu gộp/tách bàn"
           aside={<span className="m-count">{s.pending.length}</span>}
         >
           <div className="m-review-list">
             {s.pending.length ? (
               s.pending.slice(0, 3).map((a) => (
                 <Link className="m-review-card" to={managerPath('approvals', a.id)} key={a.id}>
-                  <span
-                    className={`m-review-icon ${['CANCEL_ITEM', 'PAYMENT_VOID'].includes(a.type) ? 'is-cancel' : ''}`}
-                  >
-                    <Icon
-                      name={
-                        a.type === 'RESERVATION'
-                          ? 'users'
-                          : a.type === 'MENU_STATUS'
-                            ? 'utensils'
-                            : a.type === 'DISCOUNT'
-                              ? 'cash'
-                              : 'receipt'
-                      }
-                      size={18}
-                    />
+                  <span className="m-review-icon">
+                    <Icon name="board" size={18} />
                   </span>
                   <div className="m-review-body">
                     <div className="m-review-title">
-                      <strong>{APPROVAL_TYPE[a.type]}</strong>
+                      <strong>{TABLE_CHANGE_TYPE_LABEL[a.type]}</strong>
                       <span className="m-review-status">Chờ duyệt</span>
                     </div>
                     <div className="m-review-meta">
-                      <span
-                        title={`${employeeName(d, a.requestedBy)} · ${dateLabel(a.requestedAt)}`}
-                      >
-                        {a.code} · {employeeName(d, a.requestedBy)} · {time(a.requestedAt)}
+                      <span title={`${a.requestedBy.name} · ${dateLabel(a.requestedAt)}`}>
+                        {a.code} · {a.requestedBy.name} · {time(a.requestedAt)}
                       </span>
-                      {a.amount > 0 && <b>{money(a.amount)}</b>}
+                      <span>{describeTableChange(a)}</span>
                     </div>
                     <div className="m-review-bottom">
                       <p className="m-review-reason">{a.reason || 'Chờ quản lý xem xét yêu cầu'}</p>
@@ -373,7 +345,7 @@ export default function ManagerDashboardPage() {
               <div className="m-review-empty">
                 <Icon name="checkCircle" size={24} />
                 <strong>Đã xử lý hết yêu cầu</strong>
-                <p>Không có yêu cầu đang chờ phê duyệt.</p>
+                <p>Không có yêu cầu gộp/tách bàn đang chờ duyệt.</p>
               </div>
             )}
           </div>

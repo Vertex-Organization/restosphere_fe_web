@@ -169,7 +169,6 @@ try {
     'menu/categories',
     'approvals',
     'reports',
-    'incidents',
     'notifications',
     'profile',
   ]
@@ -211,8 +210,7 @@ try {
     ['shifts', '.m-shift-cell'],
     ['menu', '.m-row-action'],
     ['menu/categories', '.m-row-action'],
-    ['approvals', '.m-row-action'],
-    ['incidents', '.m-row-action'],
+    ['approvals', '.c-item-card .k-btn--danger'],
   ]) {
     await goto(`/staff/manager/${route}`)
     await ev(`document.querySelector(${JSON.stringify(selector)}).click()`)

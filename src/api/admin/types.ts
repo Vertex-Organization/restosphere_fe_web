@@ -55,9 +55,11 @@ export interface AdminSettings {
   emailNotifications: boolean
 }
 
-export interface DiscountLimits {
-  cashierDiscountPercent: number
-  managerApprovalLimit: number
+export interface ReservationRules {
+  bookingWindowDays: number
+  depositRatePercent: number
+  groupGuestThreshold: number
+  groupDepositAmount: number
 }
 
 /** Inclusive date range (yyyy-MM-dd, restaurant timezone) on which no booking may start. */
@@ -87,7 +89,7 @@ export interface AdminData {
   users: AdminUser[]
   restaurant: RestaurantProfile
   settings: AdminSettings
-  discountLimits: DiscountLimits
+  reservationRules: ReservationRules
   closedDays: ClosedDay[]
   auditLogs: AuditLog[]
 }
@@ -114,6 +116,6 @@ export type AdminCommand =
   | { type: 'restaurant.image.remove'; kind: 'logo' | 'cover' }
   | { type: 'restaurant.update'; restaurant: RestaurantProfile }
   | { type: 'settings.update'; settings: AdminSettings }
-  | { type: 'discountLimits.update'; limits: DiscountLimits }
+  | { type: 'reservationRules.update'; rules: ReservationRules }
   | { type: 'closedDay.create'; closedDay: Omit<ClosedDay, 'id'> }
   | { type: 'closedDay.delete'; id: string }
