@@ -63,6 +63,8 @@ export interface Reservation {
   at: string
   until: string
   tableId: string
+  /** Every table held by the booking; a large party may be spread over several. */
+  tableIds?: string[]
   status: ReservationStatus
   employeeId: string
   note: string

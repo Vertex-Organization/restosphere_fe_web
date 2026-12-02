@@ -6,7 +6,9 @@ import type { Language } from './siteData'
 
 export default function ReservationStatusPage({ language }: { language: Language }) {
   const en = language === 'en'
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(
+    () => new URLSearchParams(window.location.search).get('code') ?? '',
+  )
   const [phone, setPhone] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')

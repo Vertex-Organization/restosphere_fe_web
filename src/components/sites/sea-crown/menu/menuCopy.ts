@@ -1,18 +1,6 @@
 import type { Allergen, Dish, DishTag, PriceUnit } from '../../../../api/menu/types'
 import type { Language } from '../siteData'
 
-export const TAGS: DishTag[] = ['signature', 'spicy', 'sharing', 'new']
-export const ALLERGENS: Allergen[] = ['shellfish', 'fish', 'gluten', 'dairy', 'egg', 'soy']
-
-export type PartySize = 'all' | 'small' | 'medium' | 'large'
-export const PARTY_SIZES: PartySize[] = ['all', 'small', 'medium', 'large']
-/** Guest ranges each party-size filter matches against a dish's `serves`. */
-export const PARTY_RANGE: Record<Exclude<PartySize, 'all'>, [number, number]> = {
-  small: [1, 2],
-  medium: [3, 4],
-  large: [5, 99],
-}
-
 export type SortOrder = 'suggested' | 'price-asc' | 'price-desc'
 export const SORT_ORDERS: SortOrder[] = ['suggested', 'price-asc', 'price-desc']
 
@@ -31,15 +19,6 @@ export const COPY = {
     filters: 'Bộ lọc',
     category: 'Danh mục',
     removeFilter: (label: string) => `Bỏ lọc: ${label}`,
-    features: 'Đặc điểm',
-    party: 'Số người',
-    partyLabel: {
-      all: 'Tất cả',
-      small: '1–2 người',
-      medium: '3–4 người',
-      large: 'Từ 5 người',
-    } satisfies Record<PartySize, string>,
-    avoid: 'Tránh dị ứng',
     sort: 'Sắp xếp',
     sortLabel: {
       suggested: 'Gợi ý',
@@ -86,15 +65,6 @@ export const COPY = {
     filters: 'Filters',
     category: 'Category',
     removeFilter: (label: string) => `Remove filter: ${label}`,
-    features: 'Features',
-    party: 'Party size',
-    partyLabel: {
-      all: 'Any',
-      small: '1–2 guests',
-      medium: '3–4 guests',
-      large: '5+ guests',
-    } satisfies Record<PartySize, string>,
-    avoid: 'Avoid allergens',
     sort: 'Sort by',
     sortLabel: {
       suggested: 'Suggested',

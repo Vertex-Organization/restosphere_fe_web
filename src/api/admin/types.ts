@@ -39,6 +39,8 @@ export interface AdminSettings {
   tableHoldMinutes: number
   noShowMinutes: number
   bufferMinutes: number
+  /** Guests and staff can book up to the end of today + this many days (restaurant timezone). */
+  bookingWindowDays: number
   billing: {
     serviceChargePercent: number
     vatPercent: number
@@ -56,6 +58,14 @@ export interface AdminSettings {
 export interface DiscountLimits {
   cashierDiscountPercent: number
   managerApprovalLimit: number
+}
+
+/** Inclusive date range (yyyy-MM-dd, restaurant timezone) on which no booking may start. */
+export interface ClosedDay {
+  id: string
+  startDate: string
+  endDate: string
+  reason: string
 }
 
 export interface AuditLog {
@@ -78,6 +88,7 @@ export interface AdminData {
   restaurant: RestaurantProfile
   settings: AdminSettings
   discountLimits: DiscountLimits
+  closedDays: ClosedDay[]
   auditLogs: AuditLog[]
 }
 
@@ -104,3 +115,5 @@ export type AdminCommand =
   | { type: 'restaurant.update'; restaurant: RestaurantProfile }
   | { type: 'settings.update'; settings: AdminSettings }
   | { type: 'discountLimits.update'; limits: DiscountLimits }
+  | { type: 'closedDay.create'; closedDay: Omit<ClosedDay, 'id'> }
+  | { type: 'closedDay.delete'; id: string }

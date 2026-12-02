@@ -30,6 +30,8 @@ export interface ReservationRequest {
   email?: string
   note?: string
   items: PreorderLine[]
+  /** Set after the guest confirms a second booking overlapping one on the same phone. */
+  confirmDuplicate?: boolean
 }
 
 export interface Deposit {

@@ -325,14 +325,6 @@
   color: var(--color-cream, #fff);
 }
 
-.menu-toggle--avoid[aria-pressed='true'] {
-  border-color: var(--color-dark, #870000);
-  background: var(--color-dark, #870000);
-  color: var(--color-cream, #fff);
-  text-decoration: line-through;
-  text-decoration-thickness: 1.5px;
-}
-
 .menu-check {
   display: inline-flex;
   align-items: center;

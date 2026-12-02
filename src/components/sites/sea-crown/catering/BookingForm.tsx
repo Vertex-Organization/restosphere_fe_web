@@ -2,9 +2,19 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Dish } from '../../../../api/menu/types'
 import { ApiError } from '../../../../api/client'
 import { reservationService, type ReservationSettings } from '../../../../api/reservations/service'
-import type { Reservation } from '../../../../api/reservations/types'
+import type { Reservation, ReservationRequest } from '../../../../api/reservations/types'
 import { MenuIcon } from '../menu/MenuIcons'
 import DepositPanel from './DepositPanel'
+import { DuplicateBookingDialog } from './DuplicateBookingDialog'
+import { overlappingBooking, rememberBooking } from './bookingMemory'
+import {
+  bookingSlots,
+  isBookableSlot,
+  isLunch,
+  sessionRange,
+  slotDate,
+  type Slot,
+} from './bookingSlots'
 import type { Language } from '../siteData'
 import {
   BOOKING_COPY,
@@ -27,12 +37,6 @@ type BookingFormProps = {
 }
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh'
-
-/** 10:00 – 21:30 every half hour. */
-const SLOTS = Array.from(
-  { length: 24 },
-  (_, i) => `${String(10 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
-)
 
 function restaurantNow(timeZone = TIME_ZONE) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -68,21 +72,29 @@ const SHOWN_INLINE = [
 ]
 const minutesOf = (slot: string) => Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3))
 
-/** Slots inside the restaurant's opening hours (arrival + duration); today's slots need at least an hour's notice. */
-function availableSlots(date: string, settings?: ReservationSettings | null) {
+const dayMinutes = (date: string) => (Date.parse(`${date}T00:00:00Z`) / 86_400_000) * 1440
+
+/** Opening-hours slots that still give an hour's notice, or the large-group notice. */
+function availableSlots(date: string, guests: number, settings?: ReservationSettings | null) {
   const now = restaurantNow(settings?.timezone)
-  const open = settings?.openMinutes,
-    close = settings?.closeMinutes
-  const [h, m] = now.time.split(':').map(Number)
-  const earliest = date === now.date ? h * 60 + m + 60 : 0
-  return SLOTS.filter((slot) => {
-    let start = minutesOf(slot)
-    if (start < earliest) return false
-    if (open == null || close == null) return true
-    if (start < open && close > 1440) start += 1440
-    return start >= open && start + DURATION_MINUTES <= close
-  })
+  const largeGroup = !!settings && guests >= settings.largeGroupGuests
+  const notice = largeGroup ? settings.largeGroupNoticeHours * 60 : 60
+  const earliest = dayMinutes(now.date) + minutesOf(now.time) + notice - dayMinutes(date)
+  return bookingSlots(settings?.openMinutes, settings?.closeMinutes, DURATION_MINUTES).filter(
+    (slot) => slot.minutes >= earliest && isBookableSlot(date, slot, settings),
+  )
 }
+
+const beyondWindow = (date: string, settings?: ReservationSettings | null) =>
+  !!settings?.lastBookableDate && date > settings.lastBookableDate
+
+const closedOn = (date: string, settings?: ReservationSettings | null) =>
+  settings?.closedDays?.find((d) => d.startDate <= date && date <= d.endDate)
+
+const dayMonthYear = (isoDate: string) => isoDate.split('-').reverse().join('/')
+
+const defaultTime = (slots: Slot[]) =>
+  slots.find((s) => s.time === '18:30')?.time ?? slots[0]?.time ?? ''
 
 const AREA_ICON = (
   <svg
@@ -116,11 +128,8 @@ export function BookingForm({
   const t = BOOKING_COPY[language]
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
   const today = restaurantNow(settings?.timezone).date
-  const initialSlots = availableSlots(today, settings)
   const [date, setDate] = useState(today)
-  const [picked, setTime] = useState(() =>
-    initialSlots.includes('18:30') ? '18:30' : (initialSlots[0] ?? ''),
-  )
+  const [picked, setTime] = useState(() => defaultTime(availableSlots(today, guests, settings)))
   const [area, setArea] = useState('')
   const [acceptedPolicy, setAcceptedPolicy] = useState(false)
   const [settingsError, setSettingsError] = useState('')
@@ -157,17 +166,19 @@ export function BookingForm({
     setFailedField('')
   }
   const [done, setDone] = useState<Reservation | null>(null)
+  const [duplicate, setDuplicate] = useState<{
+    request: ReservationRequest
+    detail: string
+  } | null>(null)
   const [copied, setCopied] = useState(false)
 
-  const slots = availableSlots(date, settings)
+  const slots = availableSlots(date, guests, settings)
   // Settings arrive after the first render; a picked time outside opening hours falls back to a valid slot.
-  const time = slots.includes(picked)
-    ? picked
-    : slots.includes('18:30')
-      ? '18:30'
-      : (slots[0] ?? '')
-  const lunchSlots = slots.filter((s) => Number(s.slice(0, 2)) < 15)
-  const dinnerSlots = slots.filter((s) => Number(s.slice(0, 2)) >= 15)
+  const slot =
+    slots.find((s) => s.time === picked) ?? slots.find((s) => s.time === defaultTime(slots))
+  const time = slot?.time ?? ''
+  const lunchSlots = slots.filter(isLunch)
+  const dinnerSlots = slots.filter((s) => !isLunch(s))
 
   const onlineAllowed = !!settings?.onlineReservations
   const chosen = dishes.filter((d) => cart[d.id])
@@ -178,15 +189,42 @@ export function BookingForm({
 
   function handleDateChange(nextDate: string) {
     setDate(nextDate)
-    const nextSlots = availableSlots(nextDate, settings)
-    if (!nextSlots.includes(time)) {
-      setTime(nextSlots.includes('18:30') ? '18:30' : (nextSlots[0] ?? ''))
+    const nextSlots = availableSlots(nextDate, guests, settings)
+    if (!nextSlots.some((s) => s.time === time)) setTime(defaultTime(nextSlots))
+  }
+
+  async function send(request: ReservationRequest) {
+    setSending(true)
+    clearFailure()
+    try {
+      const reservation = await reservationService.create(request)
+      rememberBooking({
+        code: reservation.code,
+        phone: reservation.phone,
+        startsAt: reservation.startsAt,
+        durationMinutes: reservation.durationMinutes,
+      })
+      setDuplicate(null)
+      setDone(reservation)
+      onCartClear()
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : undefined
+      if (apiError?.status === 409 && apiError.field === 'duplicate' && !request.confirmDuplicate) {
+        setDuplicate({ request, detail: apiError.detail ?? '' })
+        return
+      }
+      setDuplicate(null)
+      // Server reasons are Vietnamese; the English page keeps its own generic copy.
+      setFailed(language === 'vi' && apiError?.detail ? apiError.detail : t.failed)
+      setFailedField(apiError?.field ?? '')
+    } finally {
+      setSending(false)
     }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!onlineAllowed || sending) return
+    if (!onlineAllowed || sending || !slot) return
     if (chosen.length > 0 && !acceptedPolicy) {
       setFailed(t.depositPolicyNeeded)
       setFailedField('depositPolicy')
@@ -194,31 +232,18 @@ export function BookingForm({
     }
     const form = new FormData(event.currentTarget)
     const text = (name: string) => String(form.get(name) ?? '').trim()
-    setSending(true)
-    clearFailure()
-    try {
-      const reservation = await reservationService.create({
-        date,
-        time,
-        guests,
-        areaId: area,
-        durationMinutes: DURATION_MINUTES,
-        name: text('name'),
-        phone: text('phone'),
-        email: text('email') || undefined,
-        note: text('note') || undefined,
-        items: chosen.map((d) => ({ dishId: d.id, quantity: cart[d.id] })),
-      })
-      setDone(reservation)
-      onCartClear()
-    } catch (error) {
-      // Server reasons are Vietnamese; the English page keeps its own generic copy.
-      const apiError = error instanceof ApiError ? error : undefined
-      setFailed(language === 'vi' && apiError?.detail ? apiError.detail : t.failed)
-      setFailedField(apiError?.field ?? '')
-    } finally {
-      setSending(false)
-    }
+    await send({
+      date: slotDate(date, slot),
+      time,
+      guests,
+      areaId: area,
+      durationMinutes: DURATION_MINUTES,
+      name: text('name'),
+      phone: text('phone'),
+      email: text('email') || undefined,
+      note: text('note') || undefined,
+      items: chosen.map((d) => ({ dishId: d.id, quantity: cart[d.id] })),
+    })
   }
 
   async function copyBookingCode(code: string) {
@@ -393,9 +418,13 @@ export function BookingForm({
                   id="bk-date"
                   type="date"
                   min={today}
+                  max={settings?.lastBookableDate}
                   value={date}
                   onChange={(e) => handleDateChange(e.target.value)}
                 />
+                {settings?.lastBookableDate && (
+                  <p>{t.bookingWindow(dayMonthYear(settings.lastBookableDate))}</p>
+                )}
                 {fieldError('date')}
               </div>
 
@@ -440,46 +469,43 @@ export function BookingForm({
               </div>
 
               {!slots.length ? (
-                <p className="bk-error">{t.noSlots}</p>
+                <p className="bk-error">
+                  {settings && closedOn(date, settings)
+                    ? t.closedDay(dayMonthYear(date), closedOn(date, settings)?.reason ?? '')
+                    : settings && beyondWindow(date, settings)
+                      ? t.beyondWindow(dayMonthYear(settings.lastBookableDate))
+                      : settings && guests >= settings.largeGroupGuests
+                        ? t.largeGroupNotice(
+                            settings.largeGroupGuests,
+                            settings.largeGroupNoticeHours,
+                          )
+                        : t.noSlots}
+                </p>
               ) : (
                 <div className="bk-time-sessions">
-                  {lunchSlots.length > 0 && (
-                    <div className="bk-time-group">
-                      <span className="bk-time-group-label">{t.lunchSession}</span>
-                      <div className="bk-time-grid" role="group" aria-label={t.lunchSession}>
-                        {lunchSlots.map((slot) => (
-                          <button
-                            key={slot}
-                            type="button"
-                            className="bk-time-pill"
-                            aria-pressed={time === slot}
-                            onClick={() => setTime(slot)}
-                          >
-                            {slot}
-                          </button>
-                        ))}
+                  {[
+                    { label: t.lunchSession(sessionRange(lunchSlots)), group: lunchSlots },
+                    { label: t.dinnerSession(sessionRange(dinnerSlots)), group: dinnerSlots },
+                  ]
+                    .filter(({ group }) => group.length > 0)
+                    .map(({ label, group }) => (
+                      <div key={label} className="bk-time-group">
+                        <span className="bk-time-group-label">{label}</span>
+                        <div className="bk-time-grid" role="group" aria-label={label}>
+                          {group.map((s) => (
+                            <button
+                              key={s.minutes}
+                              type="button"
+                              className="bk-time-pill"
+                              aria-pressed={time === s.time}
+                              onClick={() => setTime(s.time)}
+                            >
+                              {s.time}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  )}
-
-                  {dinnerSlots.length > 0 && (
-                    <div className="bk-time-group">
-                      <span className="bk-time-group-label">{t.dinnerSession}</span>
-                      <div className="bk-time-grid" role="group" aria-label={t.dinnerSession}>
-                        {dinnerSlots.map((slot) => (
-                          <button
-                            key={slot}
-                            type="button"
-                            className="bk-time-pill"
-                            aria-pressed={time === slot}
-                            onClick={() => setTime(slot)}
-                          >
-                            {slot}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                    ))}
                 </div>
               )}
               {fieldError('time', 'durationMinutes')}
@@ -702,6 +728,25 @@ export function BookingForm({
           </div>
         </div>
       </fieldset>
+      <DuplicateBookingDialog
+        open={!!duplicate}
+        detail={duplicate?.detail ?? ''}
+        booking={
+          duplicate
+            ? overlappingBooking(
+                duplicate.request.phone,
+                duplicate.request.date,
+                duplicate.request.time,
+                DURATION_MINUTES,
+                settings?.timezone ?? TIME_ZONE,
+              )
+            : undefined
+        }
+        sending={sending}
+        language={language}
+        onBookAnyway={() => duplicate && send({ ...duplicate.request, confirmDuplicate: true })}
+        onClose={() => setDuplicate(null)}
+      />
     </form>
   )
 }

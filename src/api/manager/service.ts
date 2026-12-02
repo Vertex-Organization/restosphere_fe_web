@@ -148,6 +148,7 @@ interface ReservationDto {
   until: string
   tableId: string | null
   tableCode: string | null
+  tableIds: string[]
   status: ReservationStatus
   employeeId: string
   note: string

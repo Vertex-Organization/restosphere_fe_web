@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { businessDay, dateLabel, minutes, time } from '../../api/manager/dates'
 import { activeReservation, ManagerError } from '../../api/manager/rules'
 import { ApiError } from '../../api/client'
-import { employeeName, tableCode } from '../../api/manager/selectors'
+import { employeeName, reservationTableIds, reservationTables } from '../../api/manager/selectors'
 import { useManagerUser } from '../../api/manager/auth'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { managerPath } from '../../routes/managerRouter'
@@ -47,7 +47,7 @@ export default function ReservationsPage({ selectedId }: { selectedId: string })
         r.id,
         r.code ?? '',
         r.customer,
-        tableCode(d, r.tableId),
+        reservationTables(d, r),
         r.phone ?? '',
       ) &&
       (!date || businessDay(r.at) === date) &&
@@ -132,8 +132,11 @@ export default function ReservationsPage({ selectedId }: { selectedId: string })
               </td>
               <td>{r.guests} khách</td>
               <td>
-                <span className="m-table-code">{tableCode(d, r.tableId)}</span>
+                <span className="m-table-code">{reservationTables(d, r)}</span>
                 {r.areaId && <small>{areaName(r)}</small>}
+                {reservationTableIds(r).length > 1 && (
+                  <small>Ghép {reservationTableIds(r).length} bàn</small>
+                )}
               </td>
               <td>
                 <Status
@@ -171,11 +174,17 @@ export default function ReservationsPage({ selectedId }: { selectedId: string })
               ['Dịp đặc biệt', r.occasion || 'Không có'],
               ['Số khách', `${r.guests} khách`],
               ['Thời gian', `${dateLabel(r.at)} · ${time(r.at)}–${time(r.until)}`],
-              ['Khu vực · Bàn', `${r.areaId ? `${areaName(r)} · ` : ''}${tableCode(d, r.tableId)}`],
+              ['Khu vực · Bàn', `${r.areaId ? `${areaName(r)} · ` : ''}${reservationTables(d, r)}`],
               ['Trạng thái', <Status value={r.status} />],
               ['Người xử lý', employeeName(d, r.employeeId)],
             ]}
           />
+          {reservationTableIds(r).length > 1 && activeReservation(r.status) && (
+            <p className="m-note">
+              Lịch đang ghép {reservationTableIds(r).length} bàn. Điều chỉnh bàn sẽ chuyển cả đoàn
+              sang một bàn đủ chỗ; ghép lại nhiều bàn do lễ tân thực hiện.
+            </p>
+          )}
           {r.note && <p className="m-note">{r.note}</p>}
           {r.preorder?.length ? (
             <div className="m-detail-block">
@@ -209,7 +218,7 @@ export default function ReservationsPage({ selectedId }: { selectedId: string })
                   .filter(
                     (t) =>
                       t.status === 'AVAILABLE' &&
-                      t.id !== r.tableId &&
+                      !(reservationTableIds(r).length === 1 && t.id === r.tableId) &&
                       (!r.areaId || t.areaId === r.areaId) &&
                       t.seats >= (r.actualGuests ?? r.guests),
                   )

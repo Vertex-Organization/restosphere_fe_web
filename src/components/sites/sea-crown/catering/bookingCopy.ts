@@ -111,12 +111,19 @@ export const BOOKING_COPY = {
     bookingTitle: 'Giữ bàn cho bữa tiệc của bạn',
     bookingIntro:
       'Chọn ngày giờ, số lượng khách và không gian ngồi yêu thích. Nhà hàng sẽ liên hệ xác nhận vị trí bàn cùng thực đơn đặt trước.',
-    bookingNote: 'Tiệc từ 20 khách hoặc phòng VIP riêng vui lòng đặt trước ít nhất 1 ngày.',
+    bookingNote: 'Đoàn từ 20 khách hoặc phòng VIP riêng vui lòng đặt trước ít nhất 24 giờ.',
+    largeGroupNotice: (guests: number, hours: number) =>
+      `Đoàn từ ${guests} khách cần đặt trước ít nhất ${hours} giờ, vui lòng chọn ngày khác.`,
     date: 'Ngày dùng tiệc',
     time: 'Khung giờ đến',
-    lunchSession: 'Ca trưa (10:00 – 14:30)',
-    dinnerSession: 'Ca tối (15:00 – 21:30)',
+    lunchSession: (range: string) => `Ca trưa (${range})`,
+    dinnerSession: (range: string) => `Ca tối (${range})`,
     noSlots: 'Hôm nay đã hết giờ nhận đặt bàn trực tuyến, vui lòng chọn ngày khác.',
+    bookingWindow: (lastDate: string) => `Nhận đặt bàn đến hết ngày ${lastDate}.`,
+    closedDay: (date: string, reason: string) =>
+      `Nhà hàng nghỉ ngày ${date}${reason ? ` (${reason})` : ''}, vui lòng chọn ngày khác.`,
+    beyondWindow: (lastDate: string) =>
+      `Nhà hàng chỉ nhận đặt bàn đến hết ngày ${lastDate}, vui lòng chọn ngày sớm hơn.`,
     guests: 'Số lượng khách',
     guestUnit: 'khách',
     fewer: 'Bớt một khách',
@@ -167,6 +174,13 @@ export const BOOKING_COPY = {
     lookup: 'Tra cứu trạng thái đặt bàn',
     onlineClosed:
       'Hệ thống đang tạm ngừng nhận đặt bàn trực tuyến. Vui lòng liên hệ trực tiếp qua số hotline.',
+    duplicateTitle: 'Bạn đã có lịch đặt trùng giờ',
+    duplicateText: 'Số điện thoại này đã có một lịch đặt trùng khung giờ bạn chọn.',
+    duplicateLookupHint:
+      'Tra cứu bằng mã đặt bàn đã gửi qua email hoặc tin nhắn để xem, đổi hoặc hủy lịch cũ.',
+    duplicateView: 'Xem lịch đã đặt',
+    duplicateBookAnyway: 'Vẫn đặt thêm lịch mới',
+    duplicateBack: 'Quay lại chỉnh thông tin',
   },
   en: {
     eyebrow: 'Pre-order Menu',
@@ -206,12 +220,19 @@ export const BOOKING_COPY = {
     bookingIntro:
       'Select your preferred date, arrival time, party size and seating zone. Our host team will call back to confirm your table and pre-ordered menu.',
     bookingNote:
-      'Parties of 20+ guests or VIP private rooms require at least 1 day advance notice.',
+      'Parties of 20+ guests or VIP private rooms require at least 24 hours advance notice.',
+    largeGroupNotice: (guests: number, hours: number) =>
+      `Parties of ${guests}+ guests must book at least ${hours} hours ahead. Please choose another date.`,
     date: 'Event date',
     time: 'Arrival time',
-    lunchSession: 'Lunch service (10:00 – 14:30)',
-    dinnerSession: 'Dinner service (15:00 – 21:30)',
+    lunchSession: (range: string) => `Lunch service (${range})`,
+    dinnerSession: (range: string) => `Dinner service (${range})`,
     noSlots: 'No more online slots available for today. Please choose another date.',
+    bookingWindow: (lastDate: string) => `Bookings are accepted up to ${lastDate}.`,
+    closedDay: (date: string, reason: string) =>
+      `The restaurant is closed on ${date}${reason ? ` (${reason})` : ''}. Please choose another date.`,
+    beyondWindow: (lastDate: string) =>
+      `Bookings are only accepted up to ${lastDate}. Please choose an earlier date.`,
     guests: 'Party size',
     guestUnit: 'guests',
     fewer: 'One guest fewer',
@@ -262,5 +283,12 @@ export const BOOKING_COPY = {
     lookup: 'Check reservation status',
     onlineClosed:
       'Online reservations are temporarily paused. Please contact us directly via our hotline.',
+    duplicateTitle: 'You already have a booking at this time',
+    duplicateText: 'This phone number already has a booking that overlaps the time you chose.',
+    duplicateLookupHint:
+      'Look it up with the reservation code you received by email or message to view, change or cancel it.',
+    duplicateView: 'View my booking',
+    duplicateBookAnyway: 'Book another table anyway',
+    duplicateBack: 'Go back and edit',
   },
 } satisfies Record<Language, unknown>

@@ -1,22 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Allergen, Dish, DishTag, MenuGroup } from '../../../api/menu/types'
+import type { Dish, MenuGroup } from '../../../api/menu/types'
 import { useMenuData } from '../../../hooks/useMenuData'
 import { searchable } from '../../kitchen/format'
 import { DishDialog } from './menu/DishDialog'
 import { MenuIcon } from './menu/MenuIcons'
 import { MenuRail } from './menu/MenuRail'
-import {
-  ALLERGEN_LABEL,
-  ALLERGENS,
-  COPY,
-  PARTY_RANGE,
-  PARTY_SIZES,
-  SORT_ORDERS,
-  TAG_LABEL,
-  TAGS,
-  type PartySize,
-  type SortOrder,
-} from './menu/menuCopy'
+import { COPY, SORT_ORDERS, type SortOrder } from './menu/menuCopy'
 import './MenuPage.css'
 import type { Language } from './siteData'
 
@@ -24,23 +13,14 @@ type MenuPageProps = { language: Language }
 
 const assetRoot = '/sites/sea-crown/menus/'
 
-const toggle = <T,>(list: T[], value: T) =>
-  list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
-
 type FoodFilters = {
   category: string
-  tags: DishTag[]
-  party: PartySize
-  avoid: Allergen[]
   sort: SortOrder
   hideSoldOut: boolean
 }
 
 const NO_FOOD_FILTERS: FoodFilters = {
   category: 'all',
-  tags: [],
-  party: 'all',
-  avoid: [],
   sort: 'suggested',
   hideSoldOut: false,
 }
@@ -120,19 +100,6 @@ export default function MenuPage({ language }: MenuPageProps) {
           },
         ]
       : []),
-    ...food.tags.map((tag) => ({
-      key: `tag-${tag}`,
-      label: TAG_LABEL[language][tag],
-      remove: (f: FoodFilters) => ({ tags: f.tags.filter((x) => x !== tag) }),
-    })),
-    ...(food.party !== 'all'
-      ? [{ key: 'party', label: t.partyLabel[food.party], remove: { party: 'all' as PartySize } }]
-      : []),
-    ...food.avoid.map((a) => ({
-      key: `avoid-${a}`,
-      label: `${t.avoid}: ${ALLERGEN_LABEL[language][a]}`,
-      remove: (f: FoodFilters) => ({ avoid: f.avoid.filter((x) => x !== a) }),
-    })),
     ...(food.sort !== 'suggested'
       ? [{ key: 'sort', label: t.sortLabel[food.sort], remove: { sort: 'suggested' as SortOrder } }]
       : []),
@@ -196,45 +163,6 @@ export default function MenuPage({ language }: MenuPageProps) {
                 onClick={() => update({ category: id })}
               >
                 {label}
-              </button>
-            ))}
-          </FilterGroup>
-          <FilterGroup legend={t.features}>
-            {TAGS.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                className="menu-toggle"
-                aria-pressed={food.tags.includes(tag)}
-                onClick={() => update({ tags: toggle(food.tags, tag) })}
-              >
-                {TAG_LABEL[language][tag]}
-              </button>
-            ))}
-          </FilterGroup>
-          <FilterGroup legend={t.party}>
-            {PARTY_SIZES.map((size) => (
-              <button
-                key={size}
-                type="button"
-                className="menu-toggle"
-                aria-pressed={food.party === size}
-                onClick={() => update({ party: size })}
-              >
-                {t.partyLabel[size]}
-              </button>
-            ))}
-          </FilterGroup>
-          <FilterGroup legend={t.avoid}>
-            {ALLERGENS.map((a) => (
-              <button
-                key={a}
-                type="button"
-                className="menu-toggle menu-toggle--avoid"
-                aria-pressed={food.avoid.includes(a)}
-                onClick={() => update({ avoid: toggle(food.avoid, a) })}
-              >
-                {ALLERGEN_LABEL[language][a]}
               </button>
             ))}
           </FilterGroup>
@@ -436,14 +364,7 @@ function FilterGroup({ legend, children }: { legend: string; children: React.Rea
 
 function matchesFood(dish: Dish, filters: FoodFilters) {
   if (filters.category !== 'all' && dish.categoryId !== filters.category) return false
-  if (!filters.tags.every((tag) => dish.tags.includes(tag))) return false
-  if (dish.allergens.some((a) => filters.avoid.includes(a))) return false
-  if (filters.hideSoldOut && dish.status === 'SOLD_OUT') return false
-  if (filters.party !== 'all' && dish.serves) {
-    const [min, max] = PARTY_RANGE[filters.party]
-    if (dish.serves[1] < min || dish.serves[0] > max) return false
-  }
-  return true
+  return !(filters.hideSoldOut && dish.status === 'SOLD_OUT')
 }
 
 /** Sold-out items always go last; otherwise keep menu order or sort by price. */

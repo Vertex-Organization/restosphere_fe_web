@@ -1,6 +1,12 @@
 import { businessDay, dayAt, minutes, time } from '../../api/manager/dates'
 import { DEPARTMENT, incidentTitle } from '../../api/manager/labels'
-import { dashboard, orderCode, tableCode, tableForOrder } from '../../api/manager/selectors'
+import {
+  dashboard,
+  orderCode,
+  reservationTables,
+  tableCode,
+  tableForOrder,
+} from '../../api/manager/selectors'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { useNow } from '../../hooks/kitchen/useNow'
 import { managerPath } from '../../routes/managerRouter'
@@ -70,7 +76,7 @@ export default function OperationsPage() {
       .map((reservation) => ({
         id: reservation.id,
         title: `Xác nhận lịch ${time(reservation.at)} · ${reservation.customer}`,
-        meta: `${reservation.guests} khách · Bàn ${tableCode(d, reservation.tableId)}`,
+        meta: `${reservation.guests} khách · Bàn ${reservationTables(d, reservation)}`,
         path: managerPath('reservations', reservation.id),
         icon: 'clipboard' as const,
         tone: 'info' as const,

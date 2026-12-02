@@ -1,10 +1,18 @@
 import { businessDay, minutes } from './dates'
-import type { ManagerData, Order } from './types'
+import type { ManagerData, Order, Reservation } from './types'
 
 export const employeeName = (d: ManagerData, id: string) =>
   d.employees.find((e) => e.id === id)?.name ?? id
 export const tableCode = (d: ManagerData, id: string | undefined) =>
   d.tables.find((t) => t.id === id)?.code ?? '—'
+export const reservationTableIds = (r: Reservation) =>
+  r.tableIds?.length ? r.tableIds : r.tableId ? [r.tableId] : []
+export const reservationTables = (d: ManagerData, r: Reservation) =>
+  reservationTableIds(r).length
+    ? reservationTableIds(r)
+        .map((id) => tableCode(d, id))
+        .join(' + ')
+    : '—'
 export const tableForOrder = (d: ManagerData, order: Order) =>
   order.tableCode ?? tableCode(d, d.sessions.find((s) => s.id === order.sessionId)?.tableId)
 export const orderCode = (o: Order) => o.code ?? o.id

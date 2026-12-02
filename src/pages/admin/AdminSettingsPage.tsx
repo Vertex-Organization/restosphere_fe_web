@@ -2,9 +2,16 @@ import { useState } from 'react'
 import { useAdminData } from '../../hooks/admin/AdminDataProvider'
 import { ApiError } from '../../api/client'
 import { QRCodeSVG } from 'qrcode.react'
-import type { AdminSettings, DiscountLimits } from '../../api/admin/types'
+import type { AdminCommand, AdminSettings, ClosedDay, DiscountLimits } from '../../api/admin/types'
 import { buildVietQr } from '../../api/billing/vietqr'
-import { Button, DemoNotice, Icon, PageHeader, SectionCard } from '../../components/admin/ui'
+import {
+  Button,
+  DataTable,
+  DemoNotice,
+  Icon,
+  PageHeader,
+  SectionCard,
+} from '../../components/admin/ui'
 
 const TWO_DECIMALS = /^\d+(\.\d{1,2})?$/
 const MAX_APPROVAL_LIMIT = 999999999999
@@ -118,6 +125,162 @@ function DiscountLimitsCard({ source }: { source: DiscountLimits }) {
   )
 }
 
+const dayMonthYear = (isoDate: string) => isoDate.split('-').reverse().join('/')
+
+const addDays = (isoDate: string, days: number) => {
+  const date = new Date(`${isoDate}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+const closedRange = (day: Pick<ClosedDay, 'startDate' | 'endDate'>) =>
+  day.startDate === day.endDate
+    ? dayMonthYear(day.startDate)
+    : `${dayMonthYear(day.startDate)} – ${dayMonthYear(day.endDate)}`
+
+/** Separate from the online switch: a closed day blocks bookings on every channel, staff included. */
+function ClosedDaysCard({
+  source,
+  timezone,
+  bookingWindowDays,
+}: {
+  source: ClosedDay[]
+  timezone: string
+  bookingWindowDays: number
+}) {
+  const { execute } = useAdminData()
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: timezone })
+  const firstClosable = addDays(today, bookingWindowDays + 1)
+  const empty = { startDate: '', endDate: '', reason: '' }
+  const [form, setForm] = useState(empty)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const upcoming = source.filter((day) => day.endDate >= today)
+  const change = (key: keyof typeof form, value: string) => {
+    setForm((current) => ({ ...current, [key]: value }))
+    setMessage('')
+  }
+  const run = async (command: AdminCommand, done: string) => {
+    setBusy(true)
+    setMessage('')
+    try {
+      await execute(command)
+      setMessage(done)
+      return true
+    } catch (reason) {
+      setMessage(
+        reason instanceof ApiError && reason.detail ? reason.detail : 'Không lưu được ngày nghỉ.',
+      )
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  const add = async () => {
+    if (!form.startDate) return setMessage('Chọn ngày bắt đầu nghỉ.')
+    const closedDay = {
+      ...form,
+      endDate: form.endDate || form.startDate,
+      reason: form.reason.trim(),
+    }
+    if (
+      await run(
+        { type: 'closedDay.create', closedDay },
+        `Đã thêm ngày nghỉ ${closedRange(closedDay)}.`,
+      )
+    )
+      setForm(empty)
+  }
+  return (
+    <SectionCard
+      icon="flag"
+      title="Ngày nghỉ"
+      description="Không nhận đặt bàn ở mọi kênh (web, điện thoại, tại quầy) vào các ngày này. Độc lập với công tắc nhận đặt bàn trực tuyến."
+    >
+      <div className="a-setting-row">
+        <div>
+          <h3>Thêm ngày nghỉ</h3>
+          <p>
+            Chỉ khai từ ngày {dayMonthYear(firstClosable)} trở đi, ngoài khoảng khách đang đặt được.
+            Bỏ trống "Đến ngày" nếu chỉ nghỉ một ngày. Không thêm được nếu còn lịch đặt đang hoạt
+            động trong khoảng này.
+          </p>
+        </div>
+        <div className="a-page-actions">
+          <label className="a-compact-field">
+            <span className="a-sr-only">Nghỉ từ ngày</span>
+            <input
+              className="a-input"
+              type="date"
+              min={firstClosable}
+              aria-label="Nghỉ từ ngày"
+              value={form.startDate}
+              onChange={(event) => change('startDate', event.target.value)}
+            />
+          </label>
+          <label className="a-compact-field">
+            <span className="a-sr-only">Đến ngày</span>
+            <input
+              className="a-input"
+              type="date"
+              min={form.startDate || firstClosable}
+              aria-label="Đến ngày"
+              value={form.endDate}
+              onChange={(event) => change('endDate', event.target.value)}
+            />
+          </label>
+          <label className="a-compact-field">
+            <span className="a-sr-only">Lý do hiển thị cho khách</span>
+            <input
+              className="a-input"
+              maxLength={150}
+              placeholder="Lý do (không bắt buộc)"
+              aria-label="Lý do hiển thị cho khách"
+              value={form.reason}
+              onChange={(event) => change('reason', event.target.value)}
+            />
+          </label>
+          <Button tone="primary" disabled={busy} onClick={add}>
+            Thêm ngày nghỉ
+          </Button>
+        </div>
+      </div>
+      <DataTable
+        labels={['Ngày nghỉ', 'Lý do', '']}
+        empty={upcoming.length === 0}
+        emptyText="Chưa có ngày nghỉ nào sắp tới."
+      >
+        {upcoming.map((day) => (
+          <tr key={day.id}>
+            <td>{closedRange(day)}</td>
+            <td>{day.reason || '—'}</td>
+            <td>
+              <Button
+                tone="danger"
+                disabled={busy}
+                aria-label={`Xóa ngày nghỉ ${closedRange(day)}`}
+                onClick={() =>
+                  run(
+                    { type: 'closedDay.delete', id: day.id },
+                    `Đã xóa ngày nghỉ ${closedRange(day)}.`,
+                  )
+                }
+              >
+                Xóa
+              </Button>
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+      {message && (
+        <p className="a-inline-warning a-form-message" role="status">
+          {message}
+        </p>
+      )}
+    </SectionCard>
+  )
+}
+
 const BANK_BIN = /^\d{6}$/
 const BANK_ACCOUNT = /^\d{6,20}$/
 
@@ -170,6 +333,12 @@ export default function AdminSettingsPage() {
       settings.bufferMinutes > 60
     )
       return setMessage('Số phút no-show từ 5 đến 120, số phút đệm từ 0 đến 60.')
+    if (
+      !Number.isInteger(settings.bookingWindowDays) ||
+      settings.bookingWindowDays < 1 ||
+      settings.bookingWindowDays > 365
+    )
+      return setMessage('Số ngày được đặt trước là số nguyên từ 1 đến 365.')
     if (
       settings.billing.serviceChargePercent < 0 ||
       settings.billing.serviceChargePercent > 30 ||
@@ -296,7 +465,35 @@ export default function AdminSettingsPage() {
               />
             </label>
           </div>
+          <div className="a-setting-row">
+            <div>
+              <h3>Đặt trước tối đa (ngày)</h3>
+              <p>
+                Áp dụng cho web, điện thoại và tại quầy. Ví dụ 7 ngày: hôm nay 26/11 thì đặt được
+                đến hết 03/12.
+              </p>
+            </div>
+            <label className="a-compact-field">
+              <span className="a-sr-only">Số ngày được đặt trước</span>
+              <input
+                className="a-input"
+                type="number"
+                min={1}
+                max={365}
+                step={1}
+                value={settings.bookingWindowDays}
+                onChange={(event) => update('bookingWindowDays', Number(event.target.value))}
+              />
+            </label>
+          </div>
         </SectionCard>
+        {data?.closedDays && (
+          <ClosedDaysCard
+            source={data.closedDays}
+            timezone={source.timezone}
+            bookingWindowDays={source.bookingWindowDays}
+          />
+        )}
         <SectionCard
           icon="cash"
           title="Thanh toán"
