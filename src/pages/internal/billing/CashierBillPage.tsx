@@ -1,15 +1,6 @@
-import { useState } from 'react'
 import { METHOD_LABEL, REQUEST_TYPE_LABEL, TABLE_STATUS_LABEL } from '../../../api/billing/labels'
 import { formatAmount, formatVnd } from '../../../api/billing/money'
-import {
-  adjustmentBlock,
-  billView,
-  discountBlock,
-  hasPermission,
-  paymentBlock,
-  staffName,
-} from '../../../api/billing/selectors'
-import { AdjustmentDialog, DiscountDialog } from '../../../components/billing/BillDialogs'
+import { billView, hasPermission, paymentBlock, staffName } from '../../../api/billing/selectors'
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon } from '../../../components/billing/Icon'
 import {
@@ -27,9 +18,6 @@ const when = (iso?: string) => (iso ? `${formatTime(iso)} · ${formatDate(iso)}`
 
 export default function CashierBillPage({ id }: { id: string }) {
   const { data, user } = useCashierSnapshot()
-  const [dialog, setDialog] = useState<
-    { kind: 'discount' } | { kind: 'adjust'; itemId: string } | null
-  >(null)
   const view = billView(data, id)
 
   if (!view) {
@@ -45,8 +33,6 @@ export default function CashierBillPage({ id }: { id: string }) {
 
   const { bill, table, session } = view
   const block = paymentBlock(data, view, user)
-  const discountReason = discountBlock(view, user)
-  const adjustReason = adjustmentBlock(view, user)
   const paid = bill.status === 'PAID'
   const canPay = !block || block.code === 'TRANSFER_PENDING'
 
@@ -61,18 +47,6 @@ export default function CashierBillPage({ id }: { id: string }) {
         <BillStatusBadge status={bill.status} />
         <span className="c-bill-code">{bill.code}</span>
         <div className="c-page-actions">
-          {!paid && (
-            <button
-              type="button"
-              className="k-btn"
-              disabled={!!discountReason}
-              title={discountReason || undefined}
-              onClick={() => setDialog({ kind: 'discount' })}
-            >
-              <Icon name="percent" />
-              Giảm giá
-            </button>
-          )}
           {hasPermission(user, paid ? 'receipts.print' : 'bills.prepare') && (
             <Link to={cashierPaths.receipt(bill.id)} className="k-btn">
               <Icon name="printer" />
@@ -105,25 +79,14 @@ export default function CashierBillPage({ id }: { id: string }) {
               {view.rounds.length} lượt gọi · {view.dishCount} món
             </span>
           </div>
-          <BillLines
-            view={view}
-            menu={data.menu}
-            action={
-              adjustReason
-                ? undefined
-                : (itemId) => (
-                    <button
-                      type="button"
-                      className="c-link-btn"
-                      onClick={() => setDialog({ kind: 'adjust', itemId })}
-                    >
-                      Điều chỉnh
-                    </button>
-                  )
-            }
-          />
+          <BillLines view={view} menu={data.menu} />
           <div className="c-bill-page-total">
-            <BillTotals bill={bill} config={data.config} paid={paid ? 0 : view.paid} />
+            <BillTotals
+              bill={bill}
+              config={data.config}
+              paid={paid ? 0 : view.counterPaid}
+              deposit={bill.deposit}
+            />
             <div className="c-due">
               <span className="c-due-label">{paid ? 'Đã thanh toán' : 'Còn phải thu'}</span>
               <span className={paid ? 'c-due-amount c-due-amount--paid' : 'c-due-amount'}>
@@ -235,18 +198,6 @@ export default function CashierBillPage({ id }: { id: string }) {
           </details>
         </div>
       </div>
-
-      {dialog?.kind === 'discount' && (
-        <DiscountDialog
-          view={view}
-          user={user}
-          config={data.config}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog?.kind === 'adjust' && (
-        <AdjustmentDialog view={view} itemId={dialog.itemId} onClose={() => setDialog(null)} />
-      )}
     </div>
   )
 }

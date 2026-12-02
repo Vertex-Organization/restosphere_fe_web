@@ -3,25 +3,37 @@ import { METHOD_LABEL } from '../../../api/billing/labels'
 import { cashSuggestions, formatAmount, formatVnd } from '../../../api/billing/money'
 import {
   billView,
+  discountBlock,
   hasPermission,
+  needsMemberPhone,
   paymentBlock,
   type BillView,
 } from '../../../api/billing/selectors'
-import type { CashierData, CashierStaff, Payment, PaymentMethod } from '../../../api/billing/types'
+import type {
+  BillingConfig,
+  CashierData,
+  CashierStaff,
+  Payment,
+  PaymentMethod,
+} from '../../../api/billing/types'
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon, type IconName } from '../../../components/billing/Icon'
 import { QrCode } from '../../../components/billing/QrCode'
-import { buildVietQr } from '../../../api/billing/vietqr'
-import { Alert, CopyButton, MoneyInput, PaymentStatusBadge } from '../../../components/billing/ui'
+import {
+  Alert,
+  CopyButton,
+  Dialog,
+  MoneyInput,
+  PaymentStatusBadge,
+} from '../../../components/billing/ui'
 import { formatTime } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
-import { cashierPaths } from '../../../routes/cashierRouter'
+import { cashierPaths, navigate } from '../../../routes/cashierRouter'
 
 const METHODS: { id: PaymentMethod; icon: IconName; hint: string }[] = [
   { id: 'CASH', icon: 'cash', hint: 'Nhận tiền tại quầy' },
   { id: 'PAYOS', icon: 'bank', hint: 'Khách quét QR, tự ghi nhận' },
-  { id: 'MANUAL_TRANSFER', icon: 'bank', hint: 'Khi payOS lỗi, quản lý xác nhận' },
 ]
 
 /** One key per payment attempt: a retried submit of the same attempt can never be recorded twice. */
@@ -65,6 +77,8 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
     main = <PaymentResult payment={done} view={view} onContinue={() => setDoneId(null)} />
   } else if (bill.status === 'PAID') {
     main = <PaidPanel view={view} />
+  } else if (view.remaining === 0) {
+    main = <ZeroDuePanel data={data} view={view} user={user} />
   } else {
     main = (
       <>
@@ -73,7 +87,9 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
           <b className="c-pay-due-amount">{formatVnd(view.remaining)}</b>
           {view.paid > 0 && (
             <span className="c-pay-due-sub">
-              Tổng {formatVnd(bill.totals.total)} · đã thu {formatVnd(view.paid)}
+              Tổng {formatVnd(bill.totals.total)}
+              {bill.deposit ? ` · đã cọc ${formatVnd(bill.deposit)}` : ''}
+              {view.counterPaid > 0 ? ` · đã thu ${formatVnd(view.counterPaid)}` : ''}
             </span>
           )}
         </div>
@@ -115,15 +131,6 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
           />
         )}
         {effective === 'PAYOS' && <PayosPanel data={data} view={view} user={user} />}
-        {effective === 'MANUAL_TRANSFER' && (
-          <ManualTransferPanel
-            key={`${bill.id}:${bill.version}`}
-            data={data}
-            view={view}
-            user={user}
-            onDone={setDoneId}
-          />
-        )}
       </>
     )
   }
@@ -150,18 +157,25 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
             <span>
               {view.session.guests} khách · {view.dishCount} món
             </span>
-            <Link to={cashierPaths.bill(bill.id)} className="c-alert-link">
+            <Link to={cashierPaths.bill(bill.id)} className="k-btn k-btn--ghost c-bill-more">
               Chi tiết
+              <Icon name="chevronRight" size={14} />
             </Link>
           </div>
           <div className="c-summary-lines">
             <BillLines view={view} menu={data.menu} compact />
           </div>
-          <BillTotals bill={bill} config={data.config} />
+          <DiscountSection view={view} user={user} config={data.config} />
           <div className="c-summary-total">
             <span>Tổng hóa đơn</span>
             <b>{formatVnd(bill.totals.total)}</b>
           </div>
+          {!!bill.deposit && (
+            <div className="c-summary-deposit">
+              <span>Đã cọc</span>
+              <b>−{formatVnd(bill.deposit)}</b>
+            </div>
+          )}
           {view.payments.length > 0 && (
             <details className="c-pay-history">
               <summary>{view.payments.length} giao dịch của hóa đơn</summary>
@@ -187,6 +201,234 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
   )
 }
 
+function DiscountSection({
+  view,
+  user,
+  config,
+}: {
+  view: BillView
+  user: CashierStaff
+  config: BillingConfig
+}) {
+  const { run, isPending } = useCashierSnapshot()
+  const [error, setError] = useState('')
+  const { bill } = view
+  const busy = isPending(`discount:${bill.id}`)
+  const canRemove =
+    !!bill.discount &&
+    !view.pending &&
+    !discountBlock(view, user) &&
+    hasPermission(user, 'bills.prepare')
+
+  const remove = async () => {
+    if (busy) return
+    const outcome = await run(
+      { type: 'remove-discount', billId: bill.id, billVersion: bill.version },
+      [`discount:${bill.id}`],
+    )
+    if (outcome && !outcome.ok) setError(outcome.error)
+  }
+
+  return (
+    <>
+      <BillTotals
+        bill={bill}
+        config={config}
+        discountAction={
+          canRemove ? (
+            <button
+              type="button"
+              className="k-btn k-btn--outline c-mini-btn"
+              disabled={busy}
+              onClick={() => void remove()}
+            >
+              Gỡ
+            </button>
+          ) : null
+        }
+      />
+      <DiscountCodeBox view={view} user={user} error={error} onError={setError} />
+    </>
+  )
+}
+
+function DiscountCodeBox({
+  view,
+  user,
+  error,
+  onError: setError,
+}: {
+  view: BillView
+  user: CashierStaff
+  error: string
+  onError: (message: string) => void
+}) {
+  const { run, isPending } = useCashierSnapshot()
+  const [code, setCode] = useState('')
+  const [phone, setPhone] = useState('')
+  const [askPhone, setAskPhone] = useState(false)
+  const { bill } = view
+  const busy = isPending(`discount:${bill.id}`)
+  const applied = bill.discount?.code
+
+  const apply = async () => {
+    const trimmed = code.trim()
+    if (busy) return
+    if (!trimmed) return setError('Nhập mã giảm giá.')
+    if (askPhone && !phone.trim()) return setError('Nhập số điện thoại thành viên.')
+    const outcome = await run(
+      {
+        type: 'apply-discount-code',
+        billId: bill.id,
+        billVersion: bill.version,
+        code: trimmed,
+        ...(askPhone ? { phone: phone.trim() } : {}),
+      },
+      [`discount:${bill.id}`],
+    )
+    if (!outcome) return
+    if (outcome.ok) {
+      setCode('')
+      setPhone('')
+      setAskPhone(false)
+      setError('')
+      return
+    }
+    if (needsMemberPhone(outcome.error)) setAskPhone(true)
+    setError(outcome.error)
+  }
+
+  if (view.pending) {
+    return (
+      <div className="c-discount-code">
+        <p className="k-hint">Hủy QR trước khi đổi mã</p>
+      </div>
+    )
+  }
+
+  if (applied) {
+    return error ? (
+      <p className="k-hint" role="alert">
+        {error}
+      </p>
+    ) : null
+  }
+
+  if (bill.status === 'PAID') return null
+  const block = discountBlock(view, user)
+  if (block) return <p className="k-hint">{block}</p>
+
+  return (
+    <form
+      className="c-discount-code"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        void apply()
+      }}
+    >
+      <label className="k-field">
+        <span className="k-label">Mã giảm giá</span>
+        <span className="c-discount-row">
+          <input
+            className="k-input"
+            autoComplete="off"
+            spellCheck={false}
+            value={code}
+            disabled={busy}
+            aria-invalid={!!error}
+            onChange={(e) => {
+              setCode(e.target.value)
+              setError('')
+            }}
+          />
+          <button type="submit" className="k-btn" disabled={busy || !code.trim()} aria-busy={busy}>
+            {busy ? 'Đang áp…' : 'Áp dụng'}
+          </button>
+        </span>
+      </label>
+      {askPhone && (
+        <label className="k-field">
+          <span className="k-label">SĐT thành viên</span>
+          <input
+            className="k-input"
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            value={phone}
+            disabled={busy}
+            onChange={(e) => {
+              setPhone(e.target.value)
+              setError('')
+            }}
+          />
+        </label>
+      )}
+      {error && (
+        <p className="k-hint" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
+function ZeroDuePanel({
+  data,
+  view,
+  user,
+}: {
+  data: CashierData
+  view: BillView
+  user: CashierStaff
+}) {
+  const { run, isPending } = useCashierSnapshot()
+  const [error, setError] = useState('')
+  const busy = isPending(`pay:${view.bill.id}`)
+  const block = paymentBlock(data, view, user)
+  const blocked = block && block.code !== 'NOTHING_DUE' ? block : null
+
+  const close = async () => {
+    if (busy || blocked) return
+    const outcome = await run(
+      { type: 'close-zero', billId: view.bill.id, billVersion: view.bill.version },
+      [`pay:${view.bill.id}`],
+    )
+    if (!outcome) return
+    if (!outcome.ok) return setError(outcome.error)
+    navigate(cashierPaths.receipt(view.bill.id))
+  }
+
+  return (
+    <div className="c-tender">
+      <p className="c-pay-due-sub">
+        {view.bill.deposit
+          ? 'Tiền cọc đã đủ, không cần thu thêm'
+          : 'Hóa đơn 0đ, không cần thu tiền'}
+      </p>
+      {blocked && (
+        <Alert tone="warning" icon="info">
+          {blocked.text}
+        </Alert>
+      )}
+      {error && (
+        <Alert tone="danger" icon="alert">
+          {error}
+        </Alert>
+      )}
+      <button
+        type="button"
+        className="k-btn k-btn--primary c-confirm"
+        disabled={busy || !!blocked}
+        aria-busy={busy}
+        onClick={() => void close()}
+      >
+        {busy ? 'Đang đóng…' : 'Đóng hóa đơn'}
+      </button>
+    </div>
+  )
+}
+
 function CashForm({
   data,
   view,
@@ -199,8 +441,6 @@ function CashForm({
   onDone: (id: string) => void
 }) {
   const { run, isPending } = useCashierSnapshot()
-  const [split, setSplit] = useState(false)
-  const [amount, setAmount] = useState<number | null>(null)
   const [tendered, setTendered] = useState<number | null>(null)
   const [error, setError] = useState('')
   const attempt = useRef<string | null>(null)
@@ -209,31 +449,22 @@ function CashForm({
   const block = paymentBlock(data, view, user)
 
   const remaining = view.remaining
-  const collect = split ? amount : remaining
-  const change = collect !== null && tendered !== null ? tendered - collect : null
-  const amountError =
-    split && amount !== null && (amount <= 0 || amount > remaining)
-      ? `Từ 1đ đến ${formatVnd(remaining)}.`
-      : ''
-  // Any edit starts a new attempt; an unchanged retry keeps the same key.
-  const edit =
-    <T,>(setter: (value: T) => void) =>
-    (value: T) => {
-      attempt.current = null
-      setError('')
-      setter(value)
-    }
+  const entered = tendered !== null && tendered > 0 ? tendered : 0
+  const full = entered >= remaining
+  const collect = full ? remaining : entered
+  const change = full ? entered - remaining : 0
+  const edit = (value: number | null) => {
+    attempt.current = null
+    setError('')
+    setTendered(value)
+  }
 
   const submit = async () => {
     if (busy || block) return
-    if (collect === null || collect <= 0) return setError('Nhập số tiền thu.')
-    if (collect > remaining)
-      return setError(`Số tiền thu không được lớn hơn ${formatVnd(remaining)}.`)
-    if (tendered === null) {
+    if (!entered) {
       tenderInput.current?.focus()
       return setError('Nhập số tiền khách đưa.')
     }
-    if (tendered < collect) return setError(`Khách đưa còn thiếu ${formatVnd(collect - tendered)}.`)
     attempt.current ??= newAttemptKey(view.bill.id)
     const outcome = await run(
       {
@@ -241,7 +472,7 @@ function CashForm({
         billId: view.bill.id,
         billVersion: view.bill.version,
         amount: collect,
-        tendered,
+        tendered: entered,
         idempotencyKey: attempt.current,
       },
       [`pay:${view.bill.id}`],
@@ -249,7 +480,12 @@ function CashForm({
     if (!outcome) return
     if (!outcome.ok) return setError(outcome.error)
     attempt.current = null
-    if (outcome.result.ref) onDone(outcome.result.ref)
+    if (full) {
+      if (outcome.result.ref) onDone(outcome.result.ref)
+      return
+    }
+    setTendered(null)
+    tenderInput.current?.focus()
   }
 
   if (block)
@@ -258,7 +494,6 @@ function CashForm({
         {block.text}
       </Alert>
     )
-  const short = change !== null && change < 0
 
   return (
     <form
@@ -269,45 +504,42 @@ function CashForm({
         void submit()
       }}
     >
-      {split && (
-        <MoneyInput
-          label="Thu bằng tiền mặt"
-          value={amount}
-          onChange={edit(setAmount)}
-          invalid={!!amountError}
-          aside={<span className="k-hint">{amountError || `Tối đa ${formatVnd(remaining)}`}</span>}
-        />
-      )}
       <div className="c-tender-row">
         <MoneyInput
           label="Khách đưa"
           value={tendered}
-          onChange={edit(setTendered)}
+          onChange={edit}
           large
           autoFocus
           inputRef={tenderInput}
-          invalid={short}
           placeholder="0"
         />
-        <div className={short ? 'c-change c-change--short' : 'c-change'} aria-live="polite">
-          <span>{short ? 'Còn thiếu' : 'Tiền thừa'}</span>
-          <b>{change === null ? '—' : formatVnd(Math.abs(change))}</b>
-        </div>
+        {full && (
+          <div className="c-change" aria-live="polite">
+            <span>Tiền thừa trả khách</span>
+            <b>{formatVnd(change)}</b>
+          </div>
+        )}
       </div>
-      {collect !== null && collect > 0 && (
-        <div className="c-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
-          {cashSuggestions(collect).map((value) => (
-            <button
-              key={value}
-              type="button"
-              className="c-quick-btn"
-              aria-pressed={tendered === value}
-              onClick={() => edit(setTendered)(value)}
-            >
-              {value === collect ? 'Đủ tiền' : formatAmount(value)}
-            </button>
-          ))}
-        </div>
+      <div className="c-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
+        {cashSuggestions(remaining).map((value) => (
+          <button
+            key={value}
+            type="button"
+            className="c-quick-btn"
+            aria-pressed={tendered === value}
+            onClick={() => edit(value)}
+          >
+            {value === remaining ? 'Đủ tiền' : formatAmount(value)}
+          </button>
+        ))}
+      </div>
+      {!entered && <p className="k-hint">Nhập số tiền khách đưa</p>}
+      {!!entered && !full && (
+        <Alert tone="warning" icon="info">
+          Thiếu {formatVnd(remaining - entered)}. Thu {formatVnd(entered)} tiền mặt, phần còn lại
+          thu tiếp bằng payOS.
+        </Alert>
       )}
       {error && (
         <Alert tone="danger" icon="alert">
@@ -317,20 +549,17 @@ function CashForm({
       <button
         type="submit"
         className="k-btn k-btn--primary c-confirm"
-        disabled={busy || collect === null || !!amountError || short}
+        disabled={busy || !entered}
         aria-busy={busy}
       >
         {busy ? (
           'Đang ghi nhận…'
         ) : (
           <>
-            Xác nhận thu {collect ? formatVnd(collect) : ''}
+            {full || !entered ? 'Xác nhận thu' : 'Thu'} {formatVnd(entered ? collect : remaining)}
             <Icon name="check" />
           </>
         )}
-      </button>
-      <button type="button" className="c-text-btn" onClick={() => edit(setSplit)(!split)}>
-        {split ? 'Thu toàn bộ bằng tiền mặt' : 'Chia nhiều phương thức (thu một phần)'}
       </button>
     </form>
   )
@@ -395,7 +624,19 @@ function PendingPayos({ payment, user }: { payment: Payment; user: CashierStaff 
   const { run, isPending } = useCashierSnapshot()
   const [error, setError] = useState('')
   const busy = isPending(`pay:${payment.billId}`)
+  const [confirming, setConfirming] = useState(false)
   const canCreate = hasPermission(user, 'payments.create')
+
+  const cancel = async () => {
+    if (busy) return
+    const outcome = await run({ type: 'cancel-payos-link', billId: payment.billId }, [
+      `pay:${payment.billId}`,
+    ])
+    if (outcome && !outcome.ok) {
+      setConfirming(false)
+      setError(outcome.error)
+    }
+  }
 
   const refresh = async () => {
     if (busy) return
@@ -447,228 +688,53 @@ function PendingPayos({ payment, user }: { payment: Payment; user: CashierStaff 
           In bill có QR
         </Link>
         {canCreate && (
-          <button
-            type="button"
-            className="k-btn k-btn--primary"
-            disabled={busy}
-            aria-busy={busy}
-            onClick={() => void refresh()}
-          >
-            Kiểm tra lại
-          </button>
+          <>
+            <button
+              type="button"
+              className="k-btn k-btn--outline"
+              disabled={busy}
+              onClick={() => setConfirming(true)}
+            >
+              Hủy QR
+            </button>
+            <button
+              type="button"
+              className="k-btn k-btn--primary"
+              disabled={busy}
+              aria-busy={busy}
+              onClick={() => void refresh()}
+            >
+              Kiểm tra lại
+            </button>
+          </>
         )}
       </div>
+      {confirming && (
+        <Dialog
+          title="Hủy mã QR payOS"
+          onClose={() => setConfirming(false)}
+          onSubmit={() => void cancel()}
+          footer={
+            <>
+              <button type="button" className="k-btn" onClick={() => setConfirming(false)}>
+                Giữ mã QR
+              </button>
+              <button
+                type="submit"
+                className="k-btn k-btn--primary"
+                disabled={busy}
+                aria-busy={busy}
+              >
+                {busy ? 'Đang hủy…' : 'Hủy QR'}
+              </button>
+            </>
+          }
+        >
+          <p>Hủy mã QR này? Khách sẽ không quét để trả được nữa. Mã giảm giá đã áp vẫn giữ.</p>
+        </Dialog>
+      )}
     </div>
   )
-}
-
-function ManualTransferPanel({
-  data,
-  view,
-  user,
-  onDone,
-}: {
-  data: CashierData
-  view: BillView
-  user: CashierStaff
-  onDone: (id: string) => void
-}) {
-  const { run, isPending } = useCashierSnapshot()
-  const [split, setSplit] = useState(false)
-  const [amount, setAmount] = useState<number | null>(null)
-  const [reference, setReference] = useState('')
-  const [proof, setProof] = useState('')
-  const [managerEmail, setManagerEmail] = useState('')
-  const [managerPassword, setManagerPassword] = useState('')
-  const [checked, setChecked] = useState(false)
-  const [error, setError] = useState('')
-  const attempt = useRef<string | null>(null)
-  const busy = isPending(`pay:${view.bill.id}`)
-  const bank = data.config.bank
-  const block = paymentBlock(data, view, user)
-
-  if (block)
-    return (
-      <Alert tone="warning" icon="info">
-        {block.text}
-      </Alert>
-    )
-  if (!bank)
-    return (
-      <Alert tone="warning" icon="info">
-        Chưa cấu hình tài khoản nhận chuyển khoản.
-      </Alert>
-    )
-
-  const collect = split ? amount : view.remaining
-  const edit =
-    <T,>(setter: (value: T) => void) =>
-    (value: T) => {
-      attempt.current = null
-      setError('')
-      setter(value)
-    }
-
-  const submit = async () => {
-    if (busy) return
-    if (!collect || collect <= 0 || collect > view.remaining)
-      return setError(`Số tiền từ 1đ đến ${formatVnd(view.remaining)}.`)
-    if (!reference.trim()) return setError('Nhập mã giao dịch trên sao kê ngân hàng.')
-    if (!managerEmail.trim() || !managerPassword)
-      return setError('Quản lý nhập email và mật khẩu để xác nhận.')
-    if (!checked) return setError('Quản lý xác nhận đã thấy tiền vào tài khoản nhà hàng.')
-    attempt.current ??= newAttemptKey(view.bill.id)
-    const outcome = await run(
-      {
-        type: 'pay-manual-transfer',
-        billId: view.bill.id,
-        billVersion: view.bill.version,
-        amount: collect,
-        idempotencyKey: attempt.current,
-        transactionReference: reference.trim(),
-        ...(proof.trim() ? { proofImageUrl: proof.trim() } : {}),
-        managerEmail: managerEmail.trim(),
-        managerPassword,
-      },
-      [`pay:${view.bill.id}`],
-    )
-    if (!outcome) return
-    setManagerPassword('')
-    if (!outcome.ok) return setError(outcome.error)
-    attempt.current = null
-    if (outcome.result.ref) onDone(outcome.result.ref)
-  }
-
-  return (
-    <form
-      className="c-tender"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault()
-        void submit()
-      }}
-    >
-      <Alert tone="info" icon="info">
-        Chỉ dùng khi payOS lỗi. Khách chuyển vào đúng tài khoản chính thức của nhà hàng; quản lý
-        kiểm tra ứng dụng ngân hàng rồi xác nhận ngay tại quầy.
-      </Alert>
-      <div className="c-bankcard">
-        <Icon name="bank" size={18} />
-        <div>
-          <b>{bank.bankName}</b>
-          <span className="k-mono">
-            {bank.accountNumber} · {bank.accountName}
-          </span>
-        </div>
-      </div>
-      <StaticQr data={data} amount={collect} note={view.bill.code} />
-      {split && (
-        <MoneyInput
-          label="Số tiền chuyển khoản"
-          value={amount}
-          onChange={edit(setAmount)}
-          aside={<span className="k-hint">Tối đa {formatVnd(view.remaining)}</span>}
-        />
-      )}
-      <div className="k-field">
-        <label className="k-label" htmlFor="bank-ref">
-          Mã giao dịch ngân hàng
-        </label>
-        <input
-          id="bank-ref"
-          className="k-input k-mono"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={150}
-          value={reference}
-          onChange={(e) => edit(setReference)(e.target.value)}
-          placeholder="Mã trên sao kê hoặc app ngân hàng"
-        />
-      </div>
-      <div className="k-field">
-        <label className="k-label" htmlFor="bank-proof">
-          Ảnh chứng từ (đường dẫn, không bắt buộc)
-        </label>
-        <input
-          id="bank-proof"
-          className="k-input"
-          autoComplete="off"
-          maxLength={500}
-          value={proof}
-          onChange={(e) => edit(setProof)(e.target.value)}
-          placeholder="https://"
-        />
-      </div>
-      <div className="k-field">
-        <label className="k-label" htmlFor="mgr-email">
-          Email quản lý
-        </label>
-        <input
-          id="mgr-email"
-          className="k-input"
-          type="email"
-          autoComplete="off"
-          value={managerEmail}
-          onChange={(e) => edit(setManagerEmail)(e.target.value)}
-        />
-      </div>
-      <div className="k-field">
-        <label className="k-label" htmlFor="mgr-password">
-          Mật khẩu quản lý
-        </label>
-        <input
-          id="mgr-password"
-          className="k-input"
-          type="password"
-          autoComplete="new-password"
-          value={managerPassword}
-          onChange={(e) => edit(setManagerPassword)(e.target.value)}
-        />
-      </div>
-      <label className="k-check">
-        <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-        Tôi đã thấy {collect ? formatVnd(collect) : 'số tiền'} vào tài khoản nhà hàng.
-      </label>
-      {error && (
-        <Alert tone="danger" icon="alert">
-          {error}
-        </Alert>
-      )}
-      <button
-        type="submit"
-        className="k-btn k-btn--primary c-confirm"
-        disabled={busy || !collect}
-        aria-busy={busy}
-      >
-        {busy ? 'Đang ghi nhận…' : `Quản lý xác nhận ${collect ? formatVnd(collect) : ''}`}
-      </button>
-      <button type="button" className="c-text-btn" onClick={() => edit(setSplit)(!split)}>
-        {split ? 'Chuyển khoản toàn bộ' : 'Chia nhiều phương thức (thu một phần)'}
-      </button>
-    </form>
-  )
-}
-
-/** Static VietQR of the restaurant account; shown only when the BIN and account are set. */
-function StaticQr({
-  data,
-  amount,
-  note,
-}: {
-  data: CashierData
-  amount: number | null
-  note: string
-}) {
-  const bank = data.config.bank
-  if (!bank) return null
-  const payload = buildVietQr({
-    bin: bank.bin ?? '',
-    accountNumber: bank.accountNumber,
-    ...(amount && amount > 0 ? { amount } : {}),
-    note,
-  })
-  if (!payload) return null
-  return <QrCode value={payload} label="Mã QR chuyển khoản vào tài khoản nhà hàng" />
 }
 
 function PayosQr({ payment }: { payment: Payment }) {
@@ -760,9 +826,6 @@ function PaidPanel({ view }: { view: BillView }) {
           </li>
         ))}
       </ul>
-      <p className="k-hint">
-        Muốn hủy một giao dịch đã hoàn tất, gửi yêu cầu từ trang chi tiết giao dịch.
-      </p>
       <div className="c-result-actions">
         <Link to={cashierPaths.pos} className="k-btn k-btn--lg">
           Về quầy

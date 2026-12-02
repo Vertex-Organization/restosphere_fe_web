@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   buildDayView,
   filterByRange,
@@ -18,20 +17,22 @@ import { Icon } from '../../../components/kitchen/Icon'
 import { SelectMenu, type SelectOption } from '../../../components/kitchen/SelectMenu'
 import { SegmentedFilter } from '../../../components/kitchen/SegmentedFilter'
 import { useKitchenSnapshot } from '../../../hooks/kitchen/kitchenDataContext'
+import { useNotificationView } from '../../../hooks/kitchen/useNotificationView'
 import { useNow } from '../../../hooks/kitchen/useNow'
 import { kitchenPaths, navigate } from '../../../routes/kitchenRouter'
 
 const RANGE_OPTIONS: SelectOption<NotifyRange>[] = [
   { value: 'today', label: 'Hôm nay' },
   { value: '3days', label: '3 ngày gần nhất' },
+  { value: 'all', label: 'Tất cả' },
 ]
 
 export default function KitchenNotificationsPage() {
   const { data, run, isPending, user } = useKitchenSnapshot()
   const now = useNow()
-  const [range, setRange] = useState<NotifyRange>('today')
-  const [filter, setFilter] = useState<'all' | 'unread'>('all')
-  const [limit, setLimit] = useState(NOTIFICATION_PAGE_SIZE)
+  const { range, filter, limit, setLimit, changeRange, changeFilter } = useNotificationView(
+    kitchenPaths.notifications,
+  )
   const sorted = [...data.notifications].sort((a, b) => b.at.localeCompare(a.at))
   const isUnread = (n: KitchenNotification) => !n.readBy.includes(user.id)
   const inRange = filterByRange(sorted, now, range)
@@ -47,15 +48,6 @@ export default function KitchenNotificationsPage() {
     if (n.orderId && data.orders.some((o) => o.id === n.orderId))
       navigate(kitchenPaths.ticket(n.orderId))
     else if (n.kind === 'MENU_REQUEST') navigate(kitchenPaths.menuStatus)
-  }
-
-  const changeRange = (next: NotifyRange) => {
-    setRange(next)
-    setLimit(NOTIFICATION_PAGE_SIZE)
-  }
-  const changeFilter = (next: 'all' | 'unread') => {
-    setFilter(next)
-    setLimit(NOTIFICATION_PAGE_SIZE)
   }
 
   return (
@@ -95,7 +87,7 @@ export default function KitchenNotificationsPage() {
         <div className="k-notif-groups">
           {groups.map((group) => (
             <section key={group.id}>
-              {range === '3days' && <h3 className="k-notif-group">{group.label}</h3>}
+              {range !== 'today' && <h3 className="k-notif-group">{group.label}</h3>}
               <ul className="k-notifs">
                 {group.items.map((n) => {
                   const fresh = isUnread(n)

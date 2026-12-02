@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { markNotificationsRead } from '../../api/billing/unread'
 import { kitchenService } from '../../api/kitchen/service'
 import { isPollDue, POLL_VISIBLE_MS } from '../../api/kitchen/polling'
 import { ApiError } from '../../api/client'
@@ -110,6 +111,16 @@ export function KitchenDataProvider({
       if (keys.some((key) => pendingRef.current.has(key))) return null
       keys.forEach((key) => pendingRef.current.add(key))
       setPending(new Set(pendingRef.current))
+      if (command.type === 'read-notifications') {
+        setData((current) =>
+          current
+            ? {
+                ...current,
+                notifications: markNotificationsRead(current.notifications, user.id, command.ids),
+              }
+            : current,
+        )
+      }
       try {
         const result = await kitchenService.execute(user, command)
         accept(result.data)
@@ -124,6 +135,7 @@ export function KitchenDataProvider({
             ? error.status === 0 || error.status >= 500
             : error instanceof KitchenError && error.code === 'NETWORK'
         setFeedback({ id: ++feedbackId.current, tone: 'error', text: messageOf(error), network })
+        if (command.type === 'read-notifications') void refresh()
         if (
           (error instanceof ApiError && [404, 409].includes(error.status)) ||
           (error instanceof KitchenError &&

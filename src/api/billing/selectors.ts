@@ -15,6 +15,7 @@ import type {
   ScheduledShift,
   TableSession,
 } from './types'
+import { countUnread } from './unread'
 
 export function hasPermission(
   user: CashierStaff | null | undefined,
@@ -111,6 +112,8 @@ export interface BillView {
   payments: Payment[]
   /** Sum of succeeded payments. */
   paid: number
+  /** Money collected at the counter: succeeded payments minus the reservation deposit. */
+  counterPaid: number
   remaining: number
   pending?: Payment
   /** Latest payment was a failed transfer that has not been replaced yet. */
@@ -153,7 +156,8 @@ export function billView(data: CashierData, billId: string): BillView | null {
     items,
     payments,
     paid,
-    remaining: Math.max(0, bill.totals.total - paid),
+    counterPaid: Math.max(0, paid - (bill.deposit ?? 0)),
+    remaining: Math.max(0, bill.outstanding ?? bill.totals.total - paid),
     pending: payments.find((p) => p.status === 'PENDING'),
     failed: last?.status === 'FAILED' ? last : undefined,
     requests,
@@ -214,6 +218,8 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
 }
 
 /** Why the discount on this bill cannot be changed (empty when it can). */
+export const needsMemberPhone = (message: string) => /số điện thoại|sđt/i.test(message)
+
 export function discountBlock(view: BillView, actor: CashierStaff) {
   if (!hasPermission(actor, 'discounts.apply') && !hasPermission(actor, 'discounts.request'))
     return 'Tài khoản không có quyền giảm giá.'
@@ -223,17 +229,6 @@ export function discountBlock(view: BillView, actor: CashierStaff) {
     return 'Hóa đơn đã có giao dịch, không thể đổi giảm giá.'
   if (view.blockingRequest) return `Đang có yêu cầu ${view.blockingRequest.code} chờ duyệt.`
   if (view.bill.totals.subtotal <= 0) return 'Chưa có món để giảm giá.'
-  return ''
-}
-
-/** Why a line cannot be submitted for removal (empty when it can). */
-export function adjustmentBlock(view: BillView, actor: CashierStaff) {
-  if (!hasPermission(actor, 'requests.create'))
-    return 'Tài khoản không có quyền gửi yêu cầu điều chỉnh.'
-  if (view.bill.status === 'PAID') return 'Hóa đơn đã thanh toán.'
-  if (view.payments.some((p) => p.status === 'SUCCEEDED' || p.status === 'PENDING'))
-    return 'Hóa đơn đã có giao dịch.'
-  if (view.blockingRequest) return `Đang có yêu cầu ${view.blockingRequest.code} chờ duyệt.`
   return ''
 }
 
@@ -254,6 +249,8 @@ export interface PosRow {
   dishCount: number
   total: number
   remaining: number
+  hasDeposit: boolean
+  hasDiscount: boolean
   transferPending: boolean
   transferFailed: boolean
   requestPending: boolean
@@ -297,6 +294,8 @@ export function posRows(data: CashierData, now: number): PosRow[] {
       dishCount: view.dishCount,
       total: bill.totals.total,
       remaining: view.remaining,
+      hasDeposit: (bill.deposit ?? 0) > 0,
+      hasDiscount: !!bill.discount,
       transferPending: !!view.pending,
       transferFailed: !!view.failed,
       requestPending: !!view.blockingRequest,
@@ -420,7 +419,7 @@ export function shiftSummary(data: CashierData, shift: CashierShift): ShiftSumma
 }
 
 export function unreadCount(data: CashierData, userId: string) {
-  return data.notifications.filter((n) => !n.readBy.includes(userId)).length
+  return countUnread(data.notifications, userId)
 }
 
 export function pendingRequestCount(data: CashierData) {

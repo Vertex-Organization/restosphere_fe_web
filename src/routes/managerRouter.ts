@@ -16,6 +16,7 @@ export const managerPages = [
   'shifts',
   'menu',
   'categories',
+  'discounts',
   'approvals',
   'reports',
   'notifications',

@@ -44,8 +44,7 @@ export const COPY = {
     spice: 'Độ cay',
     pairs: 'Gợi ý dùng kèm',
     close: 'Đóng',
-    priceNote:
-      'Giá tham khảo, có thể thay đổi theo mùa. Hải sản tính theo kg được cân tại bàn trước khi chế biến.',
+    priceNote: 'Giá tham khảo, có thể thay đổi theo mùa.',
     allergyNote: 'Vui lòng báo nhân viên nếu bạn bị dị ứng; bếp dùng chung dụng cụ cho nhiều món.',
     print: 'Bản in',
     printMenu: 'Thực đơn',
@@ -90,8 +89,7 @@ export const COPY = {
     spice: 'Spice',
     pairs: 'Goes well with',
     close: 'Close',
-    priceNote:
-      'Indicative prices that may change with the season. Seafood priced per kg is weighed at your table before cooking.',
+    priceNote: 'Indicative prices that may change with the season.',
     allergyNote:
       'Please tell our team about any allergies; our kitchen shares equipment between dishes.',
     print: 'Printable',
@@ -125,8 +123,8 @@ export const ALLERGEN_LABEL: Record<Language, Record<Allergen, string>> = {
 }
 
 const UNIT: Record<Language, Record<PriceUnit, string>> = {
-  vi: { portion: '', kg: ' / kg', glass: ' / ly', bottle: ' / chai' },
-  en: { portion: '', kg: ' / kg', glass: ' / glass', bottle: ' / bottle' },
+  vi: { portion: '', glass: ' / ly', bottle: ' / chai' },
+  en: { portion: '', glass: ' / glass', bottle: ' / bottle' },
 }
 
 const money = {

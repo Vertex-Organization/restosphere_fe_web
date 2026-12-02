@@ -1,6 +1,5 @@
 export interface PreorderLine {
   dishId: string
-  /** Portions, or kilograms for seafood priced per kg. */
   quantity: number
   name?: string
 }

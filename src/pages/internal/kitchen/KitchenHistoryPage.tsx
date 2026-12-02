@@ -7,7 +7,6 @@ import {
   formatDate,
   formatTime,
   localDayKey,
-  quantityLabel,
   searchable,
   shortCode,
 } from '../../../components/kitchen/format'
@@ -164,7 +163,7 @@ export default function KitchenHistoryPage() {
                     {item.note && <span className="k-history-note"> · {item.note}</span>}
                   </span>
                 </td>
-                <td className="k-num k-strong">{quantityLabel(item.quantity, item.unit)}</td>
+                <td className="k-num k-strong">{item.quantity}</td>
                 <td className="k-mono k-center">{time(item.submittedAt)}</td>
                 <td className="k-mono k-center">{time(item.startedAt)}</td>
                 <td className="k-mono k-center">{time(finishedAt(item))}</td>

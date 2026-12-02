@@ -68,61 +68,69 @@ test('a pending request can be withdrawn only by its sender and becomes WITHDRAW
   )
 })
 
-test('requesting a discount creates a BILL request with the discount amount', () => {
+test('commands for discount requests, adjustments, voids and manual transfers are no longer accepted', () => {
   const d = seed()
-  const bill = d.bills.find(
-    (b) =>
-      b.status === 'PAYMENT_REQUESTED' &&
-      !b.discount &&
-      !d.requests.some((r) => r.billId === b.id && r.status === 'PENDING'),
-  )
-  const next = run(d, {
-    type: 'request-discount',
-    billId: bill.id,
-    billVersion: bill.version,
-    discount: { mode: 'PERCENT', value: 5, reason: 'Khách thân thiết' },
-  })
-  const r = next.requests[0]
-  assert.equal(r.type, 'DISCOUNT')
-  assert.equal(r.targetType, 'BILL')
-  assert.equal(r.targetId, bill.id)
-  assert.equal(r.amount, r.discount.amount)
-  assert.equal(r.status, 'PENDING')
+  const bill = d.bills.find((b) => b.status === 'PAYMENT_REQUESTED')
+  const commands = [
+    { type: 'apply-discount', billId: bill.id, billVersion: bill.version },
+    { type: 'request-discount', billId: bill.id, billVersion: bill.version },
+    { type: 'request-adjustment', billId: bill.id, itemId: 'x', reason: 'Khách trả lại món' },
+    { type: 'request-void', paymentId: 'x', reason: 'Ghi nhầm' },
+    { type: 'pay-manual-transfer', billId: bill.id, billVersion: bill.version },
+    { type: 'deposit-manual-transfer', reservationId: 'x' },
+  ]
+  for (const command of commands) assert.throws(() => run(d, command), /không thuộc quyền/)
 })
 
-test('approved item adjustment voids the line and refuses duplicate removal', () => {
+test('removing a discount recomputes the bill and writes history', async () => {
+  const { sessionItems } = await import(moduleUrl('src/api/billing/selectors.ts'))
+  const { computeTotals } = await import(moduleUrl('src/api/billing/money.ts'))
   const d = seed()
   const bill = d.bills.find(
     (b) =>
       b.status === 'PAYMENT_REQUESTED' &&
+      !d.requests.some((r) => r.billId === b.id && r.status === 'PENDING') &&
       !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)),
   )
-  const orders = d.orders.filter((o) => o.sessionId === bill.sessionId)
-  const item = d.items.find((i) => orders.some((o) => o.id === i.orderId) && i.status === 'SERVED')
-  d.requests = []
-  const requested = run(d, {
-    type: 'request-adjustment',
+  const full = bill.totals.total
+  bill.discount = {
+    mode: 'PERCENT',
+    value: 10,
+    reason: 'Khách thân thiết',
+    appliedBy: cashier,
+    appliedAt: now.toISOString(),
+  }
+  bill.totals = computeTotals(sessionItems(d, bill.sessionId), bill.discount, d.config)
+  assert.ok(bill.totals.total < full)
+  const next = run(d, { type: 'remove-discount', billId: bill.id, billVersion: bill.version })
+  const after = next.bills.find((b) => b.id === bill.id)
+  assert.equal(after.discount, undefined)
+  assert.equal(after.totals.discount, 0)
+  assert.equal(after.totals.total, full)
+  assert.equal(after.history.at(-1).text, 'Gỡ giảm giá')
+})
+
+test('cash is the only payment method the cashier can record', () => {
+  const d = seed()
+  const bill = d.bills.find(
+    (b) =>
+      b.status === 'PAYMENT_REQUESTED' &&
+      !d.requests.some((r) => r.billId === b.id && r.status === 'PENDING') &&
+      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)),
+  )
+  assert.equal(d.config.methods.MANUAL_TRANSFER, false)
+  assert.equal(d.config.bank, undefined)
+  const next = run(d, {
+    type: 'pay-cash',
     billId: bill.id,
     billVersion: bill.version,
-    itemId: item.id,
-    reason: 'Khách trả lại món',
+    amount: bill.totals.total,
+    tendered: bill.totals.total + 10000,
+    idempotencyKey: 'cash-test-key-0001',
   })
-  const next = applyDevEvent(
-    requested,
-    { type: 'manager-decide', requestId: requested.requests[0].id, approve: true, note: 'Đồng ý' },
-    now,
-  ).data
-  assert.equal(next.items.find((i) => i.id === item.id).status, 'VOIDED')
-  assert.ok(next.bills.find((b) => b.id === bill.id).totals.total < bill.totals.total)
-  assert.throws(() =>
-    run(next, {
-      type: 'request-adjustment',
-      billId: bill.id,
-      billVersion: next.bills.find((b) => b.id === bill.id).version,
-      itemId: item.id,
-      reason: 'Khách trả lại món',
-    }),
-  )
+  const payment = next.payments.find((p) => p.billId === bill.id && p.method === 'CASH')
+  assert.equal(payment.status, 'SUCCEEDED')
+  assert.equal(payment.change, 10000)
 })
 
 test('cashier can return payment request with reason and emit PAYMENT_RETURNED outbox', () => {
@@ -396,17 +404,13 @@ test('rejection details and notification titles are shown in Vietnamese', async 
   assert.equal(notificationTitle('UNKNOWN_KIND', 'Original'), 'Original')
 })
 
-test('weighed dishes count as one line and show their quantity with a unit', async () => {
-  const { quantityLabel } = await import(moduleUrl('src/components/kitchen/format.ts'))
+test('a dish counts as one line whatever its whole-number quantity', async () => {
   const { billView } = await import(moduleUrl('src/api/billing/selectors.ts'))
-  assert.equal(quantityLabel(3), '3')
-  assert.equal(quantityLabel(0.375), '0,375 kg')
-  assert.equal(quantityLabel(1.5, 'kg'), '1,5 kg')
   const d = seed()
   const bill = d.bills.find((b) => billView(d, b.id).items.some((i) => isBillable(i)))
   const view = billView(d, bill.id)
   const target = view.items.find((i) => isBillable(i))
-  target.quantity = 0.375
+  target.quantity = 7
   assert.equal(billView(d, bill.id).dishCount, view.items.filter((i) => isBillable(i)).length)
 })
 
@@ -425,4 +429,59 @@ test('paid tab only lists bills paid since the open shift, or since midnight wit
   const midnight = new Date(at)
   midnight.setHours(0, 0, 0, 0)
   assert.equal(none, midnight.getTime())
+})
+
+test('cancelling the pending payOS link frees the bill and keeps its discount', () => {
+  const d = seed()
+  d.shifts = d.shifts.filter((s) => s.cashierId !== cashier || s.status === 'OPEN')
+  const pending = d.payments.find((p) => p.method === 'PAYOS' && p.status === 'PENDING')
+  assert.ok(pending, 'seed has a pending payOS payment')
+  const bill = d.bills.find((b) => b.id === pending.billId)
+  const before = { discount: bill.discount, version: bill.version }
+  const next = run(d, { type: 'cancel-payos-link', billId: bill.id })
+  const after = next.bills.find((b) => b.id === bill.id)
+  assert.equal(next.payments.find((p) => p.id === pending.id).status, 'CANCELLED')
+  assert.equal(after.discount, before.discount)
+  assert.equal(after.version, before.version + 1)
+  assert.throws(
+    () => run(next, { type: 'cancel-payos-link', billId: bill.id }),
+    /không có mã QR payOS đang chờ/,
+  )
+})
+
+test('a 0đ bill is closed with close-zero and a bill that still has money due is refused', async () => {
+  const { sessionItems } = await import(moduleUrl('src/api/billing/selectors.ts'))
+  const { computeTotals } = await import(moduleUrl('src/api/billing/money.ts'))
+  const d = seed()
+  const bill = d.bills.find(
+    (b) =>
+      b.status === 'PAYMENT_REQUESTED' &&
+      !d.requests.some((r) => r.billId === b.id && r.status === 'PENDING') &&
+      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)),
+  )
+  assert.throws(
+    () => run(d, { type: 'close-zero', billId: bill.id, billVersion: bill.version }),
+    /0đ/,
+  )
+  bill.discount = {
+    mode: 'PERCENT',
+    value: 100,
+    reason: 'Mời khách',
+    appliedBy: cashier,
+    appliedAt: now.toISOString(),
+  }
+  bill.totals = computeTotals(sessionItems(d, bill.sessionId), bill.discount, d.config)
+  assert.equal(bill.totals.total, 0)
+  const next = run(d, { type: 'close-zero', billId: bill.id, billVersion: bill.version })
+  const closed = next.bills.find((b) => b.id === bill.id)
+  assert.equal(closed.status, 'PAID')
+  assert.ok(closed.paidAt)
+  assert.equal(
+    next.payments.filter((p) => p.billId === bill.id && p.status === 'SUCCEEDED').length,
+    0,
+  )
+  assert.throws(
+    () => run(next, { type: 'close-zero', billId: bill.id, billVersion: closed.version }),
+    /./,
+  )
 })

@@ -16,15 +16,7 @@ import {
   type Slot,
 } from './bookingSlots'
 import type { Language } from '../siteData'
-import {
-  BOOKING_COPY,
-  cartGuestCoverage,
-  cartTotal,
-  formatMoney,
-  formatQuantity,
-  stepOf,
-  type Cart,
-} from './bookingCopy'
+import { BOOKING_COPY, cartGuestCoverage, cartTotal, formatMoney, type Cart } from './bookingCopy'
 
 type BookingFormProps = {
   language: Language
@@ -357,7 +349,7 @@ export function BookingForm({
                       )}
                     </span>
                     <span>
-                      {dish.name[language]} <em>× {formatQuantity(dish, quantity, language)}</em>
+                      {dish.name[language]} <em>× {quantity}</em>
                     </span>
                   </span>
                   <strong>{formatMoney(dish.price * quantity, language)}</strong>
@@ -631,7 +623,6 @@ export function BookingForm({
                           <span className="bk-summary-name">{dish.name[language]}</span>
                           <span className="bk-summary-unit-price">
                             {formatMoney(dish.price, language)}
-                            {dish.unit === 'kg' ? ' / kg' : ''}
                           </span>
                         </span>
                       </span>
@@ -639,15 +630,15 @@ export function BookingForm({
                       <span className="bk-stepper bk-stepper--small">
                         <button
                           type="button"
-                          onClick={() => onCartChange(dish.id, cart[dish.id] - stepOf(dish))}
+                          onClick={() => onCartChange(dish.id, cart[dish.id] - 1)}
                           aria-label={`${t.remove}: ${dish.name[language]}`}
                         >
                           −
                         </button>
-                        <output>{formatQuantity(dish, cart[dish.id], language)}</output>
+                        <output>{cart[dish.id]}</output>
                         <button
                           type="button"
-                          onClick={() => onCartChange(dish.id, cart[dish.id] + stepOf(dish))}
+                          onClick={() => onCartChange(dish.id, cart[dish.id] + 1)}
                           aria-label={`${t.add}: ${dish.name[language]}`}
                         >
                           +

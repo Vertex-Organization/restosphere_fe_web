@@ -1,6 +1,6 @@
-import { useState } from 'react'
 import { cashierKindShort, cashierNotificationParts } from '../../../api/billing/notifications'
 import type { CashierNotification } from '../../../api/billing/types'
+import { isNotificationUnread } from '../../../api/billing/unread'
 import {
   buildDayView,
   filterByRange,
@@ -14,17 +14,25 @@ import { Icon } from '../../../components/kitchen/Icon'
 import { SegmentedFilter } from '../../../components/kitchen/SegmentedFilter'
 import { SelectMenu, type SelectOption } from '../../../components/kitchen/SelectMenu'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
+import { useNotificationView } from '../../../hooks/kitchen/useNotificationView'
 import { useNow } from '../../../hooks/kitchen/useNow'
 import { cashierPaths, navigate } from '../../../routes/cashierRouter'
 
 const RANGE_OPTIONS: SelectOption<NotifyRange>[] = [
   { value: 'today', label: 'Hôm nay' },
   { value: '3days', label: '3 ngày gần nhất' },
+  { value: 'all', label: 'Tất cả' },
 ]
 
 /** The page a cashier usually wants next for this notification. */
 function targetOf(n: CashierNotification) {
-  if (n.kind === 'REQUEST_DECIDED' && n.requestId) return cashierPaths.request(n.requestId)
+  if (
+    (n.kind === 'REQUEST_DECIDED' ||
+      n.kind === 'TABLE_CHANGE_REQUEST' ||
+      n.kind === 'TABLE_CHANGE_DECIDED') &&
+    n.requestId
+  )
+    return cashierPaths.request(n.requestId)
   if (n.kind === 'TRANSFER_FAILED' && n.billId) return cashierPaths.payment(n.billId)
   if (n.billId) return cashierPaths.posBill(n.billId)
   return null
@@ -33,11 +41,11 @@ function targetOf(n: CashierNotification) {
 export default function CashierNotificationsPage() {
   const { data, user, run, isPending } = useCashierSnapshot()
   const now = useNow()
-  const [range, setRange] = useState<NotifyRange>('today')
-  const [filter, setFilter] = useState<'all' | 'unread'>('all')
-  const [limit, setLimit] = useState(NOTIFICATION_PAGE_SIZE)
+  const { range, filter, limit, setLimit, changeRange, changeFilter } = useNotificationView(
+    cashierPaths.notifications,
+  )
   const sorted = [...data.notifications].sort((a, b) => b.at.localeCompare(a.at))
-  const isUnread = (n: CashierNotification) => !n.readBy.includes(user.id)
+  const isUnread = (n: CashierNotification) => isNotificationUnread(n, user.id)
   const inRange = filterByRange(sorted, now, range)
   const unread = inRange.filter(isUnread)
   const list = filter === 'unread' ? unread : inRange
@@ -48,15 +56,6 @@ export default function CashierNotificationsPage() {
       void run({ type: 'read-notifications', ids: [n.id] }, [`notif:${n.id}`], { quiet: true })
     const to = targetOf(n)
     if (to) navigate(to)
-  }
-
-  const changeRange = (next: NotifyRange) => {
-    setRange(next)
-    setLimit(NOTIFICATION_PAGE_SIZE)
-  }
-  const changeFilter = (next: 'all' | 'unread') => {
-    setFilter(next)
-    setLimit(NOTIFICATION_PAGE_SIZE)
   }
 
   return (
@@ -96,7 +95,7 @@ export default function CashierNotificationsPage() {
         <div className="k-notif-groups">
           {groups.map((group) => (
             <section key={group.id}>
-              {range === '3days' && <h3 className="k-notif-group">{group.label}</h3>}
+              {range !== 'today' && <h3 className="k-notif-group">{group.label}</h3>}
               <ul className="k-notifs">
                 {group.items.map((n) => {
                   const fresh = isUnread(n)

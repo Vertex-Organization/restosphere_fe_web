@@ -76,7 +76,6 @@ export interface OrderItem {
   /** Whole đồng, as priced when ordered. */
   unitPrice: number
   quantity: number
-  unit?: string
   note: string
   status: SentItemStatus
   servedAt?: string
@@ -93,6 +92,7 @@ export interface BillDiscount {
   mode: DiscountMode
   /** Percent (1–100) or amount in đồng, as entered. */
   value: number
+  code?: string
   reason: string
   appliedBy: string
   appliedAt: string
@@ -127,6 +127,10 @@ export interface Bill {
   requestedBy?: string
   paidAt?: string
   discount?: BillDiscount
+  /** Reservation deposit already counted against this bill, in đồng. */
+  deposit?: number
+  /** What is still to be collected, as the server computes it. */
+  outstanding?: number
   /** Server-computed snapshot, refreshed whenever items or adjustments change. */
   totals: BillTotals
   history: BillEvent[]
@@ -177,7 +181,8 @@ export interface Payment {
   voidRequestId?: string
 }
 
-export type RequestType = 'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID'
+export type RequestType =
+  'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID' | 'MERGE_TABLE' | 'SPLIT_TABLE'
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 
 export interface CashierRequest {
@@ -187,7 +192,7 @@ export interface CashierRequest {
   status: RequestStatus
   billId: string
   /** What the request acts on; same shape as the manager's Approval. */
-  targetType: 'BILL' | 'PAYMENT' | 'ORDER_ITEM'
+  targetType: 'BILL' | 'PAYMENT' | 'ORDER_ITEM' | 'TABLE_SESSION'
   targetId: string
   /** Amount in đồng the request affects (the manager's limit is compared against it). */
   amount: number
@@ -197,6 +202,8 @@ export interface CashierRequest {
   itemId?: string
   /** DISCOUNT */
   discount?: { mode: DiscountMode; value: number; amount: number }
+  /** MERGE_TABLE / SPLIT_TABLE: JSON detail of the change. */
+  payload?: string
   reason: string
   requestedBy: string
   requestedAt: string
@@ -235,6 +242,8 @@ export type CashierNotificationKind =
   | 'TRANSFER_RECEIVED'
   | 'TRANSFER_FAILED'
   | 'REQUEST_DECIDED'
+  | 'TABLE_CHANGE_REQUEST'
+  | 'TABLE_CHANGE_DECIDED'
 
 export interface CashierNotification {
   id: string
@@ -269,14 +278,6 @@ export interface OutboxMessage {
   at: string
 }
 
-export interface BankAccount {
-  bankName: string
-  accountNumber: string
-  accountName: string
-  /** 6-digit napas BIN; with the account number it builds the static VietQR. */
-  bin?: string
-}
-
 /**
  * Restaurant billing settings. In production these come from the backend
  * (maintained by Admin). Nothing here assumes VAT or a service charge: a rate
@@ -290,9 +291,6 @@ export interface BillingConfig {
   taxRate: number | null
   /** Which payment methods the restaurant can actually record. */
   methods: Record<PaymentMethod, boolean>
-  bank: BankAccount | null
-  /** Static QR image of the receiving account, if the restaurant uploaded one. */
-  qrImageUrl?: string
 }
 
 export interface MenuEntry {
@@ -341,21 +339,19 @@ export interface CashierData {
   processedKeys: Record<string, string>
 }
 
-export interface DiscountInput {
-  mode: DiscountMode
-  value: number
-  reason: string
-}
-
 /** Everything a cashier can ask the system to do. There is deliberately no
  * command that approves a request, frees a table or marks a dish served. */
 export type CashierCommand =
-  | { type: 'apply-discount'; billId: string; billVersion: number; discount: DiscountInput }
   | { type: 'remove-discount'; billId: string; billVersion: number }
-  | { type: 'request-discount'; billId: string; billVersion: number; discount: DiscountInput }
-  | { type: 'request-adjustment'; billId: string; itemId: string; reason: string }
-  | { type: 'request-void'; paymentId: string; reason: string }
+  | {
+      type: 'apply-discount-code'
+      billId: string
+      billVersion: number
+      code: string
+      phone?: string
+    }
   | { type: 'withdraw-request'; requestId: string }
+  | { type: 'decide-table-change'; requestId: string; approve: boolean; reason: string }
   | { type: 'return-payment-request'; billId: string; billVersion: number; reason: string }
   | {
       type: 'pay-cash'
@@ -366,28 +362,10 @@ export type CashierCommand =
       idempotencyKey: string
     }
   | { type: 'create-payos-link'; billId: string; billVersion: number }
+  | { type: 'close-zero'; billId: string; billVersion: number }
   | { type: 'refresh-payment'; paymentId: string }
-  | {
-      type: 'pay-manual-transfer'
-      billId: string
-      billVersion: number
-      amount: number
-      idempotencyKey: string
-      transactionReference: string
-      proofImageUrl?: string
-      managerEmail: string
-      managerPassword: string
-    }
+  | { type: 'cancel-payos-link'; billId: string }
   | { type: 'deposit-cash'; reservationId: string; tendered: number; idempotencyKey: string }
-  | {
-      type: 'deposit-manual-transfer'
-      reservationId: string
-      idempotencyKey: string
-      transactionReference: string
-      proofImageUrl?: string
-      managerEmail: string
-      managerPassword: string
-    }
   | { type: 'open-shift'; openingFloat: number; scheduledShiftId?: string }
   | { type: 'close-shift'; shiftId: string; countedCash: number; note: string }
   | { type: 'read-notifications'; ids?: string[] }
@@ -403,10 +381,12 @@ export type CashierErrorCode = 'FORBIDDEN' | 'CONFLICT' | 'INVALID' | 'NOT_FOUND
 
 export class CashierError extends Error {
   readonly code: CashierErrorCode
+  readonly field?: string
 
-  constructor(code: CashierErrorCode, message: string) {
+  constructor(code: CashierErrorCode, message: string, field?: string) {
     super(message)
     this.name = 'CashierError'
     this.code = code
+    this.field = field
   }
 }

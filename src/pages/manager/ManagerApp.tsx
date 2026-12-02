@@ -21,6 +21,7 @@ import EmployeesPage from './EmployeesPage'
 import ShiftsPage from './ShiftsPage'
 import MenuPage from './MenuPage'
 import MenuCategoriesPage from './MenuCategoriesPage'
+import DiscountCodesPage from './DiscountCodesPage'
 import ApprovalsPage from './ApprovalsPage'
 import ReportsPage from './ReportsPage'
 import NotificationsPage from './NotificationsPage'
@@ -52,6 +53,8 @@ function renderPage(page: ManagerPage | 'not-found', id: string): ReactNode {
       return <MenuPage />
     case 'categories':
       return <MenuCategoriesPage />
+    case 'discounts':
+      return <DiscountCodesPage />
     case 'approvals':
       return <ApprovalsPage />
     case 'reports':

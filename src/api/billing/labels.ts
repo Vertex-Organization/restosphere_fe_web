@@ -1,7 +1,6 @@
 import type {
   BillStatus,
   CashierNotificationKind,
-  DiscountMode,
   PaymentMethod,
   PaymentStatus,
   RequestStatus,
@@ -78,6 +77,8 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   DISCOUNT: 'Giảm giá',
   BILL_ADJUSTMENT: 'Điều chỉnh hóa đơn',
   PAYMENT_VOID: 'Hủy thanh toán',
+  MERGE_TABLE: 'Ghép bàn',
+  SPLIT_TABLE: 'Tách bàn',
 }
 
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
@@ -94,15 +95,12 @@ export const REQUEST_STATUS_TONE: Record<RequestStatus, Tone> = {
   WITHDRAWN: 'neutral',
 }
 
-export const DISCOUNT_MODE_LABEL: Record<DiscountMode, string> = {
-  PERCENT: 'Theo %',
-  AMOUNT: 'Theo số tiền',
-}
-
 export const NOTIFICATION_KIND_LABEL: Record<CashierNotificationKind, string> = {
   PAYMENT_REQUEST: 'Yêu cầu thanh toán',
   PAYMENT_REQUEST_WITHDRAWN: 'Phục vụ rút yêu cầu',
   TRANSFER_RECEIVED: 'Đã nhận chuyển khoản',
   TRANSFER_FAILED: 'Chuyển khoản lỗi',
   REQUEST_DECIDED: 'Kết quả yêu cầu',
+  TABLE_CHANGE_REQUEST: 'Yêu cầu ghép/tách bàn',
+  TABLE_CHANGE_DECIDED: 'Kết quả ghép/tách bàn',
 }

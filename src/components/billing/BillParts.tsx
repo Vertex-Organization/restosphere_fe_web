@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { ITEM_STATUS_LABEL } from '../../api/billing/labels'
 import { formatAmount, formatVnd, isBillable, lineTotal } from '../../api/billing/money'
 import type { BillView } from '../../api/billing/selectors'
-import type { Bill, BillingConfig, MenuEntry } from '../../api/billing/types'
-import { formatTime, quantityLabel } from '../kitchen/format'
+import type { Bill, BillDiscount, BillingConfig, MenuEntry } from '../../api/billing/types'
+import { formatTime } from '../kitchen/format'
 import { DishThumb } from './ui'
 
 /**
@@ -14,14 +14,11 @@ export function BillLines({
   view,
   menu,
   compact,
-  action,
 }: {
   view: BillView
   menu: MenuEntry[]
   /** Payment summary: no photos, one line per dish. */
   compact?: boolean
-  /** Optional trailing control per billable line (e.g. "request removal"). */
-  action?: (itemId: string) => ReactNode
 }) {
   const photos = new Map(menu.map((m) => [m.id, m.imageUrl]))
   const labelRounds = view.rounds.length > 1
@@ -43,11 +40,7 @@ export function BillLines({
                   {!compact && <DishThumb url={photos.get(item.menuItemId)} />}
                   <div className="c-line-main">
                     <span className="c-line-name">
-                      <b className="c-line-qty">
-                        {Number.isInteger(item.quantity)
-                          ? `${item.quantity}×`
-                          : quantityLabel(item.quantity, item.unit)}
-                      </b>
+                      <b className="c-line-qty">{item.quantity}×</b>
                       {item.name}
                       {pending && (
                         <span
@@ -73,9 +66,6 @@ export function BillLines({
                   <span className="c-line-total">
                     {cancelled ? ITEM_STATUS_LABEL[item.status] : formatAmount(lineTotal(item))}
                   </span>
-                  {action && (
-                    <span className="c-line-action">{cancelled ? null : action(item.id)}</span>
-                  )}
                 </li>
               )
             })}
@@ -88,16 +78,25 @@ export function BillLines({
 
 const rate = (basisPoints: number) => `${basisPoints / 100}%`
 
+function discountLabel(discount?: BillDiscount) {
+  if (!discount) return 'Giảm giá'
+  const percent = discount.mode === 'PERCENT' ? `${discount.value}%` : ''
+  if (discount.code) return `Giảm giá · ${discount.code}${percent ? ` (${percent})` : ''}`
+  return `Giảm giá${percent ? ` ${percent}` : ''}`
+}
+
 /** Subtotal and adjustments. Charges the restaurant has not configured are not shown. */
 export function BillTotals({
   bill,
   config,
   paid = 0,
+  deposit = 0,
   discountAction,
 }: {
   bill: Bill
   config: BillingConfig
   paid?: number
+  deposit?: number
   discountAction?: ReactNode
 }) {
   const t = bill.totals
@@ -110,8 +109,8 @@ export function BillTotals({
       </div>
       <div className={d ? 'c-totals-discount' : 'c-totals-muted'}>
         <dt title={d ? `${d.reason}${d.requestId ? ' · Quản lý đã duyệt' : ''}` : undefined}>
-          Giảm giá{d?.mode === 'PERCENT' ? ` ${d.value}%` : ''}
-          {discountAction}
+          <span className="c-totals-label">{discountLabel(d)}</span>
+          {d && discountAction}
         </dt>
         <dd>{t.discount ? `−${formatVnd(t.discount)}` : '0đ'}</dd>
       </div>
@@ -127,16 +126,24 @@ export function BillTotals({
           <dd>{formatVnd(t.tax)}</dd>
         </div>
       ) : null}
-      {paid > 0 && (
+      {(paid > 0 || deposit > 0) && (
         <>
           <div className="c-totals-sum">
             <dt>Tổng hóa đơn</dt>
             <dd>{formatVnd(t.total)}</dd>
           </div>
-          <div className="c-totals-paid">
-            <dt>Đã thu</dt>
-            <dd>−{formatVnd(paid)}</dd>
-          </div>
+          {deposit > 0 && (
+            <div className="c-totals-paid">
+              <dt>Đã cọc</dt>
+              <dd>−{formatVnd(deposit)}</dd>
+            </div>
+          )}
+          {paid > 0 && (
+            <div className="c-totals-paid">
+              <dt>Đã thu</dt>
+              <dd>−{formatVnd(paid)}</dd>
+            </div>
+          )}
         </>
       )}
     </dl>

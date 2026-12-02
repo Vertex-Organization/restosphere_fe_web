@@ -14,7 +14,6 @@ import {
   type PosRow,
 } from '../../../api/billing/selectors'
 import { minutesBetween } from '../../../api/kitchen/selectors'
-import { DiscountDialog } from '../../../components/billing/BillDialogs'
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { ShiftOverdueBanner } from '../../../components/billing/ShiftOverdueBanner'
 import { shortDuration } from '../../../components/billing/format'
@@ -237,6 +236,12 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
                       <Icon name={look.icon} size={13} />
                       {look.text}
                     </span>
+                    {(row.hasDeposit || row.hasDiscount) && (
+                      <span className="c-tile-badges">
+                        {row.hasDeposit && <span className="c-tile-badge">Có cọc</span>}
+                        {row.hasDiscount && <span className="c-tile-badge">Đã áp mã</span>}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -284,7 +289,6 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
 function BillPanel({ billId }: { billId: string }) {
   const { data, user, run, isPending } = useCashierSnapshot()
   const now = useNow()
-  const [discountOpen, setDiscountOpen] = useState(false)
   const [returnReason, setReturnReason] = useState('')
   const [returnOpen, setReturnOpen] = useState(false)
   const view = billView(data, billId)
@@ -398,12 +402,13 @@ function BillPanel({ billId }: { billId: string }) {
           <BillTotals
             bill={bill}
             config={data.config}
-            paid={paid ? 0 : view.paid}
+            paid={paid ? 0 : view.counterPaid}
+            deposit={bill.deposit}
             discountAction={
               canRemoveDiscount ? (
                 <button
                   type="button"
-                  className="c-link-btn"
+                  className="k-btn k-btn--outline c-mini-btn"
                   onClick={() => {
                     void run(
                       { type: 'remove-discount', billId: bill.id, billVersion: bill.version },
@@ -440,16 +445,6 @@ function BillPanel({ billId }: { billId: string }) {
                     Trả lại cho phục vụ
                   </button>
                 )}
-              <button
-                type="button"
-                className="k-btn"
-                onClick={() => setDiscountOpen(true)}
-                disabled={!!discountReason}
-                title={discountReason || undefined}
-              >
-                <Icon name="percent" />
-                Giảm giá
-              </button>
               {canPrint && (
                 <Link to={cashierPaths.receipt(bill.id)} className="k-btn">
                   <Icon name="printer" />
@@ -461,14 +456,6 @@ function BillPanel({ billId }: { billId: string }) {
         </aside>
       </div>
 
-      {discountOpen && (
-        <DiscountDialog
-          view={view}
-          user={user}
-          config={data.config}
-          onClose={() => setDiscountOpen(false)}
-        />
-      )}
       {returnOpen && (
         <Dialog
           title="Trả lại yêu cầu thanh toán"
@@ -562,8 +549,9 @@ function Notices({ view }: { view: BillView }) {
         tone="warning"
         icon="hourglass"
         action={
-          <Link to={cashierPaths.request(r.id)} className="c-alert-link">
+          <Link to={cashierPaths.request(r.id)} className="k-btn k-btn--ghost c-bill-more">
             Xem
+            <Icon name="chevronRight" size={14} />
           </Link>
         }
       >

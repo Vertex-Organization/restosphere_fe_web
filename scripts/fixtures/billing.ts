@@ -38,12 +38,7 @@ const CONFIG: BillingConfig = {
   restaurantName: "The Sea's Crown",
   serviceChargeRate: null,
   taxRate: null,
-  methods: { CASH: true, PAYOS: true, MANUAL_TRANSFER: true },
-  bank: {
-    bankName: 'Ngân hàng mô phỏng',
-    accountNumber: '0123 456 789',
-    accountName: 'THE SEAS CROWN DEMO',
-  },
+  methods: { CASH: true, PAYOS: true, MANUAL_TRANSFER: false },
 }
 
 const CASHIER_ALL: CashierPermission[] = [
@@ -1087,7 +1082,7 @@ export function createSeedData(now: Date): CashierData {
       shift: 12,
       order: 85 + allRounds.length,
     },
-    config: { ...CONFIG, methods: { ...CONFIG.methods }, bank: CONFIG.bank && { ...CONFIG.bank } },
+    config: { ...CONFIG, methods: { ...CONFIG.methods } },
     staff: STAFF.map((s) => ({ ...s, permissions: [...s.permissions] })),
     menu: MENU.map((m) => ({ ...m })),
     tables,

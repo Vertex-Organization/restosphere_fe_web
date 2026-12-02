@@ -55,6 +55,7 @@ async function call<T>(request: Promise<T>): Promise<T> {
         throw new CashierError(
           code,
           rejected ? describeRejection(error.detail, error.message) : error.message,
+          error.field,
         )
       }
     }
@@ -71,7 +72,6 @@ const send = <T>(method: 'POST' | 'PUT', path: string, body?: unknown) =>
     }),
   )
 const post = <T>(path: string, body?: unknown) => send<T>('POST', path, body)
-const put = <T>(path: string, body: unknown) => send<T>('PUT', path, body)
 const del = <T>(path: string) => call(authenticatedRequest<T>(path, { method: 'DELETE' }))
 const id = encodeURIComponent
 
@@ -90,10 +90,13 @@ interface BillDto {
   discount?: {
     mode: string
     value: number
+    code?: string | null
     reason?: string | null
     appliedBy?: string | null
     appliedAt?: string | null
   } | null
+  deposit?: number | null
+  outstanding?: number | null
   totals: Bill['totals']
   history?: Bill['history'] | null
 }
@@ -127,6 +130,7 @@ interface RequestDto {
   billId?: string | null
   targetType: string
   targetId: string
+  payload?: string | null
   amount?: number | null
   paymentId?: string | null
   itemId?: string | null
@@ -167,7 +171,6 @@ interface ConfigDto {
   serviceChargeRate?: number | null
   taxRate?: number | null
   methods?: Record<string, boolean> | null
-  bank?: BillingConfig['bank']
 }
 interface MeDto {
   id: string
@@ -179,7 +182,13 @@ interface MeDto {
   discountLimitPercent: number
 }
 
-const REQUEST_TYPES: RequestType[] = ['DISCOUNT', 'BILL_ADJUSTMENT', 'PAYMENT_VOID']
+const REQUEST_TYPES: RequestType[] = [
+  'DISCOUNT',
+  'BILL_ADJUSTMENT',
+  'PAYMENT_VOID',
+  'MERGE_TABLE',
+  'SPLIT_TABLE',
+]
 const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'VOIDED']
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'PAYOS', 'MANUAL_TRANSFER']
 const REQUEST_STATUSES: RequestStatus[] = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN']
@@ -193,6 +202,7 @@ function toBill(dto: BillDto): Bill {
     ? {
         mode: mode(dto.discount.mode),
         value: dto.discount.value,
+        ...(dto.discount.code ? { code: dto.discount.code } : {}),
         reason: dto.discount.reason ?? '',
         appliedBy: dto.discount.appliedBy ?? '',
         appliedAt: dto.discount.appliedAt ?? dto.createdAt,
@@ -208,6 +218,8 @@ function toBill(dto: BillDto): Bill {
     ...(dto.requestedAt ? { requestedAt: dto.requestedAt } : {}),
     ...(dto.paidAt ? { paidAt: dto.paidAt } : {}),
     ...(discount ? { discount } : {}),
+    ...(dto.deposit ? { deposit: dto.deposit } : {}),
+    ...(dto.outstanding != null ? { outstanding: dto.outstanding } : {}),
     totals: dto.totals,
     history: dto.history ?? [],
   }
@@ -242,19 +254,25 @@ function toPayment(dto: PaymentDto): Payment {
 function toRequest(dto: RequestDto): CashierRequest | null {
   const type = REQUEST_TYPES.find((value) => value === dto.type)
   const status = REQUEST_STATUSES.find((value) => value === dto.status)
-  if (!type || !status || !dto.billId) return null
+  const tableChange = type === 'MERGE_TABLE' || type === 'SPLIT_TABLE'
+  if (!type || !status || (!dto.billId && !tableChange)) return null
   return {
     id: dto.id,
     code: dto.code,
     type,
     status,
-    billId: dto.billId,
+    billId: dto.billId ?? '',
     targetType:
-      dto.targetType === 'PAYMENT' || dto.targetType === 'ORDER_ITEM' ? dto.targetType : 'BILL',
+      dto.targetType === 'PAYMENT' ||
+      dto.targetType === 'ORDER_ITEM' ||
+      dto.targetType === 'TABLE_SESSION'
+        ? dto.targetType
+        : 'BILL',
     targetId: dto.targetId,
     amount: dto.amount ?? 0,
     ...(dto.paymentId ? { paymentId: dto.paymentId } : {}),
     ...(dto.itemId ? { itemId: dto.itemId } : {}),
+    ...(dto.payload ? { payload: dto.payload } : {}),
     ...(dto.discount ? { discount: { ...dto.discount, mode: mode(dto.discount.mode) } } : {}),
     reason: dto.reason ?? '',
     requestedBy: dto.requestedBy,
@@ -302,7 +320,6 @@ function toConfig(dto: ConfigDto, base: BillingConfig): BillingConfig {
     serviceChargeRate: dto.serviceChargeRate ?? null,
     taxRate: dto.taxRate ?? null,
     methods: { ...base.methods, ...(dto.methods ?? {}) },
-    bank: dto.bank ?? null,
   }
 }
 
@@ -337,19 +354,18 @@ async function load(): Promise<CashierData> {
     config,
     me,
     deposits,
-  ] =
-    await Promise.all([
-      get<CashierData>('workspaces/cashier'),
-      get<BillDto[] | null>('cashier/bills'),
-      get<PaymentDto[] | null>('cashier/payments'),
-      get<ShiftDto[] | null>('cashier/shifts'),
-      get<ScheduledShift[] | null>('cashier/scheduled-shifts'),
-      get<RequestDto[] | null>('cashier/requests'),
-      get<NotificationDto[] | null>('cashier/notifications'),
-      get<ConfigDto>('cashier/config'),
-      get<MeDto>('cashier/me'),
-      get<PendingDeposit[] | null>('cashier/deposits/pending'),
-    ])
+  ] = await Promise.all([
+    get<CashierData>('workspaces/cashier'),
+    get<BillDto[] | null>('cashier/bills'),
+    get<PaymentDto[] | null>('cashier/payments'),
+    get<ShiftDto[] | null>('cashier/shifts'),
+    get<ScheduledShift[] | null>('cashier/scheduled-shifts'),
+    get<RequestDto[] | null>('cashier/requests'),
+    get<NotificationDto[] | null>('cashier/notifications'),
+    get<ConfigDto>('cashier/config'),
+    get<MeDto>('cashier/me'),
+    get<PendingDeposit[] | null>('cashier/deposits/pending'),
+  ])
   return {
     ...snapshot,
     bills: (bills ?? []).map(toBill),
@@ -370,47 +386,31 @@ export const cashierService: CashierService = {
     let summary: string
     let ref: string | undefined
     switch (command.type) {
-      case 'apply-discount':
-        await put(`cashier/bills/${id(command.billId)}/discount`, {
-          billVersion: command.billVersion,
-          discount: command.discount,
-        })
-        summary = 'Đã áp dụng giảm giá'
-        break
       case 'remove-discount':
         await del(`cashier/bills/${id(command.billId)}/discount?billVersion=${command.billVersion}`)
         summary = 'Đã bỏ giảm giá'
         break
-      case 'request-discount':
-        ref = (
-          await post<{ id: string }>(`cashier/bills/${id(command.billId)}/discount-requests`, {
-            billVersion: command.billVersion,
-            discount: command.discount,
-          })
-        ).id
-        summary = 'Đã gửi yêu cầu giảm giá'
-        break
-      case 'request-adjustment':
-        ref = (
-          await post<{ id: string }>(`cashier/bills/${id(command.billId)}/adjustment-requests`, {
-            itemId: command.itemId,
-            reason: command.reason,
-          })
-        ).id
-        summary = 'Đã gửi yêu cầu điều chỉnh hóa đơn'
-        break
-      case 'request-void':
-        ref = (
-          await post<{ id: string }>(`cashier/payments/${id(command.paymentId)}/void-requests`, {
-            reason: command.reason,
-          })
-        ).id
-        summary = 'Đã gửi yêu cầu hủy thanh toán'
+      case 'apply-discount-code':
+        await post(`cashier/bills/${id(command.billId)}/discount-code`, {
+          code: command.code,
+          ...(command.phone ? { phone: command.phone } : {}),
+          billVersion: command.billVersion,
+        })
+        ref = command.billId
+        summary = `Đã áp mã ${command.code}`
         break
       case 'withdraw-request':
         await post(`cashier/requests/${id(command.requestId)}/withdraw`)
         ref = command.requestId
         summary = 'Đã rút yêu cầu'
+        break
+      case 'decide-table-change':
+        await post(`cashier/requests/${id(command.requestId)}/decision`, {
+          approve: command.approve,
+          ...(command.reason ? { reason: command.reason } : {}),
+        })
+        ref = command.requestId
+        summary = command.approve ? 'Đã duyệt yêu cầu' : 'Đã từ chối yêu cầu'
         break
       case 'return-payment-request':
         await post(`cashier/bills/${id(command.billId)}/return-payment-request`, {
@@ -438,51 +438,34 @@ export const cashierService: CashierService = {
         ).id
         summary = 'Đã tạo mã QR payOS'
         break
+      case 'close-zero':
+        await post(`cashier/bills/${id(command.billId)}/close-zero`, {
+          billVersion: command.billVersion,
+        })
+        ref = command.billId
+        summary = 'Đã đóng hóa đơn 0đ'
+        break
       case 'refresh-payment':
         await post(`payments/${id(command.paymentId)}/refresh`)
         ref = command.paymentId
         summary = 'Đã kiểm tra lại với payOS'
         break
-      case 'pay-manual-transfer':
-        ref = (
-          await post<{ id: string }>(
-            `cashier/bills/${id(command.billId)}/payments/manual-transfer`,
-            {
-              billVersion: command.billVersion,
-              amount: command.amount,
-              idempotencyKey: command.idempotencyKey,
-              transactionReference: command.transactionReference,
-              ...(command.proofImageUrl ? { proofImageUrl: command.proofImageUrl } : {}),
-              managerEmail: command.managerEmail,
-              managerPassword: command.managerPassword,
-            },
-          )
-        ).id
-        summary = 'Đã ghi nhận chuyển khoản thủ công, quản lý đã xác nhận'
+      case 'cancel-payos-link':
+        await post(`cashier/bills/${id(command.billId)}/payos-link/cancel`)
+        ref = command.billId
+        summary = 'Đã hủy mã QR payOS'
         break
       case 'deposit-cash':
         ref = (
-          await post<{ id: string }>(`cashier/reservations/${id(command.reservationId)}/deposit/cash`, {
-            tendered: command.tendered,
-            idempotencyKey: command.idempotencyKey,
-          })
-        ).id
-        summary = 'Đã thu cọc tiền mặt'
-        break
-      case 'deposit-manual-transfer':
-        ref = (
           await post<{ id: string }>(
-            `cashier/reservations/${id(command.reservationId)}/deposit/manual-transfer`,
+            `cashier/reservations/${id(command.reservationId)}/deposit/cash`,
             {
+              tendered: command.tendered,
               idempotencyKey: command.idempotencyKey,
-              transactionReference: command.transactionReference,
-              ...(command.proofImageUrl ? { proofImageUrl: command.proofImageUrl } : {}),
-              managerEmail: command.managerEmail,
-              managerPassword: command.managerPassword,
             },
           )
         ).id
-        summary = 'Đã thu cọc chuyển khoản thủ công, quản lý đã xác nhận'
+        summary = 'Đã thu cọc tiền mặt'
         break
       case 'open-shift':
         ref = (

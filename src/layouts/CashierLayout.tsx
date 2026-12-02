@@ -64,7 +64,7 @@ const NAV: NavItem[] = [
   },
   { to: cashierPaths.shift, label: 'Ca làm', short: 'Ca làm', icon: 'clock', routes: ['shift'] },
   {
-    to: cashierPaths.notifications,
+    to: `${cashierPaths.notifications}?view=unread`,
     label: 'Thông báo',
     short: 'Thông báo',
     icon: 'bell',
@@ -243,7 +243,10 @@ export function CashierLayout({ route, title, fill, children }: Props) {
           <Icon name={item.icon} size={18} />
           <span className="k-nav-label">{variant === 'side' ? item.label : item.short}</span>
           {count > 0 && (
-            <span className="k-nav-count" aria-label={countLabel}>
+            <span
+              className={item.count === 'unread' ? 'k-nav-count k-count-alert' : 'k-nav-count'}
+              aria-label={countLabel}
+            >
               {count}
             </span>
           )}
@@ -351,8 +354,9 @@ export function CashierLayout({ route, title, fill, children }: Props) {
               <span className="k-clock-sub">{formatDayShort(now)}</span>
             </div>
             <Link
-              to={cashierPaths.notifications}
+              to={`${cashierPaths.notifications}?view=unread`}
               className="k-bell"
+              aria-current={route.name === 'notifications' ? 'page' : undefined}
               aria-label={`Thông báo${unread ? `, ${unread} chưa đọc` : ''}`}
             >
               <Icon name="bell" size={18} />

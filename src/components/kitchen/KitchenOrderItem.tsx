@@ -6,7 +6,7 @@ import { DishPhoto } from './DishPhoto'
 import { formatDuration, formatTime } from './format'
 import { Icon } from './Icon'
 import { KitchenStatusBadge } from './KitchenStatusBadge'
-import { ReasonHint } from './ReasonHint'
+import { REASON_MIN_LENGTH, ReasonHint } from './ReasonHint'
 
 export type KitchenItemAction = 'start' | 'complete'
 
@@ -97,6 +97,7 @@ export function RejectItemDialog({ item, onClose }: { item: Item; onClose: () =>
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const pending = isPending(item.id)
+  const tooShort = reason.trim().length > 0 && reason.trim().length < REASON_MIN_LENGTH
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
@@ -149,6 +150,11 @@ export function RejectItemDialog({ item, onClose }: { item: Item; onClose: () =>
             </button>
           ))}
         </div>
+        {tooShort && (
+          <p role="alert" className="k-form-error">
+            Lý do cần ít nhất {REASON_MIN_LENGTH} ký tự.
+          </p>
+        )}
         {error && (
           <p role="alert" className="k-form-error">
             {error}
@@ -161,7 +167,7 @@ export function RejectItemDialog({ item, onClose }: { item: Item; onClose: () =>
           <button
             type="submit"
             className="k-btn k-btn--danger"
-            disabled={pending || reason.trim().length < 5}
+            disabled={pending || reason.trim().length < REASON_MIN_LENGTH}
           >
             Từ chối
           </button>
@@ -242,7 +248,7 @@ export function KitchenOrderItem({
           Bắt đầu
         </button>
       )}
-      {variant === 'active' && item.status === 'SUBMITTED' && onReject && (
+      {variant === 'active' && (item.status === 'SUBMITTED' || preparing) && onReject && (
         <button
           type="button"
           className="k-btn k-btn--danger"

@@ -97,19 +97,33 @@ test('kitchen reject changes item status to REJECTED and emits ITEM_REJECTED out
   )
 })
 
-test('kitchen cannot reject PREPARING items and requires kitchen.items.update permission', () => {
+test('kitchen can reject PREPARING items, checks the version and requires kitchen.items.update permission', () => {
   const d = seed()
   const prep = d.items.find((i) => i.status === 'PREPARING')
+  assert.throws(
+    () => run(d, { type: 'reject', itemId: prep.id, version: prep.version, reason: 'ít' }),
+    /5 ký tự/,
+  )
   assert.throws(
     () =>
       run(d, {
         type: 'reject',
         itemId: prep.id,
-        version: prep.version,
+        version: prep.version + 1,
         reason: 'Bỏ không làm nữa',
       }),
     /vừa được cập nhật/,
   )
+  const next = run(d, {
+    type: 'reject',
+    itemId: prep.id,
+    version: prep.version,
+    reason: 'Bỏ không làm nữa',
+  })
+  const rejected = next.items.find((i) => i.id === prep.id)
+  assert.equal(rejected.status, 'REJECTED')
+  assert.equal(rejected.rejectionReason, 'Bỏ không làm nữa')
+  assert.ok(next.outbox.some((m) => m.kind === 'ITEM_REJECTED' && m.audience === 'WAITER'))
   const sub = d.items.find((i) => i.status === 'SUBMITTED')
   assert.throws(
     () =>
