@@ -47,12 +47,12 @@ export default defineConfig(({ command, mode }) => {
     // Bind one dual-stack socket. On Windows, `localhost` requests may use
     // IPv4 or IPv6 on different browser connections.
     server: {
-  host: '::',
-  proxy,
-  allowedHosts: [
-    'penalty-remark-advantage-optics.trycloudflare.com',
-  ],
-},
-preview: { host: '::', proxy },
+      host: '::',
+      proxy,
+      allowedHosts: [
+        'penalty-remark-advantage-optics.trycloudflare.com',
+      ],
+    },
+    preview: { host: '::', proxy },
   }
 })
