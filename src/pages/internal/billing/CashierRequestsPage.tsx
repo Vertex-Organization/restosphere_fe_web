@@ -8,7 +8,7 @@ import { minutesBetween } from '../../../api/kitchen/selectors'
 import { ago } from '../../../components/billing/format'
 import { Icon, type IconName } from '../../../components/billing/Icon'
 import { Alert, Dialog, RequestStatusBadge } from '../../../components/billing/ui'
-import { formatDate, formatTime, shortCode } from '../../../components/kitchen/format'
+import { formatDate, formatTime } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { REASON_MIN_LENGTH, ReasonHint } from '../../../components/kitchen/ReasonHint'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
@@ -203,9 +203,7 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
           <Icon name={look.icon} size={20} />
         </span>
         <div className="c-detail-heading">
-          <span className="c-detail-kicker">
-            {REQUEST_TYPE_LABEL[r.type]} · {shortCode(r.code)}
-          </span>
+          <span className="c-detail-kicker">{REQUEST_TYPE_LABEL[r.type]}</span>
           <h2 className="c-detail-title">{headline(data, r)}</h2>
         </div>
         <RequestStatusBadge status={r.status} />

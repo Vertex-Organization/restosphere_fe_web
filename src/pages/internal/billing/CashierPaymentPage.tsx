@@ -118,7 +118,7 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
         </div>
         {view.failed && !view.pending && (
           <Alert tone="danger" icon="xCircle">
-            <b>Lần chuyển khoản trước ({view.failed.code}) lỗi.</b> {view.failed.failureReason}
+            <b>Lần chuyển khoản trước bị lỗi.</b> {view.failed.failureReason}
           </Alert>
         )}
         {effective === 'CASH' && (
@@ -183,7 +183,7 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
                 {view.payments.map((p) => (
                   <li key={p.id}>
                     <Link to={cashierPaths.transaction(p.id)} className="k-link k-mono">
-                      {p.code}
+                      Xem
                     </Link>
                     <span>
                       {METHOD_LABEL[p.method]} · {formatTime(p.createdAt)}
@@ -741,7 +741,7 @@ function PayosQr({ payment }: { payment: Payment }) {
   if (!payment.qrCode) {
     return <p className="k-hint">payOS chưa trả nội dung QR, dùng link thanh toán ở trên.</p>
   }
-  return <QrCode value={payment.qrCode} label={`Mã QR payOS ${payment.code}`} />
+  return <QrCode value={payment.qrCode} label="Mã QR payOS" />
 }
 
 function PaymentResult({

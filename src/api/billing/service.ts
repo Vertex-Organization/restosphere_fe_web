@@ -1,5 +1,5 @@
 import { authenticatedRequest } from '../auth'
-import { ApiError } from '../client'
+import { ApiError, withoutTechnicalIds } from '../client'
 import { describeRejection } from '../kitchen/labels'
 import { CashierError } from './types'
 import type {
@@ -221,7 +221,10 @@ function toBill(dto: BillDto): Bill {
     ...(dto.deposit ? { deposit: dto.deposit } : {}),
     ...(dto.outstanding != null ? { outstanding: dto.outstanding } : {}),
     totals: dto.totals,
-    history: dto.history ?? [],
+    history: (dto.history ?? []).map((event) => ({
+      ...event,
+      text: withoutTechnicalIds(event.text),
+    })),
   }
 }
 
@@ -303,8 +306,8 @@ function toNotification(dto: NotificationDto): CashierNotification {
   return {
     id: dto.id,
     kind: dto.kind as CashierNotificationKind,
-    title: dto.title,
-    body: dto.body,
+    title: withoutTechnicalIds(dto.title),
+    body: withoutTechnicalIds(dto.body),
     at: dto.at,
     ...(dto.billId ? { billId: dto.billId } : {}),
     ...(dto.requestId ? { requestId: dto.requestId } : {}),

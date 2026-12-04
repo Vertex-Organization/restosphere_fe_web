@@ -1,5 +1,5 @@
 import { authenticatedRequest } from '../auth'
-import { ApiError } from '../client'
+import { ApiError, withoutTechnicalIds } from '../client'
 import { describeRejection } from './labels'
 import { itemActionSummary } from './rules'
 import { KitchenError } from './types'
@@ -159,15 +159,17 @@ function toIncident(dto: IncidentDto): Incident {
     code: dto.code,
     type,
     severity,
-    title: dto.title,
-    description: dto.description ?? '',
+    title: withoutTechnicalIds(dto.title),
+    description: withoutTechnicalIds(dto.description ?? ''),
     ...(dto.orderId ? { orderId: dto.orderId } : {}),
     ...(dto.itemId ? { itemId: dto.itemId } : {}),
     reporterId: dto.reporterId,
     at: dto.at,
     status,
     notifiedStaffIds: dto.notifiedStaffIds ?? [],
-    ...(dto.response ? { response: dto.response } : {}),
+    ...(dto.response
+      ? { response: { ...dto.response, text: withoutTechnicalIds(dto.response.text) } }
+      : {}),
   }
 }
 
@@ -177,8 +179,8 @@ function toNotification(dto: NotificationDto): KitchenNotification {
     // REQUEST_DECIDED (manager approved/rejected a menu request) is shown as MENU_REQUEST;
     // other unknown kinds pass through and get the fallback label.
     kind: (dto.kind === 'REQUEST_DECIDED' ? 'MENU_REQUEST' : dto.kind) as NotificationKind,
-    title: dto.title,
-    body: dto.body,
+    title: withoutTechnicalIds(dto.title),
+    body: withoutTechnicalIds(dto.body),
     at: dto.at,
     ...(orUndefined(dto.orderId) ? { orderId: dto.orderId as string } : {}),
     readBy: dto.readBy ?? [],

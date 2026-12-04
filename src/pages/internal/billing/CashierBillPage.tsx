@@ -9,7 +9,7 @@ import {
   PaymentStatusBadge,
   RequestStatusBadge,
 } from '../../../components/billing/ui'
-import { formatDate, formatTime, shortCode } from '../../../components/kitchen/format'
+import { formatDate, formatTime } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
 import { cashierPaths } from '../../../routes/cashierRouter'
@@ -126,7 +126,7 @@ export default function CashierBillPage({ id }: { id: string }) {
                   <li key={p.id}>
                     <Icon name={p.method === 'CASH' ? 'cash' : 'bank'} size={15} />
                     <Link to={cashierPaths.transaction(p.id)} className="k-link k-mono">
-                      {p.code}
+                      Xem
                     </Link>
                     <span className="k-muted">
                       {METHOD_LABEL[p.method]} · {formatTime(p.createdAt)}
@@ -148,9 +148,8 @@ export default function CashierBillPage({ id }: { id: string }) {
                 {view.requests.map((r) => (
                   <li key={r.id}>
                     <Link to={cashierPaths.request(r.id)} className="k-link">
-                      {r.code}
+                      {REQUEST_TYPE_LABEL[r.type]}
                     </Link>
-                    <span className="k-muted">{REQUEST_TYPE_LABEL[r.type]}</span>
                     <RequestStatusBadge status={r.status} />
                   </li>
                 ))}
@@ -174,20 +173,8 @@ export default function CashierBillPage({ id }: { id: string }) {
           </details>
 
           <details className="c-card c-disclosure">
-            <summary>Mã tham chiếu</summary>
+            <summary>Mốc thời gian</summary>
             <dl className="k-dl c-dl-ids">
-              <dt>Bill ID</dt>
-              <dd className="k-mono">{shortCode(bill.id)}</dd>
-              <dt>TableSession</dt>
-              <dd className="k-mono">{shortCode(session.id)}</dd>
-              <dt>Table ID</dt>
-              <dd className="k-mono">{table.code}</dd>
-              <dt>Order</dt>
-              <dd className="k-mono">
-                {view.rounds
-                  .map(({ order }) => `${shortCode(order.code)} (lượt ${order.sequence})`)
-                  .join(', ')}
-              </dd>
               <dt>Tạo hóa đơn</dt>
               <dd>{when(bill.createdAt)}</dd>
               <dt>Yêu cầu TT</dt>

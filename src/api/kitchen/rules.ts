@@ -33,7 +33,7 @@ export function shortName(name: string) {
 
 export function staffName(data: KitchenData, id?: string) {
   if (!id) return ''
-  return data.staff.find((s) => s.id === id)?.name ?? id
+  return data.staff.find((s) => s.id === id)?.name ?? 'Không rõ nhân viên'
 }
 
 export function makeId(data: KitchenData, prefix: string) {

@@ -3,7 +3,7 @@ import { formatVnd } from '../../../api/billing/money'
 import { hasPermission, staffName } from '../../../api/billing/selectors'
 import { Icon } from '../../../components/billing/Icon'
 import { PaymentStatusBadge, RequestStatusBadge } from '../../../components/billing/ui'
-import { formatDate, formatTime, shortCode } from '../../../components/kitchen/format'
+import { formatDate, formatTime } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
 import { cashierPaths } from '../../../routes/cashierRouter'
@@ -46,7 +46,7 @@ export default function CashierTransactionPage({ id }: { id: string }) {
           Lịch sử giao dịch
         </Link>
         <div className="k-page-heading">
-          <h2 className="k-h2">Giao dịch {shortCode(payment.code)}</h2>
+          <h2 className="k-h2">Chi tiết giao dịch</h2>
           <PaymentStatusBadge status={payment.status} />
         </div>
         <div className="k-page-actions">
@@ -66,19 +66,12 @@ export default function CashierTransactionPage({ id }: { id: string }) {
           <b>{formatVnd(payment.amount)}</b>
         </div>
         <dl className="k-dl c-dl-ids">
-          <dt>Payment ID</dt>
-          <dd className="k-mono">{shortCode(payment.id)}</dd>
-          <dt>Mã giao dịch</dt>
-          <dd>{shortCode(payment.code)}</dd>
           <dt>Hóa đơn</dt>
           <dd>
             {bill ? (
-              <>
-                <Link to={cashierPaths.bill(bill.id)} className="k-link">
-                  {bill.code}
-                </Link>{' '}
-                <span className="k-muted k-mono">({shortCode(bill.id)})</span>
-              </>
+              <Link to={cashierPaths.bill(bill.id)} className="k-link">
+                {bill.code}
+              </Link>
             ) : (
               '—'
             )}
@@ -92,7 +85,7 @@ export default function CashierTransactionPage({ id }: { id: string }) {
           <dt>Thu ngân</dt>
           <dd>{staffName(data, payment.createdBy)}</dd>
           <dt>Ca</dt>
-          <dd>{shift ? `${shift.code} · ${staffName(data, shift.cashierId)}` : '—'}</dd>
+          <dd>{shift ? `Từ ${when(shift.openedAt)}` : '—'}</dd>
           {payment.method === 'CASH' && (
             <>
               <dt>Khách đưa</dt>
@@ -141,9 +134,7 @@ export default function CashierTransactionPage({ id }: { id: string }) {
             {requests.map((r) => (
               <li key={r.id}>
                 <span className="c-inline-gap">
-                  <Link to={cashierPaths.request(r.id)} className="k-link">
-                    {r.code}
-                  </Link>
+                  <Link to={cashierPaths.request(r.id)} className="k-link"></Link>
                   {REQUEST_TYPE_LABEL[r.type]}
                   <RequestStatusBadge status={r.status} />
                 </span>

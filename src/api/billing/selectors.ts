@@ -27,7 +27,7 @@ export function hasPermission(
 export function staffName(data: CashierData, id?: string) {
   if (!id) return ''
   if (id === 'BANK') return 'Ngân hàng'
-  return data.staff.find((s) => s.id === id)?.name ?? id
+  return data.staff.find((s) => s.id === id)?.name ?? 'Không rõ nhân viên'
 }
 
 export function openShiftOf(data: CashierData, staffId: string): CashierShift | undefined {
@@ -203,7 +203,7 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
     const r = view.blockingRequest
     return {
       code: 'REQUEST_PENDING',
-      text: `Đang chờ Quản lý duyệt ${r.code} (${REQUEST_TYPE_LABEL[r.type].toLowerCase()}).`,
+      text: `Đang chờ Quản lý duyệt yêu cầu ${REQUEST_TYPE_LABEL[r.type].toLowerCase()}.`,
     }
   }
   if (view.pending)
@@ -227,7 +227,7 @@ export function discountBlock(view: BillView, actor: CashierStaff) {
   if (view.bill.status === 'UNPAID') return 'Chỉ giảm giá khi bàn đã yêu cầu thanh toán.'
   if (view.payments.some((p) => p.status === 'SUCCEEDED' || p.status === 'PENDING'))
     return 'Hóa đơn đã có giao dịch, không thể đổi giảm giá.'
-  if (view.blockingRequest) return `Đang có yêu cầu ${view.blockingRequest.code} chờ duyệt.`
+  if (view.blockingRequest) return 'Đang có yêu cầu chờ duyệt.'
   if (view.bill.totals.subtotal <= 0) return 'Chưa có món để giảm giá.'
   return ''
 }

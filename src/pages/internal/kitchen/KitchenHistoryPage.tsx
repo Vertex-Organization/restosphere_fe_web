@@ -3,13 +3,7 @@ import { ITEM_STATUS_LABEL } from '../../../api/kitchen/labels'
 import { HISTORY_PAGE_SIZE, takePage } from '../../../api/kitchen/paging'
 import { staffName } from '../../../api/kitchen/rules'
 import type { KitchenOrder, KitchenOrderItem, SentItemStatus } from '../../../api/kitchen/types'
-import {
-  formatDate,
-  formatTime,
-  localDayKey,
-  searchable,
-  shortCode,
-} from '../../../components/kitchen/format'
+import { formatDate, formatTime, localDayKey, searchable } from '../../../components/kitchen/format'
 import { DayField } from '../../../components/kitchen/DayField'
 import { Icon } from '../../../components/kitchen/Icon'
 import { SelectMenu } from '../../../components/kitchen/SelectMenu'
@@ -57,9 +51,9 @@ export default function KitchenHistoryPage() {
       if (day && localDayKey(item.submittedAt) !== day) return false
       if (status !== 'ALL' && item.status !== status) return false
       if (!needle) return true
-      return searchable(`${order.code} ${order.tableCode} ${item.name} ${item.note}`).includes(
-        needle,
-      )
+      return searchable(
+        `Lượt ${order.sequence} ${order.tableCode} ${item.name} ${item.note}`,
+      ).includes(needle)
     })
     .sort(
       (a, b) =>
@@ -94,7 +88,7 @@ export default function KitchenHistoryPage() {
           <input
             className="k-input"
             type="search"
-            placeholder="Mã phiếu, bàn, tên món…"
+            placeholder="Lượt gọi, bàn, tên món…"
             value={query}
             onChange={(e) => reset(() => setQuery(e.target.value))}
           />
@@ -134,7 +128,7 @@ export default function KitchenHistoryPage() {
         <table className="k-table">
           <thead>
             <tr>
-              <th>Mã phiếu</th>
+              <th>Lượt gọi</th>
               <th>Bàn</th>
               <th>Món</th>
               <th className="k-num">SL</th>
@@ -150,7 +144,7 @@ export default function KitchenHistoryPage() {
               <tr key={item.id}>
                 <td>
                   <KitchenLink className="k-link k-mono" to={kitchenPaths.ticket(order.id)}>
-                    #{shortCode(order.code)}
+                    Lượt {order.sequence}
                   </KitchenLink>
                 </td>
                 <td className="k-strong">{order.tableCode}</td>

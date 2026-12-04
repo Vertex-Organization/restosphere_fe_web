@@ -8,13 +8,7 @@ import { Icon } from '../../../components/billing/Icon'
 import { DayField } from '../../../components/kitchen/DayField'
 import { SelectMenu } from '../../../components/kitchen/SelectMenu'
 import { PaymentStatusBadge } from '../../../components/billing/ui'
-import {
-  formatDate,
-  formatTime,
-  localDayKey,
-  searchable,
-  shortCode,
-} from '../../../components/kitchen/format'
+import { formatDate, formatTime, localDayKey, searchable } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
 import { useNow } from '../../../hooks/kitchen/useNow'
@@ -67,7 +61,7 @@ export default function CashierTransactionsPage() {
       return (
         !needle ||
         searchable(
-          `${payment.code} ${bill?.code} ${table} ${payment.transferContent ?? ''} ${payment.bankReference ?? ''}`,
+          `${bill?.code ?? ''} ${table} ${payment.transferContent ?? ''} ${payment.bankReference ?? ''}`,
         ).includes(needle)
       )
     })
@@ -91,7 +85,7 @@ export default function CashierTransactionsPage() {
           <input
             className="k-input"
             type="search"
-            placeholder="Mã GD, mã HĐ, bàn, mã ngân hàng…"
+            placeholder="Mã hóa đơn, bàn, mã ngân hàng…"
             value={query}
             onChange={(e) => reset(() => setQuery(e.target.value))}
           />
@@ -149,7 +143,6 @@ export default function CashierTransactionsPage() {
         <table className="k-table c-tx-table">
           <thead>
             <tr>
-              <th>Mã GD</th>
               <th>Mã HĐ</th>
               <th>Bàn</th>
               <th>Thời gian</th>
@@ -172,11 +165,6 @@ export default function CashierTransactionsPage() {
                   navigate(cashierPaths.transaction(payment.id))
                 }}
               >
-                <td>
-                  <Link to={cashierPaths.transaction(payment.id)} className="k-link k-mono">
-                    {shortCode(payment.code)}
-                  </Link>
-                </td>
                 <td>
                   <Link to={cashierPaths.bill(payment.billId)} className="k-link k-mono">
                     {bill?.code}
@@ -201,7 +189,9 @@ export default function CashierTransactionsPage() {
                   <PaymentStatusBadge status={payment.status} />
                 </td>
                 <td className="k-cell-actions">
-                  <Icon name="chevronRight" size={14} />
+                  <Link className="k-link" to={cashierPaths.transaction(payment.id)}>
+                    Xem
+                  </Link>
                 </td>
               </tr>
             ))}

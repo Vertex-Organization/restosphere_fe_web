@@ -40,7 +40,7 @@ export default function CashierDepositReceiptPage({ paymentId }: { paymentId: st
           Cọc chờ thu
         </Link>
         <div className="k-page-heading">
-          <h2 className="k-h2">Biên nhận cọc · {payment.code}</h2>
+          <h2 className="k-h2">Biên nhận cọc</h2>
         </div>
         <div className="k-page-actions">
           <button type="button" className="k-btn k-btn--primary" onClick={() => window.print()}>
@@ -58,10 +58,6 @@ export default function CashierDepositReceiptPage({ paymentId }: { paymentId: st
         </header>
 
         <dl className="c-r-meta">
-          <div>
-            <dt>Mã GD</dt>
-            <dd>{payment.code}</dd>
-          </div>
           <div>
             <dt>Thời gian</dt>
             <dd>

@@ -2142,31 +2142,28 @@
   white-space: nowrap;
 }
 .k-history .c-tx-table th:nth-child(1) {
-  width: 10%;
+  width: 15%;
 }
 .k-history .c-tx-table th:nth-child(2) {
-  width: 11%;
+  width: 7%;
 }
 .k-history .c-tx-table th:nth-child(3) {
-  width: 6%;
+  width: 14%;
 }
 .k-history .c-tx-table th:nth-child(4) {
-  width: 11%;
+  width: 15%;
 }
 .k-history .c-tx-table th:nth-child(5) {
   width: 13%;
 }
 .k-history .c-tx-table th:nth-child(6) {
-  width: 12%;
-}
-.k-history .c-tx-table th:nth-child(7) {
-  width: 17%;
-}
-.k-history .c-tx-table th:nth-child(8) {
   width: 15%;
 }
-.k-history .c-tx-table th:nth-child(9) {
-  width: 5%;
+.k-history .c-tx-table th:nth-child(7) {
+  width: 14%;
+}
+.k-history .c-tx-table th:nth-child(8) {
+  width: 7%;
 }
 .k-history .c-tx-table td .k-badge {
   min-width: 100px;
@@ -2385,7 +2382,7 @@
   html.c-printing-receipt body {
     background: #fff !important;
   }
-  html.c-printing-receipt :is(.k-sidebar, .k-header, .k-bottomnav, .c-no-print) {
+  html.c-printing-receipt .c-no-print {
     display: none !important;
   }
   html.c-printing-receipt .k-app {

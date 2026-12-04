@@ -17,12 +17,7 @@ import { isAlertNote } from '../../../api/kitchen/notes'
 import { minutesBetween, waitTone } from '../../../api/kitchen/selectors'
 import type { KitchenOrderItem } from '../../../api/kitchen/types'
 import { DishPhoto } from '../../../components/kitchen/DishPhoto'
-import {
-  formatDate,
-  formatDuration,
-  formatTime,
-  shortCode,
-} from '../../../components/kitchen/format'
+import { formatDate, formatDuration, formatTime } from '../../../components/kitchen/format'
 import { Icon } from '../../../components/kitchen/Icon'
 import { KitchenLink } from '../../../components/kitchen/KitchenLink'
 import { Badge, KitchenStatusBadge } from '../../../components/kitchen/KitchenStatusBadge'
@@ -151,9 +146,7 @@ export default function KitchenTicketPage({ id }: { id: string }) {
           <div className="k-ticket-heading">
             <div className="k-ticket-title-row">
               <h2>Bàn {order.tableCode}</h2>
-              <span>
-                Phiếu #{shortCode(order.code)} · Lượt {order.sequence}
-              </span>
+              <span>Phiếu bếp · Lượt {order.sequence}</span>
               {order.priority && (
                 <Badge tone="danger">
                   <Icon name="flag" size={12} />
@@ -369,7 +362,7 @@ export default function KitchenTicketPage({ id }: { id: string }) {
                       to={kitchenPaths.ticket(round.id)}
                       aria-current={round.id === order.id ? 'page' : undefined}
                     >
-                      #{shortCode(round.code)} · Lượt {round.sequence}
+                      Lượt {round.sequence}
                     </KitchenLink>
                     <span className="k-muted">
                       {formatTime(round.submittedAt)} · {roundItems.length} món

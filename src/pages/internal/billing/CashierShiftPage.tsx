@@ -14,12 +14,7 @@ import { shortDuration } from '../../../components/billing/format'
 import { Icon, type IconName } from '../../../components/billing/Icon'
 import { Alert, Badge, Dialog, MoneyInput } from '../../../components/billing/ui'
 import { SelectMenu } from '../../../components/kitchen/SelectMenu'
-import {
-  formatDate,
-  formatShiftRange,
-  formatTime,
-  shortCode,
-} from '../../../components/kitchen/format'
+import { formatDate, formatShiftRange, formatTime } from '../../../components/kitchen/format'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
 import { useNow } from '../../../hooks/kitchen/useNow'
 
@@ -85,7 +80,10 @@ export default function CashierShiftPage() {
               const expected = s.expectedCash ?? sum.expectedCash
               return (
                 <li key={s.id}>
-                  <b>{shortCode(s.code)}</b>
+                  <b>
+                    {data.scheduledShifts.find((entry) => entry.id === s.scheduledShiftId)?.name ??
+                      'Ca thu ngân'}
+                  </b>
                   <span className="k-mono">
                     {formatDate(s.openedAt).slice(0, 5)} · {formatTime(s.openedAt)}–
                     {s.closedAt ? formatTime(s.closedAt) : '—'}
@@ -297,7 +295,10 @@ function CurrentShift({ shift }: { shift: CashierShift }) {
       <div className="c-stats">
         <Stat
           icon="clock"
-          label={`Ca ${shortCode(shift.code)}${data.scheduledShifts.find((x) => x.id === shift.scheduledShiftId)?.name ? ` · ${data.scheduledShifts.find((x) => x.id === shift.scheduledShiftId)?.name}` : ''}`}
+          label={
+            data.scheduledShifts.find((entry) => entry.id === shift.scheduledShiftId)?.name ??
+            'Ca thu ngân'
+          }
           value={<span className="c-stat-open">Đang mở</span>}
           sub={`Từ ${formatTime(shift.openedAt)} · ${shortDuration(minutesBetween(shift.openedAt, now))}`}
           tone="success"
@@ -328,9 +329,9 @@ function CurrentShift({ shift }: { shift: CashierShift }) {
           <MethodBar s={s} />
           {s.pendingCount > 0 && (
             <Alert tone="info" icon="hourglass">
-              {s.pendingCount} mã QR payOS ({formatVnd(s.pendingAmount)}) chưa thanh toán, chưa
-              tính vào doanh thu. Không đóng ca được cho tới khi khách trả, hoặc bấm Kiểm tra lại /
-              hủy mã.
+              {s.pendingCount} mã QR payOS ({formatVnd(s.pendingAmount)}) chưa thanh toán, chưa tính
+              vào doanh thu. Không đóng ca được cho tới khi khách trả, hoặc bấm Kiểm tra lại / hủy
+              mã.
             </Alert>
           )}
         </section>
@@ -410,7 +411,7 @@ function CloseShiftDialog({
 
   return (
     <Dialog
-      title={`Đóng ca ${shortCode(shift.code)}`}
+      title="Đóng ca thu ngân"
       subtitle={`Tiền mặt dự kiến trong két: ${formatVnd(s.expectedCash)}`}
       onClose={onClose}
       onSubmit={close}

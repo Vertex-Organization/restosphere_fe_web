@@ -1,3 +1,4 @@
+import { REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { useDeferredValue, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { formatVnd } from '../../../api/billing/money'
 import {
@@ -529,7 +530,7 @@ function Notices({ view }: { view: BillView }) {
   if (view.failed && !view.pending && bill.status !== 'PAID') {
     out.push(
       <Alert key="failed" tone="danger" icon="xCircle">
-        <b>Chuyển khoản {view.failed.code} lỗi.</b>{' '}
+        <b>Chuyển khoản trước bị lỗi.</b>{' '}
         <span title={view.failed.failureReason}>{view.failed.failureReason}</span>
       </Alert>,
     )
@@ -555,7 +556,7 @@ function Notices({ view }: { view: BillView }) {
           </Link>
         }
       >
-        {r.code}
+        {REQUEST_TYPE_LABEL[r.type]}
         {r.discount ? ` giảm ${formatVnd(r.discount.amount)}` : ''} đang chờ Quản lý duyệt
       </Alert>,
     )

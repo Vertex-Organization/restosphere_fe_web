@@ -5,27 +5,22 @@ import {
   openShiftOf,
   shiftSummary,
 } from '../../../api/billing/selectors'
-import type { CashierPermission, CashierStaff } from '../../../api/billing/types'
+import type { CashierPermission } from '../../../api/billing/types'
 import { ROLE_LABEL } from '../../../api/kitchen/labels'
 import { minutesBetween } from '../../../api/kitchen/selectors'
 import { shortDuration } from '../../../components/billing/format'
 import { Icon, type IconName } from '../../../components/billing/Icon'
-import {
-  formatShiftRange,
-  formatTime,
-  initials,
-  shortCode,
-} from '../../../components/kitchen/format'
+import { formatShiftRange, formatTime } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
+import { StaffProfile } from '../../../components/shared/StaffProfile'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
-import { leaveCashier } from '../../../hooks/billing/useCashierAuth'
 import { useNow } from '../../../hooks/kitchen/useNow'
 import { cashierPaths } from '../../../routes/cashierRouter'
 
 interface Capability {
   icon: IconName
   title: string
-  detail: (user: CashierStaff) => string
+  detail: string
   needs: CashierPermission[]
 }
 
@@ -34,25 +29,25 @@ const CAPABILITIES: Capability[] = [
   {
     icon: 'cash',
     title: 'Thu tiền',
-    detail: () => 'Tiền mặt và payOS, chia nhiều phương thức',
+    detail: 'Tiền mặt và payOS, chia nhiều phương thức',
     needs: ['payments.create'],
   },
   {
     icon: 'receipt',
     title: 'Hóa đơn',
-    detail: () => 'Xem, in tạm tính và in hóa đơn',
+    detail: 'Xem, in tạm tính và in hóa đơn',
     needs: ['bills.view', 'receipts.print'],
   },
   {
     icon: 'clock',
     title: 'Ca thu ngân',
-    detail: () => 'Mở ca, đối soát két và đóng ca',
+    detail: 'Mở ca, đối soát két và đóng ca',
     needs: ['shifts.manage'],
   },
   {
     icon: 'list',
     title: 'Tra cứu giao dịch',
-    detail: () => 'Lịch sử thanh toán',
+    detail: 'Lịch sử thanh toán',
     needs: ['transactions.view'],
   },
 ]
@@ -68,25 +63,23 @@ export default function CashierProfilePage() {
     : 'Không có ca được xếp lúc này'
 
   return (
-    <div className="c-profile">
-      <section className="c-card c-profile-head">
-        <span className="k-avatar k-avatar--lg" aria-hidden="true">
-          {initials(user.name)}
-        </span>
-        <div className="c-profile-id">
-          <h2 className="c-detail-title">{user.name}</h2>
-          <span className="k-profile-role">{ROLE_LABEL[user.role]}</span>
-          <span className="k-muted c-small">
-            {shortCode(user.id)} · đăng nhập bằng {user.username}
-          </span>
-          <span className="k-muted c-small">Ca làm: {shiftText}</span>
-        </div>
-        <button type="button" className="k-btn" onClick={leaveCashier}>
-          <Icon name="logout" />
-          Đăng xuất
-        </button>
-      </section>
-
+    <StaffProfile
+      name={user.name}
+      role={ROLE_LABEL[user.role]}
+      facts={[
+        ['Tài khoản đăng nhập', user.username],
+        ['Ca làm', shiftText],
+      ]}
+      scope={CAPABILITIES.map(({ icon, title, detail, needs }) => {
+        const granted = needs.every((permission) => hasPermission(user, permission))
+        return {
+          icon,
+          title,
+          detail: granted ? detail : 'Chưa được cấp cho tài khoản này',
+          granted,
+        }
+      })}
+    >
       <div className="c-stats c-stats--3">
         {shift && s ? (
           <>
@@ -95,7 +88,7 @@ export default function CashierProfilePage() {
                 <Icon name="clock" size={14} />
                 Ca hiện tại
               </span>
-              <b className="c-stat-value">{shortCode(shift.code)}</b>
+              <b className="c-stat-value">Đang mở</b>
               <span className="c-stat-sub">
                 Từ {formatTime(shift.openedAt)} ·{' '}
                 {shortDuration(minutesBetween(shift.openedAt, now))}
@@ -139,31 +132,6 @@ export default function CashierProfilePage() {
           </div>
         )}
       </div>
-
-      <section className="c-card">
-        <h3 className="c-card-title">Bạn có thể</h3>
-        <ul className="c-caps">
-          {CAPABILITIES.map((c) => {
-            const granted = c.needs.every((p) => hasPermission(user, p))
-            return (
-              <li key={c.title} className={granted ? 'c-cap' : 'c-cap c-cap--off'}>
-                <span className={`c-icon-box c-icon-box--${granted ? 'primary' : 'muted'}`}>
-                  <Icon name={c.icon} size={16} />
-                </span>
-                <span className="c-cap-text">
-                  <b>{c.title}</b>
-                  <span>{granted ? c.detail(user) : 'Chưa được cấp cho tài khoản này'}</span>
-                </span>
-                <Icon
-                  name={granted ? 'checkCircle' : 'xCircle'}
-                  size={16}
-                  className={granted ? 'c-text-success' : 'k-muted'}
-                />
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-    </div>
+    </StaffProfile>
   )
 }

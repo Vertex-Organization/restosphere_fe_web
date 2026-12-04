@@ -218,7 +218,7 @@ export default function ReservationStatusPage({ language }: { language: Language
                 <ul style={{ margin: '6px 0 0', paddingLeft: '20px' }}>
                   {result.items.map((line: PreorderLine, idx: number) => (
                     <li key={idx}>
-                      {line.name ?? line.dishId} × {line.quantity}
+                      {line.name || (en ? 'Dish' : 'Món ăn')} × {line.quantity}
                     </li>
                   ))}
                 </ul>
