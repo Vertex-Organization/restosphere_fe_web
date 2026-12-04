@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useAdminData } from '../../hooks/admin/AdminDataProvider'
 import { ApiError } from '../../api/client'
-import { QRCodeSVG } from 'qrcode.react'
-import type { AdminCommand, AdminSettings, ClosedDay, ReservationRules } from '../../api/admin/types'
+import type { AdminCommand, ClosedDay, ReservationRules } from '../../api/admin/types'
 import {
   RULE_FIELDS,
   RULE_LIMITS,
@@ -13,16 +12,9 @@ import {
   type FieldErrors,
   type RuleField,
 } from '../../api/admin/reservationRules'
-import { buildVietQr } from '../../api/billing/vietqr'
 import { SelectMenu } from '../../components/shared/SelectMenu'
-import {
-  Button,
-  DataTable,
-  DemoNotice,
-  Icon,
-  PageHeader,
-  SectionCard,
-} from '../../components/admin/ui'
+import { Button, DataTable, PageHeader, SectionCard } from '../../components/admin/ui'
+import { DiscountLimitsCard } from './DiscountLimitsCard'
 
 const TWO_DECIMALS = /^\d+(\.\d{1,2})?$/
 
@@ -70,15 +62,15 @@ function ReservationRulesCard({ source }: { source: ReservationRules }) {
   return (
     <SectionCard
       icon="clipboard"
-      title="Quy định đặt bàn"
-      description="Cọc = số lớn hơn giữa (tạm tính món đặt trước × tỷ lệ) và tiền cọc đoàn khi đủ số khách."
+      title="Cọc đặt bàn"
+      description="Tiền cọc là số lớn hơn giữa (tạm tính món đặt trước × tỷ lệ cọc) và tiền cọc đoàn khi đủ số khách."
       action={
         <Button tone="primary" disabled={saving} onClick={save}>
           Lưu
         </Button>
       }
     >
-      {RULE_FIELDS.map((field) => (
+      {RULE_FIELDS.filter((field) => field !== 'bookingWindowDays').map((field) => (
         <div className="a-setting-row" key={field}>
           <div>
             <h3>{RULE_LABELS[field]}</h3>
@@ -185,7 +177,7 @@ function ClosedDaysCard({
     <SectionCard
       icon="flag"
       title="Ngày nghỉ"
-      description="Không nhận đặt bàn ở mọi kênh (web, điện thoại, tại quầy) vào các ngày này. Độc lập với công tắc nhận đặt bàn trực tuyến."
+      description="Không nhận đặt bàn ở mọi kênh (web, điện thoại, tại quầy) vào các ngày này, kể cả khi đang bật nhận đặt bàn trực tuyến."
     >
       <div className="a-setting-row">
         <div>
@@ -271,58 +263,35 @@ function ClosedDaysCard({
   )
 }
 
-const BANK_BIN = /^\d{6}$/
-const BANK_ACCOUNT = /^\d{6,20}$/
+type SettingsTab = 'booking' | 'billing' | 'closed' | 'general'
 
-/** Shows the QR a guest would scan at the counter, so a wrong BIN or account is seen before saving. */
-function StaticQrPreview({ billing }: { billing: AdminSettings['billing'] }) {
-  const payload = buildVietQr({
-    bin: billing.bankBin ?? '',
-    accountNumber: billing.bankAccount,
-  })
-  return (
-    <div className="a-setting-row">
-      <div>
-        <h3>Xem trước QR chuyển khoản</h3>
-        <p>
-          {payload
-            ? 'Quét thử bằng ứng dụng ngân hàng để kiểm tra đúng tài khoản nhà hàng.'
-            : 'Nhập đủ mã BIN và số tài khoản để xem trước.'}
-        </p>
-      </div>
-      {payload && (
-        <QRCodeSVG
-          className="a-qr-preview"
-          value={payload}
-          size={160}
-          level="M"
-          marginSize={2}
-          role="img"
-          aria-label="QR chuyển khoản tĩnh của nhà hàng"
-        />
-      )}
-    </div>
-  )
-}
+const TABS: { id: SettingsTab; label: string }[] = [
+  { id: 'booking', label: 'Đặt bàn' },
+  { id: 'billing', label: 'Cọc & hóa đơn' },
+  { id: 'closed', label: 'Ngày nghỉ' },
+  { id: 'general', label: 'Chung' },
+]
 
 export default function AdminSettingsPage() {
   const { data, execute } = useAdminData()
   const source = data?.settings
   const [settings, setSettings] = useState(() => source)
   const [message, setMessage] = useState('')
+  const [tab, setTab] = useState<SettingsTab>('booking')
   if (!settings || !source) return null
   const update = <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
     setSettings((current) => (current ? { ...current, [key]: value } : current))
     setMessage('')
   }
   const save = async () => {
-    if (
-      settings.noShowMinutes < 5 ||
-      settings.noShowMinutes > 120 ||
-      settings.bufferMinutes < 0 ||
-      settings.bufferMinutes > 60
-    )
-      return setMessage('Số phút no-show từ 5 đến 120, số phút đệm từ 0 đến 60.')
+    if (settings.tableHoldMinutes < 5 || settings.tableHoldMinutes > 60)
+      return setMessage('Thời gian nhả bàn từ 5 đến 60 phút.')
+    if (settings.noShowMinutes < 5 || settings.noShowMinutes > 120)
+      return setMessage('Thời gian chờ khách không đến từ 5 đến 120 phút.')
+    if (settings.tableHoldMinutes >= settings.noShowMinutes)
+      return setMessage('Thời gian nhả bàn phải nhỏ hơn thời gian chờ khách không đến.')
+    if (settings.bufferMinutes < 0 || settings.bufferMinutes > 60)
+      return setMessage('Thời gian đệm từ 0 đến 60 phút.')
     if (
       !Number.isInteger(settings.bookingWindowDays) ||
       settings.bookingWindowDays < 1 ||
@@ -341,10 +310,6 @@ export default function AdminSettingsPage() {
       !TWO_DECIMALS.test(String(settings.billing.vatPercent))
     )
       return setMessage('Phí dịch vụ và VAT chỉ được tối đa 2 chữ số thập phân.')
-    if (settings.billing.bankAccount && !BANK_ACCOUNT.test(settings.billing.bankAccount))
-      return setMessage('Số tài khoản chỉ gồm chữ số, dài 6 đến 20 ký tự (hoặc để trống).')
-    if (settings.billing.bankBin && !BANK_BIN.test(settings.billing.bankBin))
-      return setMessage('Mã BIN gồm đúng 6 chữ số (hoặc để trống).')
     try {
       await execute({ type: 'settings.update', settings })
       setMessage('Đã lưu cài đặt.')
@@ -358,274 +323,233 @@ export default function AdminSettingsPage() {
       )
     }
   }
+  const showSave = tab !== 'closed'
   return (
     <>
       <PageHeader
         title="Cài đặt"
-        description="Các thiết lập nhỏ gọn phù hợp với tính năng đang tồn tại."
+        description="Quy tắc đặt bàn, cọc, phí hóa đơn và ngày nghỉ của nhà hàng."
         actions={
-          <>
-            <Button
-              onClick={() => {
-                setSettings(source)
-                setMessage('')
-              }}
-            >
-              Hủy thay đổi
-            </Button>
-            <Button tone="primary" onClick={save}>
-              Lưu cài đặt
-            </Button>
-          </>
+          showSave && (
+            <>
+              <Button
+                onClick={() => {
+                  setSettings(source)
+                  setMessage('')
+                }}
+              >
+                Hủy thay đổi
+              </Button>
+              <Button tone="primary" onClick={save}>
+                Lưu cài đặt
+              </Button>
+            </>
+          )
         }
       />
-      <DemoNotice>
-        Không có SMTP password hoặc cấu hình bí mật nào được lưu trên trình duyệt.
-      </DemoNotice>
+      <div className="a-tabs" role="tablist" aria-label="Nhóm cài đặt">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => {
+              setTab(item.id)
+              setMessage('')
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       <div className="a-settings-stack">
-        <SectionCard
-          icon="clipboard"
-          title="Đặt bàn trực tuyến"
-          description="Customer Web đang có luồng gửi yêu cầu đặt bàn."
-        >
-          <div className="a-setting-row">
-            <div>
-              <h3>Nhận yêu cầu đặt bàn</h3>
-              <p>Cho phép khách gửi yêu cầu qua biểu mẫu hiện có.</p>
+        {tab === 'booking' && (
+          <SectionCard
+            icon="clipboard"
+            title="Đặt bàn"
+            description="Áp dụng cho khách đặt qua web, điện thoại và lễ tân đặt tại quầy."
+          >
+            <div className="a-setting-row">
+              <div>
+                <h3>Nhận đặt bàn trực tuyến</h3>
+                <p>Tắt khi không muốn nhận thêm yêu cầu đặt bàn từ khách trên web.</p>
+              </div>
+              <label className="a-switch">
+                <input
+                  type="checkbox"
+                  checked={settings.onlineReservations}
+                  onChange={(event) => update('onlineReservations', event.target.checked)}
+                />
+                <span aria-hidden="true" />
+              </label>
             </div>
-            <label className="a-switch">
-              <input
-                type="checkbox"
-                checked={settings.onlineReservations}
-                onChange={(event) => update('onlineReservations', event.target.checked)}
-              />
-              <span aria-hidden="true" />
-            </label>
-          </div>
-          <div className="a-setting-row">
-            <div>
-              <h3>Thời gian giữ bàn</h3>
-              <p>Giá trị hiển thị cho quy trình giữ bàn; cần Backend áp dụng vào nghiệp vụ.</p>
+            <div className="a-setting-row">
+              <div>
+                <h3>Nhả bàn khi khách chưa đến (phút)</h3>
+                <p>
+                  Quá giờ hẹn số phút này mà khách chưa đến, bàn được nhả cho khách khác. Từ 5 đến
+                  60, nhỏ hơn thời gian chờ khách không đến.
+                </p>
+              </div>
+              <label className="a-compact-field">
+                <span className="a-sr-only">Thời gian giữ bàn</span>
+                <input
+                  className="a-input"
+                  type="number"
+                  min={5}
+                  max={60}
+                  value={settings.tableHoldMinutes}
+                  onChange={(event) => update('tableHoldMinutes', Number(event.target.value))}
+                />
+              </label>
             </div>
-            <label className="a-compact-field">
-              <span className="a-sr-only">Thời gian giữ bàn</span>
-              <SelectMenu
-                value={String(settings.tableHoldMinutes)}
-                options={[
-                  { value: '10', label: '10 phút' },
-                  { value: '15', label: '15 phút' },
-                  { value: '20', label: '20 phút' },
-                  { value: '30', label: '30 phút' },
-                ]}
-                buttonLabel="Thời gian giữ bàn"
-                listLabel="Thời gian giữ bàn"
-                onChange={(next) => update('tableHoldMinutes', Number(next))}
-              />
-            </label>
-          </div>
-          <div className="a-setting-row">
-            <div>
-              <h3>Chờ khách trễ (no-show)</h3>
-              <p>Sau số phút này lễ tân mới được đánh dấu không đến.</p>
+            <div className="a-setting-row">
+              <div>
+                <h3>Chờ khách trễ (phút)</h3>
+                <p>Quá số phút này lễ tân mới được đánh dấu khách không đến. Từ 5 đến 120.</p>
+              </div>
+              <label className="a-compact-field">
+                <span className="a-sr-only">Số phút chờ khách không đến</span>
+                <input
+                  className="a-input"
+                  type="number"
+                  min={5}
+                  max={120}
+                  value={settings.noShowMinutes}
+                  onChange={(event) => update('noShowMinutes', Number(event.target.value))}
+                />
+              </label>
             </div>
-            <label className="a-compact-field">
-              <span className="a-sr-only">Số phút chờ no-show</span>
-              <input
-                className="a-input"
-                type="number"
-                min={5}
-                max={120}
-                value={settings.noShowMinutes}
-                onChange={(event) => update('noShowMinutes', Number(event.target.value))}
-              />
-            </label>
-          </div>
-          <div className="a-setting-row">
-            <div>
-              <h3>Thời gian đệm giữa hai lượt đặt</h3>
-              <p>Dùng khi xếp hoặc đổi bàn để tránh trùng giờ.</p>
+            <div className="a-setting-row">
+              <div>
+                <h3>Thời gian đệm giữa hai lượt đặt (phút)</h3>
+                <p>Khoảng nghỉ tối thiểu khi xếp hoặc đổi bàn để tránh trùng giờ. Từ 0 đến 60.</p>
+              </div>
+              <label className="a-compact-field">
+                <span className="a-sr-only">Số phút đệm</span>
+                <input
+                  className="a-input"
+                  type="number"
+                  min={0}
+                  max={60}
+                  value={settings.bufferMinutes}
+                  onChange={(event) => update('bufferMinutes', Number(event.target.value))}
+                />
+              </label>
             </div>
-            <label className="a-compact-field">
-              <span className="a-sr-only">Số phút đệm</span>
-              <input
-                className="a-input"
-                type="number"
-                min={0}
-                max={60}
-                value={settings.bufferMinutes}
-                onChange={(event) => update('bufferMinutes', Number(event.target.value))}
-              />
-            </label>
-          </div>
-          <div className="a-setting-row">
-            <div>
-              <h3>Đặt trước tối đa (ngày)</h3>
-              <p>
-                Áp dụng cho web, điện thoại và tại quầy. Ví dụ 7 ngày: hôm nay 26/11 thì đặt được
-                đến hết 03/12.
-              </p>
+            <div className="a-setting-row">
+              <div>
+                <h3>Đặt trước tối đa (ngày)</h3>
+                <p>Ví dụ 7 ngày: hôm nay 26/11 thì khách đặt được đến hết 03/12.</p>
+              </div>
+              <label className="a-compact-field">
+                <span className="a-sr-only">Số ngày được đặt trước</span>
+                <input
+                  className="a-input"
+                  type="number"
+                  min={1}
+                  max={365}
+                  step={1}
+                  value={settings.bookingWindowDays}
+                  onChange={(event) => update('bookingWindowDays', Number(event.target.value))}
+                />
+              </label>
             </div>
-            <label className="a-compact-field">
-              <span className="a-sr-only">Số ngày được đặt trước</span>
-              <input
-                className="a-input"
-                type="number"
-                min={1}
-                max={365}
-                step={1}
-                value={settings.bookingWindowDays}
-                onChange={(event) => update('bookingWindowDays', Number(event.target.value))}
+          </SectionCard>
+        )}
+        {tab === 'billing' && (
+          <>
+            {data?.reservationRules && (
+              <ReservationRulesCard
+                key={JSON.stringify(data.reservationRules)}
+                source={data.reservationRules}
               />
-            </label>
-          </div>
-        </SectionCard>
-        {data?.closedDays && (
+            )}
+            <DiscountLimitsCard />
+            <SectionCard
+              icon="cash"
+              title="Hóa đơn"
+              description="Thu ngân tính phí dịch vụ và VAT theo các tỷ lệ này. Bấm “Lưu cài đặt” để áp dụng."
+            >
+              <div className="a-setting-row">
+                <div>
+                  <h3>Phí dịch vụ (%)</h3>
+                </div>
+                <input
+                  className="a-input"
+                  type="number"
+                  min={0}
+                  max={30}
+                  aria-label="Phí dịch vụ phần trăm"
+                  value={settings.billing.serviceChargePercent}
+                  onChange={(event) =>
+                    update('billing', {
+                      ...settings.billing,
+                      serviceChargePercent: Number(event.target.value),
+                    })
+                  }
+                />
+              </div>
+              <div className="a-setting-row">
+                <div>
+                  <h3>VAT (%)</h3>
+                </div>
+                <input
+                  className="a-input"
+                  type="number"
+                  min={0}
+                  max={20}
+                  aria-label="VAT phần trăm"
+                  value={settings.billing.vatPercent}
+                  onChange={(event) =>
+                    update('billing', {
+                      ...settings.billing,
+                      vatPercent: Number(event.target.value),
+                    })
+                  }
+                />
+              </div>
+            </SectionCard>
+          </>
+        )}
+        {tab === 'closed' && data?.closedDays && (
           <ClosedDaysCard
             source={data.closedDays}
             timezone={source.timezone}
             bookingWindowDays={source.bookingWindowDays}
           />
         )}
-        <SectionCard
-          icon="cash"
-          title="Thanh toán"
-          description="Giá trị Thu ngân sẽ đọc khi Backend có cấu hình chung."
-        >
-          <div className="a-setting-row">
-            <div>
-              <h3>Phí dịch vụ (%)</h3>
-            </div>
-            <input
-              className="a-input"
-              type="number"
-              min={0}
-              max={30}
-              aria-label="Phí dịch vụ phần trăm"
-              value={settings.billing.serviceChargePercent}
-              onChange={(event) =>
-                update('billing', {
-                  ...settings.billing,
-                  serviceChargePercent: Number(event.target.value),
-                })
-              }
-            />
-          </div>
-          <div className="a-setting-row">
-            <div>
-              <h3>VAT (%)</h3>
-            </div>
-            <input
-              className="a-input"
-              type="number"
-              min={0}
-              max={20}
-              aria-label="VAT phần trăm"
-              value={settings.billing.vatPercent}
-              onChange={(event) =>
-                update('billing', { ...settings.billing, vatPercent: Number(event.target.value) })
-              }
-            />
-          </div>
-          <div className="a-setting-row">
-            <div>
-              <h3>Tài khoản nhận chuyển khoản</h3>
-              <p>Chỉ số tài khoản công khai, không nhập mật khẩu.</p>
-            </div>
-            <input
-              className="a-input"
-              aria-label="Tài khoản nhận chuyển khoản"
-              value={settings.billing.bankAccount}
-              onChange={(event) =>
-                update('billing', { ...settings.billing, bankAccount: event.target.value })
-              }
-            />
-          </div>
-          <div className="a-setting-row">
-            <div>
-              <h3>Mã BIN ngân hàng</h3>
-              <p>6 chữ số theo Napas (ví dụ 970436 cho Vietcombank), dùng để tạo QR tĩnh.</p>
-            </div>
-            <input
-              className="a-input"
-              inputMode="numeric"
-              maxLength={6}
-              aria-label="Mã BIN ngân hàng"
-              value={settings.billing.bankBin ?? ''}
-              onChange={(event) =>
-                update('billing', { ...settings.billing, bankBin: event.target.value })
-              }
-            />
-          </div>
-          <StaticQrPreview billing={settings.billing} />
-        </SectionCard>
-        {data?.reservationRules && <ReservationRulesCard source={data.reservationRules} />}
-        <SectionCard
-          icon="bell"
-          title="Email thông báo"
-          description="Trạng thái tích hợp dịch vụ gửi email."
-        >
-          <div className="a-integration-state">
-            <span>
-              <Icon name="offline" size={18} />
-            </span>
-            <div>
-              <h3>SMTP chưa được tích hợp</h3>
-              <p>
-                Source chưa có API quản trị SMTP an toàn. Cấu hình người gửi và mật khẩu không được
-                mở tại Frontend.
-              </p>
-            </div>
-            <strong>Chưa kết nối</strong>
-          </div>
-          <div className="a-setting-row is-disabled">
-            <div>
-              <h3>Gửi email thông báo</h3>
-              <p>Tùy chọn sẽ khả dụng khi Backend có dịch vụ email.</p>
-            </div>
-            <label className="a-switch">
-              <input
-                type="checkbox"
-                checked={settings.emailNotifications}
-                disabled
-                onChange={() => undefined}
+        {tab === 'general' && (
+          <SectionCard icon="edit" title="Chung" description="Định dạng thời gian và tiền tệ.">
+            <div className="a-setting-row">
+              <div>
+                <h3>Múi giờ</h3>
+                <p>Dùng để hiển thị giờ trong toàn hệ thống.</p>
+              </div>
+              <SelectMenu
+                value={settings.timezone}
+                options={[{ value: 'Asia/Ho_Chi_Minh', label: 'Asia/Ho_Chi_Minh' }]}
+                buttonLabel="Múi giờ hệ thống"
+                listLabel="Múi giờ hệ thống"
+                onChange={(next) => update('timezone', next)}
               />
-              <span aria-hidden="true" />
-            </label>
-          </div>
-        </SectionCard>
-        <SectionCard
-          icon="edit"
-          title="Cài đặt chung"
-          description="Giá trị hiển thị đang được các module sử dụng."
-        >
-          <div className="a-setting-row">
-            <div>
-              <h3>Múi giờ hệ thống</h3>
-              <p>Dùng để hiển thị thời gian trong Admin Web.</p>
             </div>
-            <SelectMenu
-              value={settings.timezone}
-              options={[{ value: 'Asia/Ho_Chi_Minh', label: 'Asia/Ho_Chi_Minh' }]}
-              buttonLabel="Múi giờ hệ thống"
-              listLabel="Múi giờ hệ thống"
-              onChange={(next) => update('timezone', next)}
-            />
-          </div>
-          <div className="a-setting-row">
-            <div>
-              <h3>Đơn vị tiền tệ</h3>
-              <p>Đồng bộ với dữ liệu thanh toán khi Backend hỗ trợ cấu hình chung.</p>
+            <div className="a-setting-row">
+              <div>
+                <h3>Đơn vị tiền tệ</h3>
+              </div>
+              <SelectMenu
+                value={settings.currency}
+                options={[{ value: 'VND', label: 'VND' }]}
+                buttonLabel="Đơn vị tiền tệ"
+                listLabel="Đơn vị tiền tệ"
+                onChange={(next) => update('currency', next)}
+              />
             </div>
-            <SelectMenu
-              value={settings.currency}
-              options={[{ value: 'VND', label: 'VND' }]}
-              buttonLabel="Đơn vị tiền tệ"
-              listLabel="Đơn vị tiền tệ"
-              onChange={(next) => update('currency', next)}
-            />
-          </div>
-        </SectionCard>
-        {message && (
+          </SectionCard>
+        )}
+        {message && showSave && (
           <p className="a-inline-warning a-form-message" role="status">
             {message}
           </p>

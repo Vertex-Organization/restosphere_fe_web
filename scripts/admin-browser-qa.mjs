@@ -176,7 +176,7 @@ try {
     await evaluate('document.fonts.ready')
     await shot(`dashboard-${width}`)
     const probe = await evaluate(
-      `({overflow:document.documentElement.scrollWidth>innerWidth,title:document.querySelector('.a-content h1')?.textContent,broken:[...document.images].filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src),titleSize:getComputedStyle(document.querySelector('.a-content h1')).fontSize,header:document.querySelector('.a-topbar').getBoundingClientRect().height})`,
+      `({overflow:document.documentElement.scrollWidth>innerWidth,title:document.querySelector('.a-content h1')?.textContent,broken:[...document.images].filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src),titleSize:getComputedStyle(document.querySelector('.a-content h1')).fontSize,header:document.querySelector('.staff-header').getBoundingClientRect().height})`,
     )
     assert.equal(probe.overflow, false, `Overflow ${width}`)
     assert.deepEqual(probe.broken, [], `Broken images ${width}`)
@@ -276,16 +276,27 @@ try {
     await shot(`mobile-${route.slice(1) || 'dashboard'}`)
   }
   await goto('/staff/admin')
-  await evaluate('document.querySelector(".a-menu-button").click()')
+  await evaluate('document.querySelector(".staff-menu-button").click()')
   await pause(100)
-  assert.ok(await evaluate('document.querySelector(".a-sidebar").classList.contains("is-open")'))
+  assert.ok(
+    await evaluate('document.querySelector(".staff-sidebar").classList.contains("is-open")'),
+  )
   await shot('mobile-navigation')
-  report.flows.push('Mobile navigation opens without overflow')
+  await evaluate('document.querySelector(".staff-menu-button").click()')
+  assert.equal(await evaluate('document.querySelector(".staff-menu-button").ariaExpanded'), 'false')
+  report.flows.push('The header button opens and closes mobile navigation')
 
   await size(1366, 768)
-  await goto('/staff/admin')
-  await evaluate('document.querySelector(".a-account").click()')
-  await click('Đăng xuất')
+  await goto('/staff/admin/profile')
+  await until('!!document.querySelector(".staff-profile")', 'admin profile')
+  assert.equal(await evaluate('document.querySelector(".staff-profile h1").textContent'), 'Cá nhân')
+  await evaluate('document.querySelector(".staff-menu-button").click()')
+  assert.equal(await evaluate('document.querySelector(".staff-menu-button").ariaExpanded'), 'false')
+  await evaluate('document.querySelector(".staff-menu-button").click()')
+  assert.equal(await evaluate('document.querySelector(".staff-menu-button").ariaExpanded'), 'true')
+  assert.equal(await evaluate('document.querySelectorAll(".staff-sign-out").length'), 1)
+  await evaluate('document.querySelector(".staff-account summary").click()')
+  await evaluate('document.querySelector(".staff-account-menu .staff-sign-out").click()')
   await until('location.pathname==="/staff/login"', 'logout')
   await goto('/staff/admin/settings')
   await until('location.pathname==="/staff/login"', 'signed out guard')

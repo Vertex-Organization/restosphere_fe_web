@@ -14,6 +14,7 @@ export interface AdminUser {
   id: string
   fullName: string
   email: string
+  phone?: string | null
   role: AdminRole
   status: AccountStatus
   createdAt: string
@@ -111,7 +112,10 @@ export interface AdminService {
 export type AdminCommand =
   | { type: 'user.role'; id: string; role: AdminRole }
   | { type: 'user.status'; id: string; status: AccountStatus }
-  | { type: 'user.create'; user: { fullName: string; email: string; role: AdminRole } }
+  | {
+      type: 'user.create'
+      user: { fullName: string; email: string; phone?: string; role: AdminRole; password: string }
+    }
   | { type: 'restaurant.image.upload'; kind: 'logo' | 'cover'; contentType: string; data: string }
   | { type: 'restaurant.image.remove'; kind: 'logo' | 'cover' }
   | { type: 'restaurant.update'; restaurant: RestaurantProfile }

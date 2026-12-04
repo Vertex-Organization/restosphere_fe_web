@@ -12,7 +12,7 @@
 }
 .a-app .a-page-header h1 {
   font-size: 24px;
-  color: #102f35;
+  color: #16323b;
   letter-spacing: -0.025em;
 }
 .a-app .a-page-header p {
@@ -43,7 +43,7 @@
 .a-app .a-panel > header h2,
 .a-app .a-section-card > header h2 {
   font-size: 16px;
-  color: #102f35;
+  color: #16323b;
   line-height: 1.4;
 }
 .a-app .a-panel > header p,
@@ -203,7 +203,7 @@
 .a-app .a-avatar--soft {
   width: 34px;
   height: 34px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .a-app .a-toolbar {
   background: var(--a-surface-2);
@@ -234,7 +234,7 @@
   font-size: 13px;
 }
 .a-app .a-tabs button span {
-  font-size: 11px;
+  font-size: 12px;
   min-width: 23px;
   height: 21px;
 }
@@ -314,7 +314,7 @@
 .a-app .a-role-card footer {
   align-items: flex-end;
   flex-wrap: wrap;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   border-top: 1px solid var(--a-border);
   padding-top: 12px;
@@ -465,7 +465,7 @@
   line-height: 1.7;
 }
 .a-app .a-integration-state > strong {
-  font-size: 11px;
+  font-size: 12px;
 }
 .a-app .a-inline-warning,
 .a-app .a-admin-warning,
@@ -492,7 +492,7 @@
 }
 .a-app .a-modal > header h2 {
   font-size: 19px;
-  color: #102f35;
+  color: #16323b;
   line-height: 1.4;
 }
 .a-app .a-modal > header p {
@@ -659,7 +659,7 @@
     font-size: 12px;
   }
   .a-app .a-stat > p {
-    font-size: 11px;
+    font-size: 12px;
   }
   .a-app .a-panel > header,
   .a-app .a-section-card > header {

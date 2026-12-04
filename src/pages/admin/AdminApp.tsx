@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import type { AuthUser } from '../../api/auth'
 import { AdminDataProvider } from '../../hooks/admin/AdminDataProvider'
 import { useStaffGate } from '../../hooks/staff/useStaffGate'
 import { AdminLayout } from '../../layouts/AdminLayout'
@@ -16,24 +17,73 @@ import AdminUsersPage from './AdminUsersPage'
 import AdminRolesPage from './AdminRolesPage'
 import AdminRestaurantPage from './AdminRestaurantPage'
 import AdminSettingsPage from './AdminSettingsPage'
+import AdminContentPage from './AdminContentPage'
 import AdminAuditLogsPage from './AdminAuditLogsPage'
+import { StaffProfile } from '../../components/shared/StaffProfile'
 import '../../components/admin/admin.css'
 import '../../components/admin/refresh.css'
+import '../../components/admin/adminPages.css'
 
-function renderPage(page: AdminPage | 'not-found'): ReactNode {
+function renderPage(page: AdminPage | 'not-found', user: AuthUser, accountId: string): ReactNode {
   switch (page) {
     case 'dashboard':
       return <AdminDashboardPage />
     case 'users':
       return <AdminUsersPage />
+    case 'users/new':
+      return <AdminUsersPage view="new" />
+    case 'users/detail':
+      return <AdminUsersPage view="detail" accountId={accountId} />
+    case 'users/status':
+      return <AdminUsersPage view="status" accountId={accountId} />
     case 'roles':
-      return <AdminRolesPage />
+    case 'roles/assign':
+      return (
+        <AdminRolesPage
+          key={accountId}
+          assigning={page === 'roles/assign' || !!accountId}
+          accountId={accountId}
+        />
+      )
     case 'restaurant':
       return <AdminRestaurantPage />
     case 'settings':
       return <AdminSettingsPage />
+    case 'content':
+      return <AdminContentPage />
+    case 'content/new':
+      return <AdminContentPage view="new" />
+    case 'content/edit':
+      return <AdminContentPage view="edit" />
     case 'audit-logs':
       return <AdminAuditLogsPage />
+    case 'search':
+      return null
+    case 'profile':
+      return (
+        <StaffProfile
+          name={user.fullName}
+          role="Quản trị hệ thống"
+          facts={[['Email đăng nhập', user.email]]}
+          scope={[
+            {
+              icon: 'users',
+              title: 'Tài khoản và phân quyền',
+              detail: 'Quản lý tài khoản nhân viên và xem quyền của từng vai trò.',
+            },
+            {
+              icon: 'utensils',
+              title: 'Cấu hình nhà hàng',
+              detail: 'Quản lý thông tin nhà hàng và cài đặt hệ thống.',
+            },
+            {
+              icon: 'history',
+              title: 'Nhật ký hoạt động',
+              detail: 'Tra cứu các hoạt động đã được hệ thống ghi nhận.',
+            },
+          ]}
+        />
+      )
     default:
       return (
         <div className="a-empty a-not-found">
@@ -51,7 +101,7 @@ function renderPage(page: AdminPage | 'not-found'): ReactNode {
 }
 
 export default function AdminApp() {
-  const { pathname } = useAdminUrl()
+  const { pathname, params } = useAdminUrl()
   const route = matchAdminRoute(pathname)
   const user = useAdminUser()
 
@@ -73,7 +123,7 @@ export default function AdminApp() {
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
     const oldTheme = theme?.content
     const oldDescription = description?.content
-    if (theme) theme.content = '#f4f7f6'
+    if (theme) theme.content = '#f3f6f5'
     if (description)
       description.content =
         'RestoSphere Admin: quản lý tài khoản, vai trò và cấu hình cơ bản của nhà hàng.'
@@ -94,7 +144,7 @@ export default function AdminApp() {
   return (
     <AdminDataProvider>
       <AdminLayout page={route} user={user}>
-        {renderPage(route)}
+        {renderPage(route, user, params.get('user') ?? '')}
       </AdminLayout>
     </AdminDataProvider>
   )

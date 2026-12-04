@@ -13,13 +13,6 @@ export function AccountStats() {
       tone: 'primary',
     },
     {
-      label: 'Tài khoản nhân viên',
-      value: data.users.length,
-      detail: 'Nhân sự nhà hàng',
-      icon: 'user' as const,
-      tone: 'info',
-    },
-    {
       label: 'Đang hoạt động',
       value: data.users.filter((user) => user.status === 'ACTIVE').length,
       detail: 'Có thể đăng nhập',

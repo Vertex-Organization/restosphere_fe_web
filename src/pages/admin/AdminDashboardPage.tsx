@@ -5,7 +5,6 @@ import { adminPath } from '../../routes/adminRouter'
 import {
   AdminLink,
   DataTable,
-  DemoNotice,
   EmptyState,
   Icon,
   PageHeader,
@@ -13,10 +12,15 @@ import {
   StatusBadge,
 } from '../../components/admin/ui'
 
-const date = (value: string) =>
-  new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(
-    new Date(value),
-  )
+const quickLinks = [
+  { page: 'users', label: 'Tài khoản', icon: 'users' },
+  { page: 'roles', label: 'Phân quyền', icon: 'checkCircle' },
+  { page: 'restaurant', label: 'Thông tin nhà hàng', icon: 'utensils' },
+  { page: 'settings', label: 'Cài đặt', icon: 'edit' },
+] as const
+
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' })
+const dateTimeFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
 
 export default function AdminDashboardPage() {
   const { data } = useAdminData()
@@ -24,15 +28,23 @@ export default function AdminDashboardPage() {
   const recent = [...data.users].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
 
   return (
-    <>
+    <div className="a-overview">
       <PageHeader
         title="Tổng quan hệ thống"
-        description="Quản lý tài khoản và theo dõi hoạt động RestoSphere."
+        description={data.restaurant.name || 'Theo dõi hoạt động quản trị nhà hàng.'}
       />
-      <DemoNotice />
       <AccountStats />
-      <div className="a-dashboard-grid">
-        <section className="a-panel a-panel--wide">
+      <nav className="a-overview-links" aria-label="Thao tác quản trị">
+        {quickLinks.map(({ page, label, icon }) => (
+          <AdminLink key={page} to={adminPath(page)}>
+            <Icon name={icon} size={18} />
+            <span>{label}</span>
+            <Icon name="chevronRight" size={14} />
+          </AdminLink>
+        ))}
+      </nav>
+      <div className="a-overview-panels">
+        <section className="a-panel">
           <header>
             <div className="a-panel-heading">
               <span className="a-section-icon">
@@ -40,14 +52,21 @@ export default function AdminDashboardPage() {
               </span>
               <div>
                 <h2>Tài khoản gần đây</h2>
-                <p>5 tài khoản mới nhất trong bộ dữ liệu hiện tại.</p>
               </div>
             </div>
-            <AdminLink className="a-text-link" to={adminPath('users')}>
+            <AdminLink
+              className="a-text-link"
+              to={adminPath('users')}
+              aria-label="Xem tất cả tài khoản"
+            >
               Xem tất cả <Icon name="arrowRight" size={14} />
             </AdminLink>
           </header>
-          <DataTable labels={['Tài khoản', 'Vai trò', 'Trạng thái', 'Ngày tạo']}>
+          <DataTable
+            labels={['Tài khoản', 'Vai trò', 'Trạng thái', 'Ngày tạo']}
+            empty={!recent.length}
+            emptyText="Danh sách nhân viên chưa có tài khoản."
+          >
             <>
               {recent.map((user) => (
                 <tr key={user.id}>
@@ -55,7 +74,11 @@ export default function AdminDashboardPage() {
                     <div className="a-person">
                       <span className="a-avatar a-avatar--soft">{user.initials}</span>
                       <div>
-                        <strong>{user.fullName}</strong>
+                        <strong>
+                          <AdminLink to={adminPath('users/detail', user.id)}>
+                            {user.fullName}
+                          </AdminLink>
+                        </strong>
                         <small>{user.email}</small>
                       </div>
                     </div>
@@ -66,58 +89,13 @@ export default function AdminDashboardPage() {
                   <td>
                     <StatusBadge status={user.status} />
                   </td>
-                  <td>{date(user.createdAt)}</td>
+                  <td>{dateFormat.format(new Date(user.createdAt))}</td>
                 </tr>
               ))}
             </>
           </DataTable>
         </section>
-        <section className="a-panel">
-          <header>
-            <div className="a-panel-heading">
-              <span className="a-section-icon">
-                <Icon name="board" size={18} />
-              </span>
-              <div>
-                <h2>Thao tác nhanh</h2>
-                <p>Đi thẳng đến công việc quản trị.</p>
-              </div>
-            </div>
-          </header>
-          <div className="a-quick-links">
-            <AdminLink to={adminPath('users')}>
-              <span>
-                <Icon name="users" size={18} />
-              </span>
-              <div>
-                <strong>Quản lý tài khoản</strong>
-                <small>Tìm, lọc và xem chi tiết</small>
-              </div>
-              <Icon name="chevronRight" size={15} />
-            </AdminLink>
-            <AdminLink to={adminPath('roles')}>
-              <span>
-                <Icon name="checkCircle" size={18} />
-              </span>
-              <div>
-                <strong>Phân quyền</strong>
-                <small>Xem vai trò hệ thống</small>
-              </div>
-              <Icon name="chevronRight" size={15} />
-            </AdminLink>
-            <AdminLink to={adminPath('restaurant')}>
-              <span>
-                <Icon name="utensils" size={18} />
-              </span>
-              <div>
-                <strong>Thông tin nhà hàng</strong>
-                <small>Cập nhật hồ sơ hiển thị</small>
-              </div>
-              <Icon name="chevronRight" size={15} />
-            </AdminLink>
-          </div>
-        </section>
-        <section className="a-panel a-panel--wide">
+        <section className="a-panel a-overview-activity">
           <header>
             <div className="a-panel-heading">
               <span className="a-section-icon">
@@ -125,7 +103,6 @@ export default function AdminDashboardPage() {
               </span>
               <div>
                 <h2>Hoạt động quản trị gần đây</h2>
-                <p>Thay đổi role, trạng thái tài khoản, thông tin nhà hàng và cài đặt.</p>
               </div>
             </div>
             <AdminLink className="a-text-link" to={adminPath('audit-logs')}>
@@ -139,19 +116,13 @@ export default function AdminDashboardPage() {
                 .slice(0, 5)
                 .map((log) => (
                   <li key={log.id}>
-                    <span className="a-section-icon">
-                      <Icon name="history" size={16} />
-                    </span>
                     <div>
                       <p>
                         {AUDIT_ACTION_LABELS[log.action]} · {log.target}
                       </p>
                       <small>
                         {log.actor} ·{' '}
-                        {new Intl.DateTimeFormat('vi-VN', {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        }).format(new Date(log.at))}
+                        <time dateTime={log.at}>{dateTimeFormat.format(new Date(log.at))}</time>
                       </small>
                     </div>
                     <span
@@ -170,6 +141,6 @@ export default function AdminDashboardPage() {
           )}
         </section>
       </div>
-    </>
+    </div>
   )
 }

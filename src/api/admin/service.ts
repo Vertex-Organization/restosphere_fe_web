@@ -1,4 +1,5 @@
 import { authenticatedRequest } from '../auth'
+import { withoutTechnicalIds } from '../client'
 import type {
   AdminService,
   AdminSettings,
@@ -24,11 +25,12 @@ export const adminService: AdminService = {
       ])
     return { users, restaurant, settings, reservationRules, closedDays, auditLogs }
   },
-  auditLogs(filters, signal) {
+  async auditLogs(filters, signal) {
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(filters))
       if (value !== undefined && value !== '') query.set(key, String(value))
-    return authenticatedRequest<AuditLog[]>(`admin/audit-logs?${query}`, { signal })
+    const logs = await authenticatedRequest<AuditLog[]>(`admin/audit-logs?${query}`, { signal })
+    return logs.map((log) => ({ ...log, target: withoutTechnicalIds(log.target) }))
   },
   async execute(command) {
     if (command.type === 'restaurant.update') {
