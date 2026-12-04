@@ -1,12 +1,6 @@
 import { useState } from 'react'
 import { minutes, time } from '../../api/manager/dates'
-import {
-  employeeName,
-  isLateOrder,
-  orderCode,
-  orderStatus,
-  tableForOrder,
-} from '../../api/manager/selectors'
+import { employeeName, isLateOrder, orderStatus, tableForOrder } from '../../api/manager/selectors'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { useNow } from '../../hooks/kitchen/useNow'
 import { managerPath } from '../../routes/managerRouter'
@@ -20,8 +14,22 @@ export default function OrdersPage({ selectedId }: { selectedId: string }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const [lateOnly, setLateOnly] = useState(false)
-  const [selected, setSelected] = useState(selectedId)
   if (!d) return null
+  const listPath = managerPath('orders')
+  const selectedOrder = d.orders.find((order) => order.id === selectedId)
+  if (selectedId)
+    return selectedOrder ? (
+      <OrderDetail order={selectedOrder} data={d} back={listPath} />
+    ) : (
+      <PageHeading
+        title="Không tìm thấy đơn hàng"
+        actions={
+          <Link className="k-btn" to={listPath}>
+            Về danh sách
+          </Link>
+        }
+      />
+    )
 
   const counts = {
     all: d.orders.length,
@@ -66,7 +74,7 @@ export default function OrdersPage({ selectedId }: { selectedId: string }) {
         matchesSearch(
           query,
           order.id,
-          orderCode(order),
+          `Lượt ${order.round}`,
           tableForOrder(d, order),
           employeeName(d, order.employeeId),
         ) &&
@@ -84,7 +92,6 @@ export default function OrdersPage({ selectedId }: { selectedId: string }) {
               : 3
       return rank(a) - rank(b) || a.at.localeCompare(b.at)
     })
-  const selectedOrder = d.orders.find((o) => o.id === selected)
   return (
     <div className="m-orders-page">
       <PageHeading
@@ -121,7 +128,7 @@ export default function OrdersPage({ selectedId }: { selectedId: string }) {
         aside={<span className="m-muted">{rows.length} đơn phù hợp</span>}
       >
         <div className="m-orders-toolbar">
-          <Search value={query} onChange={setQuery} placeholder="Tìm mã đơn, bàn, nhân viên…" />
+          <Search value={query} onChange={setQuery} placeholder="Tìm bàn, lượt gọi, nhân viên…" />
           <p>Đơn quá 25 phút được xếp lên đầu.</p>
         </div>
         {rows.length ? (
@@ -160,19 +167,16 @@ export default function OrdersPage({ selectedId }: { selectedId: string }) {
                   .reduce((sum, item) => sum + item.quantity, 0),
               }))
               return (
-                <button
-                  type="button"
+                <Link
                   className={`m-order-pulse ${late ? 'is-late' : `is-${state.toLowerCase()}`}`}
                   key={order.id}
-                  onClick={() => setSelected(order.id)}
+                  to={managerPath('orders', order.id)}
                 >
                   <span className="m-order-identity">
                     <b>{table}</b>
                     <span>
-                      <strong>{orderCode(order)}</strong>
-                      <small>
-                        Lượt {order.round} · gửi {time(order.at)}
-                      </small>
+                      <strong>Lượt {order.round}</strong>
+                      <small>Gửi {time(order.at)}</small>
                     </span>
                   </span>
                   <span className="m-order-progress-cell">
@@ -183,7 +187,7 @@ export default function OrdersPage({ selectedId }: { selectedId: string }) {
                     <span
                       className="m-order-states"
                       role="group"
-                      aria-label={`Tiến độ món ${orderCode(order)}`}
+                      aria-label={`Tiến độ món lượt ${order.round}`}
                     >
                       {stages
                         .filter((stage) => stage.count > 0)
@@ -216,7 +220,7 @@ export default function OrdersPage({ selectedId }: { selectedId: string }) {
                     </small>
                   </span>
                   <Icon name="chevronRight" size={15} />
-                </button>
+                </Link>
               )
             })}
           </div>
@@ -228,9 +232,6 @@ export default function OrdersPage({ selectedId }: { selectedId: string }) {
         )}
         <div className="m-table-footer">Hiển thị {rows.length} kết quả</div>
       </Panel>
-      {selectedOrder && (
-        <OrderDetail order={selectedOrder} data={d} onClose={() => setSelected('')} />
-      )}
     </div>
   )
 }

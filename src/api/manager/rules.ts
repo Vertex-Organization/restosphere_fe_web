@@ -17,12 +17,17 @@ const permissions: Record<ManagerCommand['type'], Permission | null> = {
   'reservation.move': 'reservations.edit',
   'table.update': 'tables.edit',
   'area.update': 'tables.edit',
+  'area.create': 'tables.edit',
+  'area.delete': 'tables.edit',
+  'table.create': 'tables.edit',
+  'table.delete': 'tables.edit',
   'employee.assign': 'employees.assign',
   'shift.save': 'shifts.manage',
   'menu.save': 'menu.manage',
   'menu.delete': 'menu.manage',
   'category.save': 'menu.manage',
   'category.delete': 'menu.manage',
+  'itemCancel.decide': null, // decided on the server, which enforces the manager role
   'notification.read': null,
 }
 // Same default as the staff app's reservation settings (Admin `bufferMinutes`); copied, not imported across apps.
@@ -81,7 +86,7 @@ export function applyManagerCommand(
       const r = data.reservations.find((r) => r.id === command.id)
       requireValue(
         r && ['CONFIRMED', 'ARRIVED'].includes(r.status),
-        'Chỉ đổi bàn cho đặt bàn đã xác nhận hoặc khách đã đến, trước bàn giao.',
+        'Chỉ đổi bàn cho lịch đã xác nhận hoặc khách đã đến và đang chờ tiếp nhận.',
       )
       const t = data.tables.find((t) => t.id === command.tableId)
       requireValue(

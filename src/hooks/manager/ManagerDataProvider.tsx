@@ -17,7 +17,7 @@ interface Store {
   busy: boolean
   notice: string
   refresh: () => Promise<void>
-  execute: (command: ManagerCommand) => Promise<void>
+  execute: (command: ManagerCommand) => Promise<string | undefined>
   dismiss: () => void
 }
 const Context = createContext<Store | null>(null)
@@ -57,10 +57,30 @@ export function ManagerDataProvider({ children }: { children: ReactNode }) {
   const execute = async (command: ManagerCommand) => {
     if (!data) throw new Error('Dữ liệu chưa sẵn sàng.')
     setBusy(true)
+    let savedId: string | undefined
     try {
-      setData(await managerService.execute(command))
+      if (command.type === 'menu.save' || command.type === 'menu.delete') {
+        const { id, item } = await managerService.mutateMenu(command)
+        // Apply the acknowledged mutation after any older refresh. A new refresh can fail
+        // independently without asking the manager to retry a write that already succeeded.
+        await loading.current
+        setData((current) => {
+          if (!current) return current
+          const exists = current.menu.some((entry) => entry.id === id)
+          if (!item) return { ...current, menu: current.menu.filter((entry) => entry.id !== id) }
+          const menu = exists
+            ? current.menu.map((entry) => (entry.id === id ? item : entry))
+            : [...current.menu, item]
+          return { ...current, menu }
+        })
+        void refresh()
+        savedId = command.type === 'menu.save' ? id : undefined
+      } else {
+        setData(await managerService.execute(command))
+      }
       setError('')
       setNotice('Đã lưu thay đổi.')
+      return savedId
     } catch (e) {
       await refresh()
       throw e

@@ -390,6 +390,7 @@ export function createManagerData(now = new Date()): ManagerData {
     categories,
     menu,
     tableChanges: createTableChanges(now),
+    itemCancels: [],
     shifts,
     bills,
     payments,

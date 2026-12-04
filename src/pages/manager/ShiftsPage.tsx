@@ -7,13 +7,16 @@ import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import {
   Button,
   DataTable,
-  FormDialog,
+  FormPage,
+  Link,
   PageHeading,
   Panel,
   Status,
 } from '../../components/manager/ui'
 import { ManagerError, overlap } from '../../api/manager/rules'
 import { ApiError } from '../../api/client'
+import { managerActionPath } from '../../routes/managerActions'
+import { managerPath, navigate, useManagerUrl } from '../../routes/managerRouter'
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
 const hoursOf = (s: Pick<Shift, 'date' | 'start' | 'end'>) =>
@@ -42,7 +45,12 @@ function validateShift(d: ManagerData, s: Shift) {
   for (const id of s.employeeIds) {
     const e = d.employees.find((e) => e.id === id)
     if (e?.status !== 'ACTIVE')
-      fail(`${e?.name ?? id} không còn hoạt động, không thể phân ca.`, 'employeeIds')
+      fail(
+        e
+          ? `${e.name} không còn hoạt động, không thể phân ca.`
+          : 'Không tìm thấy nhân viên để phân ca.',
+        'employeeIds',
+      )
     const others = d.shifts.filter(
       (o) => o.id !== s.id && o.date === s.date && o.employeeIds.includes(id),
     )
@@ -67,130 +75,161 @@ export default function ShiftsPage() {
   const { data: d, execute } = useManagerData()
   const user = useManagerUser()!
   const [startDate, setStartDate] = useState(businessDay())
-  const [editing, setEditing] = useState<Shift | null>(null)
+  const { params } = useManagerUrl()
   if (!d) return null
   const canManage = user.permissions.includes('shifts.manage')
   const days = Array.from({ length: 7 }, (_, i) => addDays(startDate, i))
   const shifts = d.shifts
     .filter((s) => days.includes(s.date))
     .sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`))
-  const create = () =>
-    setEditing({
-      id: '',
-      name: '',
-      date: startDate,
-      start: '09:00',
-      end: '15:00',
-      employeeIds: [],
-      minimum: 6,
-    })
+  const action = params.get('action')
+  const list = managerPath('shifts')
+  const create = (): Shift => ({
+    id: '',
+    name: '',
+    date: startDate,
+    start: '09:00',
+    end: '15:00',
+    employeeIds: [],
+    minimum: 6,
+  })
+  const editing = !canManage
+    ? undefined
+    : action === 'new'
+      ? create()
+      : action === 'edit'
+        ? d.shifts.find((shift) => shift.id === params.get('id'))
+        : undefined
   return (
     <>
-      <PageHeading
-        title="Nhân viên & ca làm"
-        description="Lịch 7 ngày, phân công nhân sự và kiểm tra ca trùng trước khi lưu."
-        actions={
-          canManage && (
-            <Button primary icon="plusCircle" onClick={create}>
-              Tạo ca làm
-            </Button>
-          )
-        }
-      />
-      <WorkspaceSummary page="shifts" />
-      <Panel
-        title="Lịch ca trong tuần"
-        aside={
-          <span className="m-muted">
-            {dateLabel(dayAt(startDate, '12:00'))} – {dateLabel(dayAt(days[6], '12:00'))}
-          </span>
-        }
-      >
-        <div className="m-toolbar">
-          <Button icon="chevronLeft" onClick={() => setStartDate(addDays(startDate, -7))}>
-            Tuần trước
-          </Button>
-          <Button onClick={() => setStartDate(businessDay())}>Về hôm nay</Button>
-          <Button icon="chevronRight" onClick={() => setStartDate(addDays(startDate, 7))}>
-            Tuần sau
-          </Button>
-        </div>
-        <div className="m-week-scroll">
-          <div className="m-week-grid">
-            {days.map((day) => (
-              <div
-                key={day}
-                className={day === businessDay() ? 'm-week-day is-today' : 'm-week-day'}
-              >
-                <h3>
-                  {new Intl.DateTimeFormat('vi-VN', {
-                    weekday: 'short',
-                    timeZone: 'Asia/Ho_Chi_Minh',
-                  }).format(new Date(dayAt(day, '12:00')))}
-                  <span>
-                    {day.slice(8)}/{day.slice(5, 7)}
-                  </span>
-                </h3>
-                {shifts
-                  .filter((s) => s.date === day)
-                  .map((s) => (
-                    <button
-                      type="button"
-                      key={s.id}
-                      className="m-shift-cell"
-                      disabled={!canManage}
-                      onClick={() => setEditing(s)}
-                    >
-                      <strong>{s.name}</strong>
-                      <small>
-                        {s.start}–{s.end}
-                      </small>
-                      <span>{s.employeeIds.length} nhân viên</span>
-                      {s.employeeIds.length < s.minimum && (
-                        <em>Thiếu {s.minimum - s.employeeIds.length} người</em>
-                      )}
-                    </button>
-                  ))}
-                {!shifts.some((s) => s.date === day) && (
-                  <p className="m-inline-empty">Chưa có ca</p>
-                )}
+      {!action && (
+        <>
+          <PageHeading
+            title="Nhân viên & ca làm"
+            description="Lịch 7 ngày, phân công nhân sự và kiểm tra ca trùng trước khi lưu."
+            actions={
+              canManage && (
+                <Link className="k-btn k-btn--primary" to={managerActionPath('shifts', 'new')}>
+                  Tạo ca làm
+                </Link>
+              )
+            }
+          />
+          <WorkspaceSummary page="shifts" />
+          <Panel
+            title="Lịch ca trong tuần"
+            aside={
+              <span className="m-muted">
+                {dateLabel(dayAt(startDate, '12:00'))} – {dateLabel(dayAt(days[6], '12:00'))}
+              </span>
+            }
+          >
+            <div className="m-toolbar">
+              <Button icon="chevronLeft" onClick={() => setStartDate(addDays(startDate, -7))}>
+                Tuần trước
+              </Button>
+              <Button onClick={() => setStartDate(businessDay())}>Về hôm nay</Button>
+              <Button icon="chevronRight" onClick={() => setStartDate(addDays(startDate, 7))}>
+                Tuần sau
+              </Button>
+            </div>
+            <div className="m-week-scroll">
+              <div className="m-week-grid">
+                {days.map((day) => (
+                  <div
+                    key={day}
+                    className={day === businessDay() ? 'm-week-day is-today' : 'm-week-day'}
+                  >
+                    <h3>
+                      {new Intl.DateTimeFormat('vi-VN', {
+                        weekday: 'short',
+                        timeZone: 'Asia/Ho_Chi_Minh',
+                      }).format(new Date(dayAt(day, '12:00')))}
+                      <span>
+                        {day.slice(8)}/{day.slice(5, 7)}
+                      </span>
+                    </h3>
+                    {shifts
+                      .filter((s) => s.date === day)
+                      .map((s) => (
+                        <button
+                          type="button"
+                          key={s.id}
+                          className="m-shift-cell"
+                          disabled={!canManage}
+                          onClick={() => navigate(managerActionPath('shifts', 'edit', s.id))}
+                        >
+                          <strong>{s.name}</strong>
+                          <small>
+                            {s.start}–{s.end}
+                          </small>
+                          <span>{s.employeeIds.length} nhân viên</span>
+                          {s.employeeIds.length < s.minimum && (
+                            <em>Thiếu {s.minimum - s.employeeIds.length} người</em>
+                          )}
+                        </button>
+                      ))}
+                    {!shifts.some((s) => s.date === day) && (
+                      <p className="m-inline-empty">Chưa có ca</p>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      </Panel>
-      <Panel title="Nhân sự theo ca">
-        <DataTable
-          headers={['Ngày', 'Ca làm', 'Thời gian', 'Nhân viên', 'Định biên', '']}
-          empty={!shifts.length}
-        >
-          {shifts.map((s) => (
-            <tr key={s.id}>
-              <td>
-                {s.date.slice(8)}/{s.date.slice(5, 7)}
-              </td>
-              <td>
-                <strong>{s.name}</strong>
-              </td>
-              <td>
-                {s.start}–{s.end}
-              </td>
-              <td className="m-staff-names">
-                {s.employeeIds.map((id) => d.employees.find((e) => e.id === id)?.name).join(', ')}
-              </td>
-              <td>
-                <Status
-                  value={s.employeeIds.length < s.minimum ? 'PENDING' : 'AVAILABLE'}
-                  label={`${s.employeeIds.length}/${s.minimum} người`}
-                />
-              </td>
-              <td>{canManage && <Button onClick={() => setEditing(s)}>Điều chỉnh ca</Button>}</td>
-            </tr>
-          ))}
-        </DataTable>
-      </Panel>
+            </div>
+          </Panel>
+          <Panel title="Nhân sự theo ca">
+            <DataTable
+              headers={['Ngày', 'Ca làm', 'Thời gian', 'Nhân viên', 'Định biên', '']}
+              empty={!shifts.length}
+            >
+              {shifts.map((s) => (
+                <tr key={s.id}>
+                  <td>
+                    {s.date.slice(8)}/{s.date.slice(5, 7)}
+                  </td>
+                  <td>
+                    <strong>{s.name}</strong>
+                  </td>
+                  <td>
+                    {s.start}–{s.end}
+                  </td>
+                  <td className="m-staff-names">
+                    {s.employeeIds
+                      .map((id) => d.employees.find((e) => e.id === id)?.name)
+                      .join(', ')}
+                  </td>
+                  <td>
+                    <Status
+                      value={s.employeeIds.length < s.minimum ? 'PENDING' : 'AVAILABLE'}
+                      label={`${s.employeeIds.length}/${s.minimum} người`}
+                    />
+                  </td>
+                  <td>
+                    {canManage && (
+                      <Link className="k-btn" to={managerActionPath('shifts', 'edit', s.id)}>
+                        Điều chỉnh ca
+                      </Link>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+          </Panel>
+        </>
+      )}
+      {action && !editing && (
+        <PageHeading
+          title={canManage ? 'Không tìm thấy ca làm' : 'Bạn không có quyền quản lý ca làm'}
+          actions={
+            <Link className="k-btn" to={list}>
+              Về lịch ca
+            </Link>
+          }
+        />
+      )}
       {editing && (
-        <FormDialog
+        <FormPage
+          key={editing.id || 'new'}
           title={editing.name ? `Điều chỉnh ${editing.name}` : 'Tạo ca làm'}
           description="Ca trong ngày, tối đa 12 giờ/ca và 12 giờ/người/ngày; không trùng giờ. Có thể lưu ca chưa đủ người."
           initial={{
@@ -218,7 +257,7 @@ export default function ShiftsPage() {
               })),
             },
           ]}
-          onClose={() => setEditing(null)}
+          onClose={() => navigate(list, { replace: true })}
           onSubmit={async (v) => {
             const shift: Shift = {
               ...editing,

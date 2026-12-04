@@ -1,5 +1,5 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
-import { Badge, Dialog } from '../billing/ui'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Badge } from '../billing/ui'
 import { Icon, type IconName } from '../billing/Icon'
 import { KitchenLink } from '../kitchen/KitchenLink'
 import { SelectMenu } from '../shared/SelectMenu'
@@ -11,7 +11,7 @@ import { STATUS } from '../../api/manager/labels'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { managerService, type Activity } from '../../api/manager/service'
 
-export { Badge, Dialog, Icon }
+export { Badge, Icon }
 export const Link = KitchenLink
 export function Status({ value, label }: { value: string; label?: string }) {
   const [text, tone] = STATUS[value] ?? [value, 'neutral']
@@ -50,14 +50,14 @@ export function PageHeading({
   actions,
 }: {
   title: string
-  description: string
+  description?: string
   actions?: ReactNode
 }) {
   return (
     <div className="m-page-heading">
       <div>
         <h1>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       {actions && <div className="m-actions">{actions}</div>}
     </div>
@@ -280,40 +280,6 @@ export function History({ entityId }: { entityId: string }) {
     </div>
   )
 }
-export function DetailDialog({
-  title,
-  subtitle,
-  onClose,
-  children,
-  entityId,
-  actions,
-}: {
-  title: string
-  subtitle?: ReactNode
-  onClose: () => void
-  children: ReactNode
-  entityId?: string
-  actions?: ReactNode
-}) {
-  return (
-    <Dialog
-      title={title}
-      subtitle={subtitle}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Đóng chi tiết</Button>
-          {actions}
-        </>
-      }
-    >
-      <div className="m-detail">
-        {children}
-        {entityId && <History entityId={entityId} />}
-      </div>
-    </Dialog>
-  )
-}
 export function Facts({ items }: { items: [string, ReactNode][] }) {
   return (
     <dl className="m-facts">
@@ -327,6 +293,45 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
   )
 }
 
+export function DetailPage({
+  title,
+  description,
+  back,
+  children,
+  entityId,
+  actions,
+}: {
+  title: string
+  description?: string
+  back: string
+  children: ReactNode
+  entityId?: string
+  actions?: ReactNode
+}) {
+  return (
+    <>
+      <PageHeading
+        title={title}
+        description={description}
+        actions={
+          <>
+            <Link className="k-btn" to={back}>
+              Về danh sách
+            </Link>
+            {actions}
+          </>
+        }
+      />
+      <Panel title="Chi tiết">
+        <div className="m-detail m-route-detail">
+          {children}
+          {entityId && <History entityId={entityId} />}
+        </div>
+      </Panel>
+    </>
+  )
+}
+
 export type FormValues = Record<string, string | boolean | string[]>
 export interface FormField {
   key: string
@@ -335,17 +340,9 @@ export interface FormField {
   options?: { value: string; label: string; disabled?: boolean }[]
   disabled?: boolean
   hint?: string
+  maxLength?: number
 }
-export function FormDialog({
-  title,
-  description,
-  initial,
-  fields,
-  onSubmit,
-  onClose,
-  submitLabel = 'Lưu thay đổi',
-  extra,
-}: {
+interface ManagerFormProps {
   title: string
   description?: string
   initial: FormValues
@@ -354,20 +351,34 @@ export function FormDialog({
   onClose: () => void
   submitLabel?: string
   extra?: ReactNode
-}) {
+}
+
+export function FormPage({
+  title,
+  description,
+  initial,
+  fields,
+  onSubmit,
+  onClose,
+  submitLabel = 'Lưu thay đổi',
+  extra,
+}: ManagerFormProps) {
   const id = useId()
   const [values, setValues] = useState(initial)
   const [error, setError] = useState('')
   const [errorField, setErrorField] = useState('')
   const [saving, setSaving] = useState(false)
+  const submitting = useRef(false)
   const submit = async () => {
-    if (saving) return
+    if (submitting.current) return
+    submitting.current = true
+    const url = window.location.href
     setError('')
     setErrorField('')
     setSaving(true)
     try {
       await onSubmit(values)
-      onClose()
+      if (window.location.href === url) onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể lưu thay đổi.')
       setErrorField(e instanceof ManagerError ? (e.field ?? '') : '')
@@ -380,134 +391,134 @@ export function FormDialog({
           )?.focus()
         })
     } finally {
+      submitting.current = false
       setSaving(false)
     }
   }
+  const actions = (
+    <>
+      <Button onClick={onClose} disabled={saving}>
+        Hủy thay đổi
+      </Button>
+      <Button type="submit" primary disabled={saving}>
+        {saving ? 'Đang lưu…' : submitLabel}
+      </Button>
+    </>
+  )
+  const body = (
+    <div className="m-form">
+      {fields.map((f) => {
+        const fieldId = `${id}-${f.key}`
+        const invalid = errorField === f.key && !!error
+        const common = {
+          id: fieldId,
+          disabled: saving || f.disabled,
+          'aria-invalid': invalid,
+          'aria-describedby': invalid ? `${fieldId}-error` : f.hint ? `${fieldId}-hint` : undefined,
+        }
+        const change = (v: string | boolean | string[]) =>
+          setValues((old) => ({ ...old, [f.key]: v }))
+        return (
+          <div className="k-field" key={f.key}>
+            <label className="k-label" htmlFor={fieldId}>
+              {f.label}
+            </label>
+            {f.type === 'select' ? (
+              <SelectMenu
+                block
+                id={fieldId}
+                value={String(values[f.key] ?? '')}
+                options={f.options ?? []}
+                onChange={change}
+                buttonLabel={f.label}
+                listLabel={f.label}
+                disabled={common.disabled}
+                invalid={invalid}
+                describedBy={common['aria-describedby']}
+              />
+            ) : f.type === 'textarea' ? (
+              <textarea
+                {...common}
+                className="k-input"
+                rows={3}
+                maxLength={f.maxLength}
+                value={String(values[f.key] ?? '')}
+                onChange={(e) => change(e.target.value)}
+              />
+            ) : f.type === 'checkbox' ? (
+              <input
+                {...common}
+                type="checkbox"
+                checked={!!values[f.key]}
+                onChange={(e) => change(e.target.checked)}
+              />
+            ) : f.type === 'multiselect' ? (
+              <div
+                id={fieldId}
+                className="m-check-list"
+                role="group"
+                aria-label={f.label}
+                aria-describedby={common['aria-describedby']}
+              >
+                {f.options?.map((o) => (
+                  <label key={o.value}>
+                    <input
+                      type="checkbox"
+                      disabled={saving || o.disabled}
+                      checked={(values[f.key] as string[]).includes(o.value)}
+                      onChange={(e) =>
+                        change(
+                          e.target.checked
+                            ? [...(values[f.key] as string[]), o.value]
+                            : (values[f.key] as string[]).filter((v) => v !== o.value),
+                        )
+                      }
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <input
+                {...common}
+                className="k-input"
+                type={f.type ?? 'text'}
+                value={String(values[f.key] ?? '')}
+                onChange={(e) => change(e.target.value)}
+              />
+            )}
+            {f.hint && (
+              <small id={`${fieldId}-hint`} className="m-muted">
+                {f.hint}
+              </small>
+            )}
+            {invalid && (
+              <span id={`${fieldId}-error`} className="k-field-error" role="alert">
+                {error}
+              </span>
+            )}
+          </div>
+        )
+      })}
+      {extra}
+      {error && !errorField && (
+        <p className="m-form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
   return (
-    <Dialog
-      title={title}
-      subtitle={description}
-      onClose={() => {
-        if (!saving) onClose()
-      }}
-      onSubmit={() => {
+    <form
+      className="m-action-page"
+      onSubmit={(event) => {
+        event.preventDefault()
         void submit()
       }}
-      footer={
-        <>
-          <Button onClick={onClose} disabled={saving}>
-            Hủy thay đổi
-          </Button>
-          <Button type="submit" primary disabled={saving}>
-            {saving ? 'Đang lưu…' : submitLabel}
-          </Button>
-        </>
-      }
     >
-      <div className="m-form">
-        {fields.map((f) => {
-          const fieldId = `${id}-${f.key}`
-          const invalid = errorField === f.key && !!error
-          const common = {
-            id: fieldId,
-            disabled: saving || f.disabled,
-            'aria-invalid': invalid,
-            'aria-describedby': invalid
-              ? `${fieldId}-error`
-              : f.hint
-                ? `${fieldId}-hint`
-                : undefined,
-          }
-          const change = (v: string | boolean | string[]) =>
-            setValues((old) => ({ ...old, [f.key]: v }))
-          return (
-            <div className="k-field" key={f.key}>
-              <label className="k-label" htmlFor={fieldId}>
-                {f.label}
-              </label>
-              {f.type === 'select' ? (
-                <SelectMenu
-                  block
-                  id={fieldId}
-                  value={String(values[f.key] ?? '')}
-                  options={f.options ?? []}
-                  onChange={change}
-                  buttonLabel={f.label}
-                  listLabel={f.label}
-                  disabled={common.disabled}
-                  invalid={invalid}
-                  describedBy={common['aria-describedby']}
-                />
-              ) : f.type === 'textarea' ? (
-                <textarea
-                  {...common}
-                  className="k-input"
-                  rows={3}
-                  value={String(values[f.key] ?? '')}
-                  onChange={(e) => change(e.target.value)}
-                />
-              ) : f.type === 'checkbox' ? (
-                <input
-                  {...common}
-                  type="checkbox"
-                  checked={!!values[f.key]}
-                  onChange={(e) => change(e.target.checked)}
-                />
-              ) : f.type === 'multiselect' ? (
-                <div
-                  id={fieldId}
-                  className="m-check-list"
-                  role="group"
-                  aria-label={f.label}
-                  aria-describedby={common['aria-describedby']}
-                >
-                  {f.options?.map((o) => (
-                    <label key={o.value}>
-                      <input
-                        type="checkbox"
-                        disabled={saving || o.disabled}
-                        checked={(values[f.key] as string[]).includes(o.value)}
-                        onChange={(e) =>
-                          change(
-                            e.target.checked
-                              ? [...(values[f.key] as string[]), o.value]
-                              : (values[f.key] as string[]).filter((v) => v !== o.value),
-                          )
-                        }
-                      />
-                      {o.label}
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <input
-                  {...common}
-                  className="k-input"
-                  type={f.type ?? 'text'}
-                  value={String(values[f.key] ?? '')}
-                  onChange={(e) => change(e.target.value)}
-                />
-              )}
-              {f.hint && (
-                <small id={`${fieldId}-hint`} className="m-muted">
-                  {f.hint}
-                </small>
-              )}
-              {invalid && (
-                <span id={`${fieldId}-error`} className="k-field-error" role="alert">
-                  {error}
-                </span>
-              )}
-            </div>
-          )
-        })}
-        {extra}
-        {error && !errorField && (
-          <p className="m-form-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-    </Dialog>
+      <PageHeading title={title} description={description} />
+      {(fields.length > 0 || extra || error) && body}
+      <footer>{actions}</footer>
+    </form>
   )
 }

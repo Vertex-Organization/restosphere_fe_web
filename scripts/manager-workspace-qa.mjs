@@ -158,7 +158,6 @@ try {
   await login()
   await until('!!document.querySelector(".m-app")', 'manager workspace')
   const routes = [
-    'operations',
     'reservations',
     'tables',
     'orders',

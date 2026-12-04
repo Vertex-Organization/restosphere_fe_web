@@ -1,26 +1,26 @@
 import { money, time } from '../../api/manager/dates'
-import { employeeName, orderCode, orderStatus, tableForOrder } from '../../api/manager/selectors'
+import { employeeName, orderStatus, tableForOrder } from '../../api/manager/selectors'
 import type { ManagerData, Order } from '../../api/manager/types'
-import { DataTable, DetailDialog, Facts, Status } from './ui'
+import { DataTable, DetailPage, Facts, Status } from './ui'
 
 export function OrderDetail({
   order,
   data,
-  onClose,
+  back,
 }: {
   order: Order
   data: ManagerData
-  onClose: () => void
+  back: string
 }) {
   const rounds = data.orders
     .filter((o) => o.sessionId === order.sessionId)
     .sort((a, b) => a.round - b.round)
   return (
-    <DetailDialog
-      title={`Đơn ${orderCode(order)}`}
-      subtitle={`Bàn ${tableForOrder(data, order)} · Lượt gọi ${order.round}`}
+    <DetailPage
+      title={`Đơn lượt ${order.round}`}
+      description={`Bàn ${tableForOrder(data, order)} · Lượt gọi ${order.round}`}
       entityId={order.id}
-      onClose={onClose}
+      back={back}
     >
       <Facts
         items={[
@@ -49,12 +49,12 @@ export function OrderDetail({
         <h3>Các lượt gọi trong phiên</h3>
         {rounds.map((o) => (
           <p className="m-booking-line" key={o.id}>
-            {orderCode(o)} · Lượt {o.round} · {time(o.at)}
+            Lượt {o.round} · {time(o.at)}
             <Status value={orderStatus(o)} />
           </p>
         ))}
       </div>
       <p className="m-note">Giá trong đơn được giữ theo thời điểm gọi món.</p>
-    </DetailDialog>
+    </DetailPage>
   )
 }

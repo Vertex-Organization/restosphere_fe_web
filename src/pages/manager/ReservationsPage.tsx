@@ -6,19 +6,18 @@ import { ApiError } from '../../api/client'
 import { employeeName, reservationTableIds, reservationTables } from '../../api/manager/selectors'
 import { useManagerUser } from '../../api/manager/auth'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
-import { managerPath } from '../../routes/managerRouter'
+import { managerActionPath } from '../../routes/managerActions'
+import { managerPath, navigate, useManagerUrl } from '../../routes/managerRouter'
 import {
-  Button,
   DataTable,
   DateFilter,
-  DetailDialog,
+  DetailPage,
   Facts,
   Filter,
-  FormDialog,
+  FormPage,
   Link,
   PageHeading,
   Panel,
-  RowAction,
   Search,
   Status,
 } from '../../components/manager/ui'
@@ -32,137 +31,152 @@ export default function ReservationsPage({ selectedId }: { selectedId: string })
   const [query, setQuery] = useState('')
   const [date, setDate] = useState(businessDay())
   const [status, setStatus] = useState('')
-  const [selected, setSelected] = useState(selectedId)
-  const [editing, setEditing] = useState(false)
   const [onlyLate, setOnlyLate] = useState(false)
+  const { params } = useManagerUrl()
   if (!d) return null
   const isLate = (res: (typeof d.reservations)[number]) =>
     (res.status === 'CONFIRMED' || res.status === 'PENDING') && minutes(res.at, nowTime) > 15
   const areaName = (res: (typeof d.reservations)[number]) =>
-    res.areaName || d.areas.find((a) => a.id === res.areaId)?.name || res.areaId
+    res.areaName || d.areas.find((a) => a.id === res.areaId)?.name || 'Chưa rõ khu vực'
   const rows = d.reservations.filter(
     (r) =>
-      matchesSearch(
-        query,
-        r.id,
-        r.code ?? '',
-        r.customer,
-        reservationTables(d, r),
-        r.phone ?? '',
-      ) &&
+      matchesSearch(query, r.code ?? '', r.customer, reservationTables(d, r), r.phone ?? '') &&
       (!date || businessDay(r.at) === date) &&
       (!status || r.status === status) &&
       (!onlyLate || isLate(r)),
   )
-  const r = d.reservations.find((r) => r.id === selected)
+  const r = d.reservations.find((r) => r.id === selectedId)
+  const canEdit =
+    !!r && activeReservation(r.status) && user.permissions.includes('reservations.edit')
+  const editing = canEdit && params.get('action') === 'move'
+  const list = managerPath('reservations')
   return (
     <>
-      <PageHeading
-        title="Quản lý đặt bàn"
-        description="Theo dõi lịch đặt và xử lý các trường hợp cần điều chỉnh."
-        actions={
-          <Link className="k-btn" to={managerPath('tables')}>
-            Xem bàn & khu vực
-          </Link>
-        }
-      />
-      <WorkspaceSummary page="reservations" />
-      <Panel
-        title="Danh sách đặt bàn"
-        aside={<span className="m-muted">{rows.length} lịch đặt</span>}
-      >
-        <div className="m-toolbar">
-          <Search
-            value={query}
-            onChange={setQuery}
-            placeholder="Tìm mã đặt, tên khách, bàn, SĐT…"
+      {!selectedId && (
+        <>
+          <PageHeading
+            title="Quản lý đặt bàn"
+            description="Theo dõi lịch đặt và xử lý các trường hợp cần điều chỉnh."
+            actions={
+              <Link className="k-btn" to={managerPath('tables')}>
+                Xem bàn & khu vực
+              </Link>
+            }
           />
-          <DateFilter value={date} onChange={setDate} />
-          <Filter
-            label="Trạng thái đặt bàn"
-            value={status}
-            onChange={setStatus}
-            options={statusOptions([
-              'PENDING',
-              'CONFIRMED',
-              'ARRIVED',
-              'SEATED',
-              'COMPLETED',
-              'REJECTED',
-              'CANCELLED',
-              'NO_SHOW',
-            ]).map((o) => (o.value === 'PENDING' ? { ...o, label: 'Chờ xác nhận' } : o))}
-          />
-          <label className="m-checkbox">
-            <input
-              type="checkbox"
-              checked={onlyLate}
-              onChange={(e) => setOnlyLate(e.target.checked)}
-            />
-            Chỉ xem khách trễ
-          </label>
-        </div>
-        <DataTable
-          headers={[
-            'Mã đặt bàn',
-            'Khách hàng',
-            'Ngày · giờ',
-            'Số khách',
-            'Khu vực · Bàn',
-            'Trạng thái',
-            'Nhân viên',
-            '',
-          ]}
-          empty={!rows.length}
-          count={rows.length}
-        >
-          {rows.map((r) => (
-            <tr key={r.id} className={isLate(r) ? 'm-row-warning' : undefined}>
-              <td className="m-code">{r.code ?? r.id}</td>
-              <td>
-                <strong>{r.customer}</strong>
-                {r.phone && <small>{r.phone}</small>}
-              </td>
-              <td>
-                {dateLabel(r.at)}
-                <small>
-                  {time(r.at)} – {time(r.until)}
-                </small>
-                {isLate(r) && <small className="m-danger">Trễ giờ</small>}
-              </td>
-              <td>{r.guests} khách</td>
-              <td>
-                <span className="m-table-code">{reservationTables(d, r)}</span>
-                {r.areaId && <small>{areaName(r)}</small>}
-                {reservationTableIds(r).length > 1 && (
-                  <small>Ghép {reservationTableIds(r).length} bàn</small>
-                )}
-              </td>
-              <td>
-                <Status
-                  value={r.status}
-                  label={r.status === 'PENDING' ? 'Chờ xác nhận' : undefined}
+          <WorkspaceSummary page="reservations" />
+          <Panel
+            title="Danh sách đặt bàn"
+            aside={<span className="m-muted">{rows.length} lịch đặt</span>}
+          >
+            <div className="m-toolbar">
+              <Search
+                value={query}
+                onChange={setQuery}
+                placeholder="Tìm mã đặt, tên khách, bàn, SĐT…"
+              />
+              <DateFilter value={date} onChange={setDate} />
+              <Filter
+                label="Trạng thái đặt bàn"
+                value={status}
+                onChange={setStatus}
+                options={statusOptions([
+                  'PENDING',
+                  'CONFIRMED',
+                  'ARRIVED',
+                  'SEATED',
+                  'COMPLETED',
+                  'REJECTED',
+                  'CANCELLED',
+                  'NO_SHOW',
+                ]).map((o) => (o.value === 'PENDING' ? { ...o, label: 'Chờ xác nhận' } : o))}
+              />
+              <label className="m-checkbox">
+                <input
+                  type="checkbox"
+                  checked={onlyLate}
+                  onChange={(e) => setOnlyLate(e.target.checked)}
                 />
-              </td>
-              <td>{employeeName(d, r.employeeId)}</td>
-              <td>
-                <RowAction onClick={() => setSelected(r.id)} />
-              </td>
-            </tr>
-          ))}
-        </DataTable>
-      </Panel>
-      {r && !editing && (
-        <DetailDialog
-          title={`Đặt bàn ${r.code ?? r.id}`}
-          subtitle={r.customer}
-          entityId={r.id}
-          onClose={() => setSelected('')}
+                Chỉ xem khách trễ
+              </label>
+            </div>
+            <DataTable
+              headers={[
+                'Mã đặt bàn',
+                'Khách hàng',
+                'Ngày · giờ',
+                'Số khách',
+                'Khu vực · Bàn',
+                'Trạng thái',
+                'Nhân viên',
+                '',
+              ]}
+              empty={!rows.length}
+              count={rows.length}
+            >
+              {rows.map((r) => (
+                <tr key={r.id} className={isLate(r) ? 'm-row-warning' : undefined}>
+                  <td className="m-code">{r.code || '—'}</td>
+                  <td>
+                    <strong>{r.customer}</strong>
+                    {r.phone && <small>{r.phone}</small>}
+                  </td>
+                  <td>
+                    {dateLabel(r.at)}
+                    <small>
+                      {time(r.at)} – {time(r.until)}
+                    </small>
+                    {isLate(r) && <small className="m-danger">Trễ giờ</small>}
+                  </td>
+                  <td>{r.guests} khách</td>
+                  <td>
+                    <span className="m-table-code">{reservationTables(d, r)}</span>
+                    {r.areaId && <small>{areaName(r)}</small>}
+                    {reservationTableIds(r).length > 1 && (
+                      <small>Ghép {reservationTableIds(r).length} bàn</small>
+                    )}
+                  </td>
+                  <td>
+                    <Status
+                      value={r.status}
+                      label={r.status === 'PENDING' ? 'Chờ xác nhận' : undefined}
+                    />
+                  </td>
+                  <td>{employeeName(d, r.employeeId)}</td>
+                  <td>
+                    <Link className="m-row-action" to={managerPath('reservations', r.id)}>
+                      Chi tiết
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+          </Panel>
+        </>
+      )}
+      {selectedId && !r && (
+        <PageHeading
+          title="Không tìm thấy lịch đặt"
           actions={
-            activeReservation(r.status) && user.permissions.includes('reservations.edit') ? (
-              <Button primary onClick={() => setEditing(true)}>
+            <Link className="k-btn" to={list}>
+              Về danh sách
+            </Link>
+          }
+        />
+      )}
+      {r && !editing && (
+        <DetailPage
+          title={r.code ? `Đặt bàn ${r.code}` : `Đặt bàn · ${r.customer}`}
+          description={r.customer}
+          entityId={r.id}
+          back={list}
+          actions={
+            canEdit ? (
+              <Link
+                className="k-btn k-btn--primary"
+                to={managerActionPath('reservations', 'move', r.id)}
+              >
                 Điều chỉnh bàn
-              </Button>
+              </Link>
             ) : undefined
           }
         >
@@ -191,20 +205,18 @@ export default function ReservationsPage({ selectedId }: { selectedId: string })
               <h3>Món đặt trước ({r.preorder.length})</h3>
               {r.preorder.map((p, idx) => (
                 <p key={idx} className="m-booking-line">
-                  {p.menuItemName ||
-                    d.menu.find((m) => m.id === p.menuItemId)?.name ||
-                    p.menuItemId}{' '}
-                  × {p.quantity}
+                  {p.menuItemName || d.menu.find((m) => m.id === p.menuItemId)?.name || 'Món ăn'} ×{' '}
+                  {p.quantity}
                   {p.note && ` · ${p.note}`}
                 </p>
               ))}
             </div>
           ) : null}
-        </DetailDialog>
+        </DetailPage>
       )}
       {r && editing && (
-        <FormDialog
-          title={`Điều chỉnh ${r.code ?? r.id}`}
+        <FormPage
+          title={r.code ? `Điều chỉnh ${r.code}` : `Điều chỉnh lịch đặt · ${r.customer}`}
           description={`${r.guests} khách · ${time(r.at)}–${time(r.until)}. Kiểm tra sức chứa và lịch giữ bàn khi lưu.`}
           initial={{ tableId: '', reason: '' }}
           fields={[
@@ -244,7 +256,7 @@ export default function ReservationsPage({ selectedId }: { selectedId: string })
                 : e
             }
           }}
-          onClose={() => setEditing(false)}
+          onClose={() => navigate(managerPath('reservations', r.id), { replace: true })}
           submitLabel="Lưu điều chỉnh"
         />
       )}

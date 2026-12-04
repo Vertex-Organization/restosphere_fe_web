@@ -1,5 +1,7 @@
 import { authenticatedRequest } from '../auth'
+import { withoutTechnicalIds } from '../client'
 import { list as listTableChanges } from '../tableChanges'
+import { decideItemCancel, listItemCancels } from './itemCancels'
 import { managerPath, type ManagerPage } from '../../routes/managerRouter'
 import { businessDay } from './dates'
 import type {
@@ -94,7 +96,7 @@ const toActivity = ({ id, at, actorId, actorName, entityId, text }: ActivityDto)
   at,
   actorId: actorId ?? '',
   entityId: entityId ?? '',
-  text,
+  text: withoutTechnicalIds(text),
   actorName: actorName ?? undefined,
 })
 
@@ -156,6 +158,7 @@ interface EmployeeDto {
   id: string
   name: string
   email: string
+  phone: string | null
   role: string
   department: Employee['department']
   position: string
@@ -168,6 +171,7 @@ const toEmployee = ({
   id,
   name,
   email,
+  phone,
   role,
   department,
   position,
@@ -178,6 +182,7 @@ const toEmployee = ({
   id,
   name,
   email,
+  phone,
   role,
   department,
   position,
@@ -283,8 +288,8 @@ const toNotification = ({
   return {
     id,
     kind: kind as ManagerNotification['kind'],
-    title,
-    body,
+    title: withoutTechnicalIds(title),
+    body: withoutTechnicalIds(body),
     at,
     readBy,
     targetId: targetId ?? undefined,
@@ -425,6 +430,33 @@ export const managerService = {
     })
     return res.url
   },
+  async mutateMenu(command: Extract<ManagerCommand, { type: 'menu.save' | 'menu.delete' }>) {
+    if (command.type === 'menu.delete') {
+      await authenticatedRequest<void>(`menu/items/${encodeURIComponent(command.id)}`, {
+        method: 'DELETE',
+      })
+      return { id: command.id, item: null }
+    }
+
+    const { id, name, categoryId, price, description, image, status, unit } = command.item
+    const saved = await authenticatedRequest<ItemDto>(
+      command.creating ? 'menu/items' : `menu/items/${encodeURIComponent(id)}`,
+      {
+        method: command.creating ? 'POST' : 'PUT',
+        body: JSON.stringify({
+          name,
+          categoryId,
+          price,
+          description,
+          imageUrl: image,
+          status,
+          unit: unit ?? 'portion',
+        }),
+      },
+    )
+    const item = toItem(saved)
+    return { id: item.id, item }
+  },
   async activity(entityId: string, limit = 50): Promise<Activity[]> {
     const params = new URLSearchParams({ entityId, limit: String(limit) })
     return (await authenticatedRequest<ActivityDto[]>(`manager/activity?${params}`)).map(toActivity)
@@ -443,6 +475,7 @@ export const managerService = {
       employees,
       shifts,
       tableChanges,
+      itemCancels,
       notifications,
       orders,
     ] = await Promise.all([
@@ -458,6 +491,7 @@ export const managerService = {
       authenticatedRequest<EmployeeDto[]>('manager/employees'),
       authenticatedRequest<Shift[]>('manager/shifts'),
       listTableChanges(),
+      listItemCancels(),
       authenticatedRequest<NotificationDto[]>('manager/notifications'),
       authenticatedRequest<OrderDto[]>('manager/orders'),
     ])
@@ -479,6 +513,7 @@ export const managerService = {
       employees: employees.map(toEmployee),
       shifts,
       tableChanges,
+      itemCancels,
       notifications: notifications.map(toNotification),
       orders: orders.map(toOrder),
     }
@@ -489,6 +524,34 @@ export const managerService = {
       await authenticatedRequest<Area>(`areas/${encodeURIComponent(id)}`, {
         method: 'PUT',
         body: JSON.stringify({ name, active, sortOrder }),
+      })
+      return managerService.load()
+    }
+    if (command.type === 'area.create') {
+      const { name, active, sortOrder } = command
+      await authenticatedRequest<Area>('areas', {
+        method: 'POST',
+        body: JSON.stringify({ name, active, sortOrder }),
+      })
+      return managerService.load()
+    }
+    if (command.type === 'area.delete') {
+      await authenticatedRequest<void>(`areas/${encodeURIComponent(command.id)}`, {
+        method: 'DELETE',
+      })
+      return managerService.load()
+    }
+    if (command.type === 'table.create') {
+      const { code, areaId, seats } = command
+      await authenticatedRequest<unknown>('tables', {
+        method: 'POST',
+        body: JSON.stringify({ code, areaId, capacity: seats }),
+      })
+      return managerService.load()
+    }
+    if (command.type === 'table.delete') {
+      await authenticatedRequest<void>(`tables/${encodeURIComponent(command.id)}`, {
+        method: 'DELETE',
       })
       return managerService.load()
     }
@@ -509,23 +572,8 @@ export const managerService = {
       })
       return managerService.load()
     }
-    if (command.type === 'menu.save') {
-      const { id, name, categoryId, price, description, image, status, unit } = command.item
-      await authenticatedRequest<ItemDto>(
-        command.creating ? 'menu/items' : `menu/items/${encodeURIComponent(id)}`,
-        {
-          method: command.creating ? 'POST' : 'PUT',
-          body: JSON.stringify({
-            name,
-            categoryId,
-            price,
-            description,
-            imageUrl: image,
-            status,
-            unit: unit ?? 'portion',
-          }),
-        },
-      )
+    if (command.type === 'menu.save' || command.type === 'menu.delete') {
+      await managerService.mutateMenu(command)
       return managerService.load()
     }
     if (command.type === 'shift.save') {
@@ -567,10 +615,8 @@ export const managerService = {
       })
       return managerService.load()
     }
-    if (command.type === 'menu.delete') {
-      await authenticatedRequest<void>(`menu/items/${encodeURIComponent(command.id)}`, {
-        method: 'DELETE',
-      })
+    if (command.type === 'itemCancel.decide') {
+      await decideItemCancel(command.id, command.approve, command.reason)
       return managerService.load()
     }
     if (command.type === 'notification.read') {

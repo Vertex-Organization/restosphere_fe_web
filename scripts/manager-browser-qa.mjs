@@ -197,7 +197,6 @@ try {
   }
   await size(1366, 768)
   const routes = [
-    'operations',
     'reservations',
     'tables',
     'orders',
@@ -240,8 +239,26 @@ try {
   )
   report.flows.push('Reservation reassignment and audit through real form')
   await goto('/staff/manager/approvals')
-  await until('!!document.querySelector(".c-item-card .k-btn--danger")', 'table-change request')
-  await ev('document.querySelector(".c-item-card .k-btn--danger").click()')
+  await ev(`Array.from(document.querySelectorAll('[role="tab"]'))
+    .find((tab) => tab.textContent.startsWith('Gộp/tách bàn')).click()`)
+  const rejectButton = '.table-change-card .k-btn--danger'
+  await until(`!!document.querySelector('${rejectButton}')`, 'table-change request')
+  for (const width of [1366, 390]) {
+    await size(width, 768)
+    assert.ok(
+      await ev(`Array.from(document.querySelectorAll('${rejectButton}')).every((button) => {
+        const card = button.closest('article')
+        const note = card.querySelector('.c-quote').getBoundingClientRect()
+        const actions = button.parentElement.getBoundingClientRect()
+        return card.scrollWidth <= card.clientWidth &&
+          (actions.left >= note.right - 1 || actions.top >= note.bottom - 1)
+      })`),
+      `Table-change reason and actions fit at ${width}px`,
+    )
+  }
+  await size(1366, 768)
+  report.flows.push('Table-change cards fit desktop and mobile widths')
+  await ev(`document.querySelector('${rejectButton}').click()`)
   await until('!!document.querySelector("dialog[open] textarea")', 'reject dialog')
   await ev('document.querySelector("dialog[open] button[type=submit]").click()')
   await until(

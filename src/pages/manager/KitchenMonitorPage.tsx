@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { minutes, time } from '../../api/manager/dates'
-import { employeeName, orderCode, tableForOrder } from '../../api/manager/selectors'
+import { employeeName, tableForOrder } from '../../api/manager/selectors'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { useNow } from '../../hooks/kitchen/useNow'
 import {
@@ -9,19 +9,18 @@ import {
   Metrics,
   PageHeading,
   Panel,
-  RowAction,
+  Link,
   Search,
   Status,
 } from '../../components/manager/ui'
 import { matchesSearch, statusOptions } from '../../api/manager/labels'
-import { OrderDetail } from '../../components/manager/OrderDetail'
+import { managerPath } from '../../routes/managerRouter'
 
 export default function KitchenMonitorPage() {
   const { data: d } = useManagerData()
   const now = useNow()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
-  const [selected, setSelected] = useState('')
   if (!d) return null
   const items = d.orders.flatMap((o) =>
     o.items
@@ -30,10 +29,9 @@ export default function KitchenMonitorPage() {
   )
   const rows = items.filter(
     ({ item, order }) =>
-      matchesSearch(query, item.name, tableForOrder(d, order), order.id, orderCode(order)) &&
+      matchesSearch(query, item.name, tableForOrder(d, order), `Lượt ${order.round}`) &&
       (!status || item.status === status),
   )
-  const order = d.orders.find((o) => o.id === selected)
   return (
     <>
       <PageHeading
@@ -74,7 +72,7 @@ export default function KitchenMonitorPage() {
       />
       <Panel title="Tiến độ món ăn">
         <div className="m-toolbar">
-          <Search value={query} onChange={setQuery} placeholder="Tìm món, bàn, mã đơn…" />
+          <Search value={query} onChange={setQuery} placeholder="Tìm món, bàn, lượt gọi…" />
           <Filter
             label="Trạng thái món"
             value={status}
@@ -91,7 +89,7 @@ export default function KitchenMonitorPage() {
             <tr key={i.id}>
               <td>
                 <span className="m-table-code">{tableForOrder(d, o)}</span>
-                <small>{orderCode(o)}</small>
+                <small>Lượt {o.round}</small>
               </td>
               <td>
                 <strong>{i.name}</strong>
@@ -112,13 +110,14 @@ export default function KitchenMonitorPage() {
                 )}
               </td>
               <td>
-                <RowAction onClick={() => setSelected(o.id)} />
+                <Link className="m-row-action" to={managerPath('orders', o.id)}>
+                  Chi tiết
+                </Link>
               </td>
             </tr>
           ))}
         </DataTable>
       </Panel>
-      {order && <OrderDetail order={order} data={d} onClose={() => setSelected('')} />}
     </>
   )
 }

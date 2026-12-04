@@ -2,7 +2,7 @@ import { businessDay, minutes } from './dates'
 import type { ManagerData, Order, Reservation } from './types'
 
 export const employeeName = (d: ManagerData, id: string) =>
-  d.employees.find((e) => e.id === id)?.name ?? id
+  d.employees.find((e) => e.id === id)?.name ?? 'Không rõ nhân viên'
 export const tableCode = (d: ManagerData, id: string | undefined) =>
   d.tables.find((t) => t.id === id)?.code ?? '—'
 export const reservationTableIds = (r: Reservation) =>
@@ -15,7 +15,6 @@ export const reservationTables = (d: ManagerData, r: Reservation) =>
     : '—'
 export const tableForOrder = (d: ManagerData, order: Order) =>
   order.tableCode ?? tableCode(d, d.sessions.find((s) => s.id === order.sessionId)?.tableId)
-export const orderCode = (o: Order) => o.code ?? o.id
 export const pendingItems = (order: Order) =>
   order.items.filter((i) => ['SUBMITTED', 'PREPARING', 'READY'].includes(i.status))
 export function orderStatus(order: Order) {

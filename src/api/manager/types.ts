@@ -1,4 +1,5 @@
 import type { TableChangeRequest } from '../tableChanges'
+import type { ItemCancelRequest } from './itemCancels'
 
 export type Permission =
   | 'tables.edit'
@@ -106,6 +107,7 @@ export interface Employee {
   status: 'ACTIVE' | 'LEAVE' | 'INACTIVE'
   areaId: string
   email?: string
+  phone?: string | null
   role?: string
   areaName?: string
 }
@@ -193,6 +195,7 @@ export interface ManagerData {
   categories: MenuCategory[]
   menu: MenuItem[]
   tableChanges: TableChangeRequest[]
+  itemCancels: ItemCancelRequest[]
   notifications: ManagerNotification[]
   bills: Bill[]
   payments: Payment[]
@@ -223,6 +226,10 @@ export interface ManagerReport {
 }
 export type ManagerCommand =
   | { type: 'area.update'; area: Area }
+  | { type: 'area.create'; name: string; active: boolean; sortOrder: number }
+  | { type: 'area.delete'; id: string }
+  | { type: 'table.create'; code: string; seats: number; areaId: string }
+  | { type: 'table.delete'; id: string }
   | { type: 'reservation.move'; id: string; tableId: string; reason: string }
   | {
       type: 'table.update'
@@ -238,4 +245,5 @@ export type ManagerCommand =
   | { type: 'menu.delete'; id: string }
   | { type: 'category.save'; category: MenuCategory; creating: boolean }
   | { type: 'category.delete'; id: string }
+  | { type: 'itemCancel.decide'; id: string; approve: boolean; reason: string }
   | { type: 'notification.read'; id?: string }

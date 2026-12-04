@@ -1,9 +1,7 @@
-import { shortCode } from '../../components/kitchen/format'
 import { businessDay, dateLabel, minutes, money, time } from '../../api/manager/dates'
 import {
   dashboard,
   employeeName,
-  orderCode,
   reservationTables,
   tableForOrder,
 } from '../../api/manager/selectors'
@@ -13,6 +11,15 @@ import { managerPath } from '../../routes/managerRouter'
 import { DataTable, Icon, Link, PageHeading, Panel, Status } from '../../components/manager/ui'
 import { describeTableChange, TABLE_CHANGE_TYPE_LABEL } from '../../api/tableChanges'
 
+type Attention = {
+  id: string
+  kind: string
+  title: string
+  detail: string
+  path: string
+  tone: 'danger' | 'warning' | 'info'
+}
+
 export default function ManagerDashboardPage() {
   const { data: d, refresh } = useManagerData()
   const now = useNow()
@@ -20,245 +27,166 @@ export default function ManagerDashboardPage() {
   const s = dashboard(d, now)
   const isLate = (r: (typeof d.reservations)[number]) =>
     (r.status === 'CONFIRMED' || r.status === 'PENDING') && minutes(r.at, now) > 15
-  const waitingReservations = d.reservations
+  const waiting = d.reservations
     .filter(
       (r) => ['CONFIRMED', 'PENDING'].includes(r.status) && businessDay(r.at) === businessDay(now),
     )
     .sort((a, b) => a.at.localeCompare(b.at))
-  const upcoming = waitingReservations.slice(0, 4)
-  const recentActivity = [...d.history].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5)
-  const alerts = [
+  const upcoming = waiting.slice(0, 5)
+  const guests = d.sessions.reduce((n, t) => n + t.guests, 0)
+  const usage = d.tables.length ? Math.round((s.occupied / d.tables.length) * 100) : 0
+
+  // Một danh sách duy nhất: mọi việc cần quản lý xử lý, việc gấp xếp trước.
+  const attention: Attention[] = [
+    ...d.itemCancels
+      .filter((c) => c.status === 'PENDING')
+      .map((c) => ({
+        id: `cancel-${c.id}`,
+        kind: 'Hủy món',
+        title: c.targetLabel,
+        detail: `${employeeName(d, c.requestedBy)} · ${time(c.requestedAt)}${c.reason ? ` · ${c.reason}` : ''}`,
+        path: managerPath('approvals', c.id),
+        tone: 'danger' as const,
+      })),
+    ...s.pending.map((a) => ({
+      id: `change-${a.id}`,
+      kind: TABLE_CHANGE_TYPE_LABEL[a.type],
+      title: describeTableChange(a),
+      detail: `${a.requestedBy.name} · ${time(a.requestedAt)}`,
+      path: managerPath('approvals', a.id),
+      tone: 'info' as const,
+    })),
     ...s.lateOrders.map((o) => ({
-      id: o.id,
+      id: `order-${o.id}`,
+      kind: 'Món chờ lâu',
       title: `Bàn ${tableForOrder(d, o)} chờ món ${minutes(o.at, now)} phút`,
-      description: `${orderCode(o)} · Cần kiểm tra với bếp`,
+      detail: `Lượt ${o.round} · kiểm tra với bếp`,
       path: managerPath('orders', o.id),
-      icon: 'clock' as const,
-      tone: 'danger',
+      tone: 'danger' as const,
     })),
     ...d.reservations.filter(isLate).map((r) => ({
-      id: r.id,
-      title: `${r.customer} trễ giờ nhận bàn`,
-      description: `${r.code ?? r.id} · Bàn ${reservationTables(d, r)} · ${time(r.at)}`,
+      id: `res-${r.id}`,
+      kind: 'Khách trễ hẹn',
+      title: `${r.customer} · bàn ${reservationTables(d, r)}`,
+      detail: `Hẹn ${time(r.at)}${r.code ? ` · ${r.code}` : ''}`,
       path: managerPath('reservations', r.id),
-      icon: 'users' as const,
-      tone: 'warning',
+      tone: 'warning' as const,
     })),
   ]
+
+  const stats = [
+    {
+      key: 'revenue',
+      label: 'Doanh thu hôm nay',
+      value: money(s.revenue),
+      note: 'Đã thu thành công',
+      to: managerPath('reports'),
+    },
+    {
+      key: 'tables',
+      label: 'Bàn đang phục vụ',
+      value: `${s.occupied}/${d.tables.length}`,
+      note: `${guests} khách · ${usage}% công suất`,
+      to: managerPath('tables'),
+    },
+    {
+      key: 'reservations',
+      label: 'Đặt bàn còn chờ',
+      value: String(waiting.length),
+      note: `${s.reservations} lịch đặt trong ngày`,
+      to: managerPath('reservations'),
+    },
+    {
+      key: 'orders',
+      label: 'Đơn đang xử lý',
+      value: String(s.activeOrders),
+      note: `${s.ready} món chờ phục vụ`,
+      to: managerPath('orders'),
+    },
+  ]
+
   return (
-    <div className="m-dashboard-page">
+    <div className="m-dash">
       <PageHeading
         title="Tổng quan"
-        description={`${dateLabel(now)} · Tình hình hoạt động nhà hàng hôm nay`}
+        description={dateLabel(now)}
         actions={
-          <>
-            <span className="m-live-label">
-              <i />
-              Theo dõi vận hành
-            </span>
-            <button
-              type="button"
-              className="k-btn k-icon-btn"
-              aria-label="Làm mới dữ liệu"
-              title="Làm mới dữ liệu"
-              onClick={() => {
-                void refresh()
-              }}
-            >
-              <Icon name="refresh" />
-            </button>
-          </>
+          <button
+            type="button"
+            className="k-btn k-icon-btn"
+            aria-label="Làm mới dữ liệu"
+            title="Làm mới dữ liệu"
+            onClick={() => {
+              void refresh()
+            }}
+          >
+            <Icon name="refresh" />
+          </button>
         }
       />
-      <section className="m-overview-metrics" aria-label="Chỉ số hoạt động hôm nay">
-        <Link className="m-overview-card m-overview-card--revenue" to={managerPath('reports')}>
-          <div className="m-overview-card-top">
-            <span className="m-overview-icon">
-              <Icon name="cash" size={21} />
-            </span>
-            <span className="m-overview-tag">
-              <i />
-              Đã thanh toán
-            </span>
-          </div>
-          <h2>Doanh thu hôm nay</h2>
-          <strong className="m-overview-value">{money(s.revenue)}</strong>
-          <p>Giao dịch đã thanh toán thành công</p>
-          <div className="m-overview-card-foot">
-            <span>Xem báo cáo doanh thu</span>
-            <Icon name="arrowRight" size={16} />
-          </div>
-        </Link>
-        <Link className="m-overview-card m-overview-card--tables" to={managerPath('tables')}>
-          <div className="m-overview-card-top">
-            <span className="m-overview-icon">
-              <Icon name="users" size={21} />
-            </span>
-            <span className="m-overview-tag">
-              {d.tables.length ? Math.round((s.occupied / d.tables.length) * 100) : 0}% sử dụng
-            </span>
-          </div>
-          <h2>Bàn đang phục vụ</h2>
-          <strong className="m-overview-value">
-            {s.occupied}
-            <em>/ {d.tables.length} bàn</em>
-          </strong>
-          <p>{d.sessions.reduce((n, t) => n + t.guests, 0)} khách tại nhà hàng</p>
-          <div className="m-overview-card-foot">
-            <span>Xem sơ đồ bàn</span>
-            <Icon name="arrowRight" size={16} />
-          </div>
-        </Link>
-        <Link
-          className="m-overview-card m-overview-card--reservations"
-          to={managerPath('reservations')}
-        >
-          <div className="m-overview-card-top">
-            <span className="m-overview-icon">
-              <Icon name="clipboard" size={21} />
-            </span>
-            <span className="m-overview-tag">Trong hôm nay</span>
-          </div>
-          <h2>Lịch đặt hôm nay</h2>
-          <strong className="m-overview-value">
-            {s.reservations}
-            <em>lịch đặt</em>
-          </strong>
-          <p>{waitingReservations.length} lịch đặt đang chờ khách</p>
-          <div className="m-overview-card-foot">
-            <span>Quản lý lịch đặt</span>
-            <Icon name="arrowRight" size={16} />
-          </div>
-        </Link>
-        <Link className="m-overview-card m-overview-card--orders" to={managerPath('orders')}>
-          <div className="m-overview-card-top">
-            <span className="m-overview-icon">
-              <Icon name="receipt" size={21} />
-            </span>
-            <span className="m-overview-tag">
-              <i />
-              Đang xử lý
-            </span>
-          </div>
-          <h2>Đơn đang xử lý</h2>
-          <strong className="m-overview-value">
-            {s.activeOrders}
-            <em>đơn hàng</em>
-          </strong>
-          <p>{s.ready} món chờ phục vụ</p>
-          <div className="m-overview-card-foot">
-            <span>Theo dõi đơn hàng</span>
-            <Icon name="arrowRight" size={16} />
-          </div>
-        </Link>
+
+      <section className="m-dash-stats" aria-label="Chỉ số hôm nay">
+        {stats.map((x) => (
+          <Link key={x.key} className="m-dash-stat" to={x.to}>
+            <span className="m-dash-stat-label">{x.label}</span>
+            <strong className="m-dash-stat-value">{x.value}</strong>
+            <span className="m-dash-stat-note">{x.note}</span>
+          </Link>
+        ))}
       </section>
-      <div className="m-dashboard-grid">
+
+      <div className="m-dash-grid">
         <Panel
-          className="m-service-panel"
-          title="Giám sát vận hành"
+          className="m-dash-attention"
+          title="Cần xử lý"
           aside={
-            <Link className="m-text-link" to={managerPath('operations')}>
-              Xem vận hành
-              <Icon name="arrowRight" size={14} />
-            </Link>
+            <span className={`m-count ${attention.length ? 'm-count--danger' : ''}`}>
+              {attention.length}
+            </span>
           }
         >
-          <div className="m-operation-strip">
-            <Link to={managerPath('tables')}>
-              <span className="m-status-dot info" />
-              <strong>{s.occupied}</strong>
-              <span>Bàn có khách</span>
+          {attention.length ? (
+            <ul className="m-todo">
+              {attention.slice(0, 6).map((a) => (
+                <li key={a.id}>
+                  <Link className={`m-todo-row is-${a.tone}`} to={a.path}>
+                    <span className="m-todo-kind">{a.kind}</span>
+                    <span className="m-todo-main">
+                      <strong>{a.title}</strong>
+                      <small>{a.detail}</small>
+                    </span>
+                    <Icon name="chevronRight" size={14} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="m-todo-empty">
+              <Icon name="checkCircle" size={22} />
+              <strong>Không có việc nào đang chờ</strong>
+              <p>Mọi yêu cầu và cảnh báo đã được xử lý.</p>
+            </div>
+          )}
+          {attention.length > 6 && (
+            <Link className="m-text-link m-todo-more" to={managerPath('approvals')}>
+              Còn {attention.length - 6} việc khác
+              <Icon name="arrowRight" size={14} />
             </Link>
-            <Link to={managerPath('tables')}>
-              <span className="m-status-dot neutral" />
-              <strong>{d.tables.length - s.occupied}</strong>
-              <span>Bàn trống</span>
-            </Link>
-            <Link to={managerPath('kitchen')}>
-              <span className="m-status-dot success" />
-              <strong>{s.ready}</strong>
-              <span>Món chờ phục vụ</span>
-            </Link>
-            <Link to={managerPath('operations')}>
-              <span className="m-status-dot neutral" />
-              <strong>{d.sessions.filter((t) => t.paymentRequested).length}</strong>
-              <span>Chờ thanh toán</span>
-            </Link>
-          </div>
-          <div className="m-service-floors">
-            {d.areas.map((area) => {
-              const tables = d.tables.filter((t) => t.areaId === area.id)
-              const occupied = tables.filter((t) => t.status === 'OCCUPIED').length
-              return (
-                <section className="m-service-floor" key={area.id} aria-label={area.name}>
-                  <header className="m-service-floor-head">
-                    <div>
-                      <h3>{area.name}</h3>
-                      <p>
-                        {tables.length} bàn · {tables.reduce((total, t) => total + t.seats, 0)} ghế
-                      </p>
-                    </div>
-                    <div className="m-service-floor-summary">
-                      <span>
-                        <b>{occupied}</b> có khách
-                      </span>
-                      <span>
-                        <b>{tables.length - occupied}</b> trống
-                      </span>
-                    </div>
-                  </header>
-                  <div className="m-service-tables">
-                    {tables.map((t) => {
-                      const hasGuests = t.status === 'OCCUPIED'
-                      const label = hasGuests ? 'Có khách' : 'Trống'
-                      return (
-                        <Link
-                          key={t.id}
-                          className={`m-service-table ${hasGuests ? 'is-occupied' : 'is-empty'}`}
-                          to={managerPath('tables', t.id)}
-                          aria-label={`Bàn ${t.code}, ${t.seats} ghế, ${label}`}
-                        >
-                          <strong>{t.code}</strong>
-                          <span className="m-service-table-status">
-                            <i />
-                            {label}
-                          </span>
-                          <small>{t.seats} ghế</small>
-                        </Link>
-                      )
-                    })}
-                  </div>
-                </section>
-              )
-            })}
-          </div>
-          <div className="m-service-legend">
-            <span>
-              <i />
-              Trống
-            </span>
-            <span>
-              <i />
-              Có khách
-            </span>
-          </div>
+          )}
         </Panel>
+
         <Panel
-          className="m-dashboard-bookings"
+          className="m-dash-bookings"
           title="Đặt bàn sắp đến"
           aside={
             <Link className="m-text-link" to={managerPath('reservations')}>
-              Xem đặt bàn
+              Tất cả
               <Icon name="arrowRight" size={14} />
             </Link>
           }
         >
-          <div className="m-dashboard-context">
-            <span>{waitingReservations.length} lịch đặt đang chờ khách hôm nay</span>
-            <span>Hiển thị {upcoming.length} lịch gần nhất</span>
-          </div>
           <DataTable
-            headers={['Khách hàng', 'Giờ đến', 'Số khách', 'Bàn', 'Trạng thái']}
+            headers={['Khách', 'Giờ', 'Khách', 'Bàn', 'Trạng thái']}
             empty={!upcoming.length}
           >
             {upcoming.map((r) => (
@@ -266,11 +194,11 @@ export default function ManagerDashboardPage() {
                 <td>
                   <Link className="m-cell-link" to={managerPath('reservations', r.id)}>
                     {r.customer}
-                    <small>{r.code ?? r.id}</small>
+                    {r.code && <small>{r.code}</small>}
                   </Link>
                 </td>
                 <td className="m-num">{time(r.at)}</td>
-                <td>{r.guests} khách</td>
+                <td className="m-num">{r.guests}</td>
                 <td>
                   <span className="m-table-code">{reservationTables(d, r)}</span>
                 </td>
@@ -284,118 +212,48 @@ export default function ManagerDashboardPage() {
             ))}
           </DataTable>
         </Panel>
+
         <Panel
-          className="m-dashboard-alerts"
-          title="Cần chú ý"
-          aside={<span className="m-count m-count--danger">{alerts.length}</span>}
-        >
-          <div className="m-alert-list">
-            {alerts.length ? (
-              alerts.slice(0, 4).map((a) => (
-                <Link key={a.id} className={`m-alert-row ${a.tone}`} to={a.path}>
-                  <span className="m-alert-icon">
-                    <Icon name={a.icon} size={16} />
-                  </span>
-                  <div>
-                    <strong>{a.title}</strong>
-                    <small>{a.description}</small>
-                  </div>
-                  <Icon name="chevronRight" size={14} />
-                </Link>
-              ))
-            ) : (
-              <p className="m-inline-empty">Không có cảnh báo đang mở.</p>
-            )}
-          </div>
-        </Panel>
-        <Panel
-          className="m-dashboard-approvals"
-          title="Yêu cầu gộp/tách bàn"
-          aside={<span className="m-count">{s.pending.length}</span>}
-        >
-          <div className="m-review-list">
-            {s.pending.length ? (
-              s.pending.slice(0, 3).map((a) => (
-                <Link className="m-review-card" to={managerPath('approvals', a.id)} key={a.id}>
-                  <span className="m-review-icon">
-                    <Icon name="board" size={18} />
-                  </span>
-                  <div className="m-review-body">
-                    <div className="m-review-title">
-                      <strong>{TABLE_CHANGE_TYPE_LABEL[a.type]}</strong>
-                      <span className="m-review-status">Chờ duyệt</span>
-                    </div>
-                    <div className="m-review-meta">
-                      <span title={`${a.requestedBy.name} · ${dateLabel(a.requestedAt)}`}>
-                        {a.code} · {a.requestedBy.name} · {time(a.requestedAt)}
-                      </span>
-                      <span>{describeTableChange(a)}</span>
-                    </div>
-                    <div className="m-review-bottom">
-                      <p className="m-review-reason">{a.reason || 'Chờ quản lý xem xét yêu cầu'}</p>
-                      <span className="m-review-action">
-                        Xem xét
-                        <Icon name="arrowRight" size={13} />
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))
-            ) : (
-              <div className="m-review-empty">
-                <Icon name="checkCircle" size={24} />
-                <strong>Đã xử lý hết yêu cầu</strong>
-                <p>Không có yêu cầu gộp/tách bàn đang chờ duyệt.</p>
-              </div>
-            )}
-          </div>
-          <div className="m-review-footer">
-            <span>
-              {Math.min(3, s.pending.length)} / {s.pending.length} yêu cầu chờ duyệt
-            </span>
-            <Link className="m-text-link" to={managerPath('approvals')}>
-              Xem tất cả
+          className="m-dash-floors"
+          title="Tình trạng bàn"
+          aside={
+            <Link className="m-text-link" to={managerPath('tables')}>
+              Sơ đồ bàn
               <Icon name="arrowRight" size={14} />
             </Link>
-          </div>
-        </Panel>
-        <Panel
-          className="m-dashboard-history"
-          title="Hoạt động gần đây"
-          aside={<Icon name="history" size={16} />}
+          }
         >
-          <ol className="m-recent-activity">
-            {recentActivity.map((e, index) => (
-              <li key={e.id}>
-                <time className="m-recent-time" dateTime={e.at} title={dateLabel(e.at)}>
-                  {time(e.at)}
-                </time>
-                <span
-                  className={`m-recent-dot ${index === 0 ? 'is-latest' : ''}`}
-                  aria-hidden="true"
-                />
-                <div className="m-recent-content">
-                  <p>{e.text}</p>
-                  <div className="m-recent-meta">
+          <div className="m-floors">
+            {d.areas.map((area) => {
+              const tables = d.tables.filter((t) => t.areaId === area.id)
+              const busy = tables.filter((t) => t.status === 'OCCUPIED')
+              const pct = tables.length ? (busy.length / tables.length) * 100 : 0
+              return (
+                <div className="m-floor" key={area.id}>
+                  <div className="m-floor-head">
+                    <strong>{area.name}</strong>
                     <span>
-                      <Icon name="user" size={12} />
-                      {employeeName(d, e.actorId)}
+                      {busy.length}/{tables.length} bàn có khách
                     </span>
-                    <span className="m-recent-code">{shortCode(e.entityId)}</span>
+                  </div>
+                  <div className="m-floor-bar" role="presentation">
+                    <i style={{ width: `${pct}%` }} />
+                  </div>
+                  <div className="m-floor-chips">
+                    {busy.length ? (
+                      busy.map((t) => (
+                        <Link key={t.id} className="m-chip" to={managerPath('tables', t.id)}>
+                          {t.code}
+                        </Link>
+                      ))
+                    ) : (
+                      <small>Chưa có bàn nào có khách</small>
+                    )}
                   </div>
                 </div>
-              </li>
-            ))}
-          </ol>
-          {!recentActivity.length && (
-            <div className="m-recent-empty">
-              <Icon name="history" size={24} />
-              <p>Chưa có hoạt động được ghi nhận.</p>
-            </div>
-          )}
-          {recentActivity.length > 0 && (
-            <div className="m-recent-footer">{recentActivity.length} hoạt động mới nhất</div>
-          )}
+              )
+            })}
+          </div>
         </Panel>
       </div>
     </div>
