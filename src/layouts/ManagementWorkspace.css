@@ -1,0 +1,364 @@
+.staff-workspace:is(.a-app, .m-v2) {
+  /* Internal staff palette, same as Kitchen, Cashier and the mobile app (restosphere-fe-mobile/src/theme.ts). */
+  --management-canvas: #f3f6f5;
+  --management-paper: #fff;
+  --management-rail: #f8fbfa;
+  --management-highlight: #e4f1ed;
+  --management-line: #dfe8e5;
+  --management-control: #c8d5d1;
+  --management-ink: #16323b;
+  --management-muted: #5f7479;
+  --management-accent: #14665f;
+  --management-accent-hover: #0e514b;
+  --staff-ink: var(--management-ink);
+  --staff-muted: var(--management-muted);
+  --staff-border: var(--management-line);
+  --staff-primary: var(--management-accent);
+  --staff-active: var(--management-highlight);
+  --staff-hover: var(--management-canvas);
+  --staff-sidebar-width: 250px;
+  --staff-header-height: 64px;
+  background: var(--management-canvas);
+}
+
+.staff-workspace:is(.a-app, .m-v2).staff-workspace--collapsed {
+  --staff-sidebar-width: 64px;
+}
+
+.staff-workspace.a-app {
+  --a-bg: var(--management-canvas);
+  --a-surface: var(--management-paper);
+  --a-surface-2: var(--management-rail);
+  --a-ink: var(--management-ink);
+  --a-muted: var(--management-muted);
+  --a-border: var(--management-line);
+  --a-border-strong: var(--management-control);
+  --a-primary: var(--management-accent);
+  --a-primary-hover: var(--management-accent-hover);
+  --a-primary-soft: var(--management-highlight);
+}
+
+.staff-workspace.m-v2 {
+  --k-bg: var(--management-canvas);
+  --k-sunken: var(--management-highlight);
+  --k-surface: var(--management-paper);
+  --k-surface-alt: var(--management-rail);
+  --k-hover: var(--management-highlight);
+  --k-text: var(--management-ink);
+  --k-text-2: var(--management-muted);
+  --k-border: var(--management-line);
+  --k-border-soft: #ebf1ef;
+  --k-border-strong: var(--management-control);
+  --k-primary: var(--management-accent);
+  --k-primary-hover: var(--management-accent-hover);
+  --k-primary-soft: var(--management-highlight);
+  --k-primary-border: var(--management-control);
+  --m2-radius: 9px;
+}
+
+.staff-workspace:is(.a-app, .m-v2) .staff-sidebar {
+  background: var(--management-rail);
+  padding-top: 15px;
+}
+
+.staff-workspace:is(.a-app, .m-v2) .staff-brand {
+  gap: 8px;
+  padding-bottom: 14px;
+}
+
+.staff-workspace:is(.a-app, .m-v2) .staff-nav-group {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.staff-workspace:is(.a-app, .m-v2) .staff-sidebar .staff-nav-item {
+  min-height: 41px;
+  border-inline-start: 3px solid transparent;
+  padding-inline-start: 8px;
+}
+
+.staff-workspace:is(.a-app, .m-v2) .staff-sidebar .staff-nav-item[aria-current='page'] {
+  border-inline-start-color: var(--management-accent);
+}
+
+.staff-workspace:is(.a-app, .m-v2) .staff-header {
+  background: var(--management-paper);
+}
+
+.staff-workspace.a-app :is(.a-page-header h1, .a-panel > header h2, .a-section-card > header h2),
+.staff-workspace.m-v2 :is(.m-page-heading h1, .m-panel-head h2) {
+  color: var(--management-ink);
+}
+
+.staff-workspace:is(.a-app, .m-v2) :is(.a-page-header h1, .m-page-heading h1) {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.staff-workspace.a-app .a-table th,
+.staff-workspace.m-v2 .m-table th {
+  background: var(--management-rail);
+  color: var(--management-muted);
+}
+
+.staff-search-link {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--management-line);
+  border-radius: 7px;
+  background: var(--management-rail);
+  color: var(--management-muted);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.staff-search-link:is(:hover, [aria-current='page']) {
+  background: var(--management-highlight);
+  color: var(--management-ink);
+}
+
+.staff-page-search {
+  width: min(100%, 720px);
+  color: var(--management-ink);
+}
+
+.staff-page-search h1 {
+  margin: 0 0 18px;
+  font-size: 24px;
+  line-height: 1.3;
+}
+
+.staff-page-search label {
+  display: block;
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.staff-page-query {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline-start: 12px;
+  border: 1px solid var(--management-control);
+  border-radius: 7px;
+  background: var(--management-paper);
+}
+
+.staff-page-query input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.staff-page-search p {
+  margin: 16px 0 8px;
+  color: var(--management-muted);
+}
+
+.staff-page-search ul {
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--management-line);
+  border-radius: 9px;
+  background: var(--management-paper);
+  list-style: none;
+}
+
+.staff-page-search li + li {
+  border-top: 1px solid var(--management-line);
+}
+
+.staff-page-search a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.staff-page-search a:hover {
+  background: var(--management-highlight);
+}
+
+.staff-page-search a:focus-visible {
+  outline: 2px solid var(--management-accent);
+  outline-offset: -3px;
+}
+
+.m-action-page {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 760px);
+}
+
+.m-action-page .m-form,
+.m-action-page > footer {
+  padding: 18px;
+  border: 1px solid var(--management-line);
+  border-radius: 9px;
+  background: var(--management-paper);
+}
+
+.m-route-detail {
+  padding: 18px;
+}
+
+.staff-workspace.m-v2 :is(a.m-table-tile, a.m-order-pulse) {
+  text-decoration: none;
+}
+
+.m-action-page > footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 1060px) {
+  .staff-search-link span {
+    display: none;
+  }
+
+  .staff-search-link {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .staff-workspace:is(.a-app, .m-v2) {
+    --staff-header-height: 56px;
+  }
+
+  .staff-workspace:is(.a-app, .m-v2) .staff-header-start {
+    flex: 1;
+  }
+
+  .staff-workspace.a-app :is(.a-page-header h1, .staff-page-search h1),
+  .staff-workspace.m-v2 :is(.m-page-heading h1, .staff-page-search h1) {
+    font-size: 22px;
+  }
+}
+
+/* Readability and touch targets: nothing under 12px, links and row actions at least 36px tall. */
+.staff-workspace:is(.a-app, .m-v2) :is(.m-text-link, .a-text-link, .m-row-action, .m-todo-kind, .m-count) {
+  font-size: max(12px, 1em);
+}
+
+.staff-workspace:is(.a-app, .m-v2) :is(.m-text-link, .a-text-link) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.staff-workspace:is(.a-app, .m-v2) :is(.m-row-action, .m-menu-item-link) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.staff-workspace.a-app .a-avatar {
+  font-size: 12px;
+}
+
+.staff-workspace.a-app .a-role-note small,
+.staff-workspace.a-app .a-role-card small {
+  font-size: 12px;
+}
+
+.staff-workspace.m-v2 :is(.m-dash-stat-note, .m-ops-live, .m-ops-service-time, .m-order-stage-labels) {
+  font-size: 12px;
+}
+
+.staff-workspace.m-v2 .m-badge,
+.staff-workspace.m-v2 .k-badge {
+  font-size: 12px;
+}
+
+@media (max-width: 680px) {
+  .staff-workspace.m-v2 :is(.m-floor-chips a, .m-table-tile) {
+    min-height: 44px;
+  }
+}
+
+.staff-workspace .k-datefield-input {
+  min-height: 36px;
+}
+
+.staff-workspace.a-app .a-person a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+/* Row toggle (discount codes): a native checkbox styled as a 44x24 switch, 44px tap target. */
+.staff-workspace.m-v2 input[type='checkbox'][role='switch'] {
+  appearance: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  margin: 10px 0;
+  border: 1px solid var(--management-control);
+  border-radius: 999px;
+  background: var(--management-control);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.staff-workspace.m-v2 input[type='checkbox'][role='switch']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 150ms;
+}
+
+.staff-workspace.m-v2 input[type='checkbox'][role='switch']:checked {
+  border-color: var(--management-accent);
+  background: var(--management-accent);
+}
+
+.staff-workspace.m-v2 input[type='checkbox'][role='switch']:checked::after {
+  transform: translateX(20px);
+}
+
+.staff-workspace.m-v2 input[type='checkbox'][role='switch']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.staff-workspace.m-v2 input[type='checkbox'][role='switch']:focus-visible {
+  outline: 2px solid var(--management-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staff-workspace.m-v2 input[type='checkbox'][role='switch'],
+  .staff-workspace.m-v2 input[type='checkbox'][role='switch']::after {
+    transition: none;
+  }
+}

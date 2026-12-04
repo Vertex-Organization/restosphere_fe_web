@@ -8,12 +8,15 @@ import {
 } from '../../api/tableChanges'
 import { Badge, Dialog } from '../billing/ui'
 import { formatDate, formatTime } from '../kitchen/format'
+import { KitchenLink } from '../kitchen/KitchenLink'
+import './tableChangeRequests.css'
 
 interface Props {
   requests: TableChangeRequest[]
   onDecide: (id: string, approve: boolean, reason?: string) => Promise<void>
   loading: boolean
   error?: string | null
+  rejectionPath?: (id: string) => string
 }
 
 const STATUS = {
@@ -23,7 +26,7 @@ const STATUS = {
   WITHDRAWN: ['Đã rút', 'neutral'],
 } as const
 
-export function TableChangeRequests({ requests, onDecide, loading, error }: Props) {
+export function TableChangeRequests({ requests, onDecide, loading, error, rejectionPath }: Props) {
   const [processed, setProcessed] = useState(false)
   const [rejecting, setRejecting] = useState<TableChangeRequest | null>(null)
   const [reason, setReason] = useState('')
@@ -62,13 +65,17 @@ export function TableChangeRequests({ requests, onDecide, loading, error }: Prop
   }
 
   return (
-    <section aria-label="Yêu cầu gộp/tách bàn" aria-busy={disabled}>
+    <section
+      className="table-change-requests"
+      aria-label="Yêu cầu gộp/tách bàn"
+      aria-busy={disabled}
+    >
       <div className="c-tabs" aria-label="Trạng thái yêu cầu">
         {[false, true].map((done) => (
           <button
             key={String(done)}
             type="button"
-            className={`c-tab${processed === done ? ' is-active' : ''}`}
+            className="c-tab"
             aria-pressed={processed === done}
             disabled={disabled}
             onClick={() => setProcessed(done)}
@@ -90,18 +97,28 @@ export function TableChangeRequests({ requests, onDecide, loading, error }: Prop
       )}
       {loading && <p role="status">Đang tải yêu cầu…</p>}
       {!loading && !error && !rows.length && <p className="c-empty">Không có yêu cầu.</p>}
-      <div className="c-cards">
+      <div className="table-change-list">
         {rows.map((request) => (
-          <article className="c-item-card" key={request.id} aria-label={request.code}>
-            <header>
-              <strong>
-                {request.code} · {TABLE_CHANGE_TYPE_LABEL[request.type]}
-              </strong>{' '}
-              <Badge tone={STATUS[request.status][1]}>{STATUS[request.status][0]}</Badge>
+          <article
+            className="table-change-card"
+            key={request.id}
+            aria-label={TABLE_CHANGE_TYPE_LABEL[request.type]}
+          >
+            <header className="table-change-header">
+              <div className="table-change-title">
+                <strong>{TABLE_CHANGE_TYPE_LABEL[request.type]}</strong>
+                <Badge tone={STATUS[request.status][1]}>{STATUS[request.status][0]}</Badge>
+              </div>
+              <p className="table-change-meta">
+                {request.requestedBy.name} ·{' '}
+                <time dateTime={request.requestedAt}>
+                  {formatDate(request.requestedAt).slice(0, 5)} {formatTime(request.requestedAt)}
+                </time>
+              </p>
             </header>
             <p>{describeTableChange(request)}</p>
             {request.type === 'SPLIT' && !!request.items?.length && (
-              <ul>
+              <ul className="table-change-items">
                 {request.items.map((item) => (
                   <li key={item.itemId}>
                     {item.name} × {item.quantity}
@@ -109,58 +126,64 @@ export function TableChangeRequests({ requests, onDecide, loading, error }: Prop
                 ))}
               </ul>
             )}
-            <p>
-              {request.requestedBy.name} ·{' '}
-              <time dateTime={request.requestedAt}>
-                {formatDate(request.requestedAt).slice(0, 5)} {formatTime(request.requestedAt)}
-              </time>
-            </p>
-            <p className="c-quote">{request.reason}</p>
-            {request.status === 'PENDING' ? (
-              <div className="c-actions">
-                <button
-                  className="k-btn k-btn--primary"
-                  disabled={disabled}
-                  onClick={() => void submit(request, true)}
-                >
-                  Duyệt
-                </button>
-                <button
-                  className="k-btn k-btn--danger"
-                  disabled={disabled}
-                  onClick={() => {
-                    setRejecting(request)
-                    setReason('')
-                    setFailure('')
-                  }}
-                >
-                  Từ chối
-                </button>
-              </div>
-            ) : (
-              <div>
+            <div className="table-change-footer">
+              <p className="c-quote table-change-reason">{request.reason}</p>
+              {request.status === 'PENDING' && (
+                <div className="c-detail-actions table-change-actions">
+                  <button
+                    type="button"
+                    className="k-btn k-btn--primary"
+                    disabled={disabled}
+                    onClick={() => void submit(request, true)}
+                  >
+                    Duyệt
+                  </button>
+                  {rejectionPath && !disabled ? (
+                    <KitchenLink className="k-btn k-btn--danger" to={rejectionPath(request.id)}>
+                      Từ chối
+                    </KitchenLink>
+                  ) : (
+                    <button
+                      type="button"
+                      className="k-btn k-btn--danger"
+                      disabled={disabled}
+                      onClick={() => {
+                        setRejecting(request)
+                        setReason('')
+                        setFailure('')
+                      }}
+                    >
+                      Từ chối
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            {processed && (request.decidedBy || request.decidedAt) && (
+              <p className="table-change-meta">
                 {request.decidedBy && (
-                  <p>
+                  <>
                     Người xử lý:{' '}
                     {typeof request.decidedBy === 'string'
-                      ? request.decidedBy
+                      ? 'Không rõ nhân viên'
                       : request.decidedBy.name}
-                  </p>
+                    {request.decidedAt && ' · '}
+                  </>
                 )}
                 {request.decidedAt && (
                   <time dateTime={request.decidedAt}>
                     {formatDate(request.decidedAt).slice(0, 5)} {formatTime(request.decidedAt)}
                   </time>
                 )}
-                {request.decisionNote && <p className="c-quote">{request.decisionNote}</p>}
-              </div>
+              </p>
             )}
+            {processed && request.decisionNote && <p className="c-quote">{request.decisionNote}</p>}
           </article>
         ))}
       </div>
       {rejecting && (
         <Dialog
-          title={`Từ chối ${rejecting.code}`}
+          title={`Từ chối yêu cầu ${TABLE_CHANGE_TYPE_LABEL[rejecting.type].toLowerCase()}`}
           onClose={() => {
             if (!submitting.current) setRejecting(null)
           }}

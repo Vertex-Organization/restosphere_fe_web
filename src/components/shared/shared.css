@@ -1,13 +1,13 @@
 :where(.k-choice, .k-inline-field) {
-  --k-primary: #166b63;
+  --k-primary: #14665f;
   --k-primary-soft: #e4f1ed;
   --k-primary-border: #bedbd2;
   --k-surface: #ffffff;
   --k-surface-alt: #f8fbfa;
   --k-hover: #f0f5f3;
-  --k-text: #18343b;
+  --k-text: #16323b;
   --k-text-2: #5f7479;
-  --k-border: #dce6e3;
+  --k-border: #dfe8e5;
   --k-border-strong: #c8d5d1;
   --k-radius-sm: 7px;
   --k-radius-xs: 5px;
