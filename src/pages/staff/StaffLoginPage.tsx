@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { StaffAuthError, staffSignIn } from '../../api/staff/auth'
 import { BrandLogo } from '../../components/kitchen/BrandLogo'
 import { Icon } from '../../components/kitchen/Icon'
@@ -6,24 +6,12 @@ import { navigate } from '../../routes/kitchenRouter'
 import { landingPath, WORKSPACES, workspaceOf } from '../../routes/staffRouter'
 import '../../components/staff/staff.css'
 
-const DEMO_PASSWORD = '123456'
-
-const DEMO_ACCOUNTS = [
-  { role: 'Quản trị', email: 'admin@restosphere.test', note: 'Web' },
-  { role: 'Quản lý', email: 'manager@restosphere.test', note: 'Web' },
-  { role: 'Thu ngân', email: 'cashier@restosphere.test', note: 'Web' },
-  { role: 'Bếp', email: 'kitchen@restosphere.test', note: 'Web' },
-  { role: 'Lễ tân', email: 'receptionist@restosphere.test', note: 'Mobile' },
-  { role: 'Phục vụ', email: 'waiter@restosphere.test', note: 'Mobile' },
-  { role: 'Phục vụ 2', email: 'waiter2@restosphere.test', note: 'Mobile' },
-] as const
 /** The one sign-in page for every staff workspace; the account's role decides where it lands. */
 export default function StaffLoginPage({ next }: { next: string | null }) {
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const submitRef = useRef<HTMLButtonElement>(null)
   const target = next ? workspaceOf(next) : null
 
   useEffect(() => {
@@ -108,44 +96,10 @@ export default function StaffLoginPage({ next }: { next: string | null }) {
               {error}
             </p>
           )}
-          <button
-            ref={submitRef}
-            type="submit"
-            className="st-btn st-btn--primary"
-            disabled={busy}
-            aria-busy={busy}
-          >
+          <button type="submit" className="st-btn st-btn--primary" disabled={busy} aria-busy={busy}>
             {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
         </form>
-        {import.meta.env.DEV && (
-          <div className="st-demo">
-            <p className="st-demo-title">Tài khoản demo · Mật khẩu: {DEMO_PASSWORD}</p>
-            <div className="st-demo-list">
-              {DEMO_ACCOUNTS.map((account) => (
-                <button
-                  key={account.email}
-                  type="button"
-                  className="st-demo-row"
-                  disabled={busy}
-                  onClick={() => {
-                    setLogin(account.email)
-                    setPassword(DEMO_PASSWORD)
-                    setError('')
-                    submitRef.current?.focus()
-                  }}
-                >
-                  <span className="st-demo-role">{account.role}</span>
-                  <span className="st-demo-user">{account.email}</span>
-                  <span className="st-demo-pass">{account.note}</span>
-                </button>
-              ))}
-            </div>
-            <p className="st-demo-note">
-              Bấm tài khoản để điền email và mật khẩu. Lễ tân và phục vụ dùng ứng dụng di động.
-            </p>
-          </div>
-        )}{' '}
       </div>
       <p className="st-foot">RestoSphere · Khu nhân viên</p>
     </main>
