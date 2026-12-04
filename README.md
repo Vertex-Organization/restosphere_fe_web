@@ -65,8 +65,6 @@ public/sites/sea-crown/
   menus/                          # Thực đơn SVG tiếng Việt và tiếng Anh
 scripts/
   generate-seafood-menus.mjs        # Nội dung và cách tạo bảng thực đơn
-docs/
-  verification/sea-crown/          # Nguồn tài nguyên và kết quả kiểm tra
   research/                       # Tài liệu khảo sát lịch sử
 ```
 
@@ -150,15 +148,3 @@ về `index.html` để mở trực tiếp hoặc tải lại các trang như `/
 Tài nguyên hiện dùng đường dẫn tuyệt đối từ gốc tên miền, `/sites/sea-crown/`.
 
 `node_modules/`, `dist/`, `/tmp/` và các file môi trường riêng đã được liệt kê trong `.gitignore`.
-
-## Tài liệu kiểm tra
-
-- [Nguồn ảnh, video và logo](docs/verification/sea-crown/media-sources.md).
-- [Nội dung nhà hàng và thực đơn](docs/verification/sea-crown/restaurant-copy.md).
-- [Bản địa hóa tiếng Việt](docs/verification/sea-crown/localization.md).
-- [Sắp xếp mã nguồn và dọn tài nguyên](docs/verification/sea-crown/asset-cleanup.md).
-- [Danh sách tài nguyên đã chuyển và xóa](docs/verification/sea-crown/asset-cleanup.json).
-
-Các đợt kiểm tra đã ghi nhận build production, kết xuất nội dung hai ngôn ngữ,
-đường dẫn tài nguyên và kiểm tra trực quan bảng thực đơn. Việc kiểm tra tương tác
-trực tiếp trong trình duyệt vẫn cần thực hiện khi có môi trường trình duyệt phù hợp.
