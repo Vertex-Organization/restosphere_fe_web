@@ -3,6 +3,25 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import ts from 'typescript'
 
+test('API messages hide technical IDs and retain operational codes', async () => {
+  const code = ts
+    .transpileModule(fs.readFileSync('src/api/client.ts', 'utf8'), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+    })
+    .outputText.replace('import.meta.env.VITE_API_BASE_URL', 'undefined')
+  const { ApiError, withoutTechnicalIds } = await import(
+    `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
+  )
+  const id = '5b2af077-fae7-6d94-1ba4-f13e5c429363'
+  const message = `Phiên ${id} · R-5C429363 · B-4F230187 · RS-021226-003 · A01`
+  const expected = 'Phiên — · — · B-4F230187 · RS-021226-003 · A01'
+  assert.equal(withoutTechnicalIds(message), expected)
+  const error = new ApiError(400, 'Thông tin chưa hợp lệ.', message, 'tableId', { tableId: id })
+  assert.equal(error.detail, expected)
+  assert.equal(error.errors.tableId, '—')
+  assert.equal(error.field, 'tableId')
+})
+
 test('login, restore, failed credentials and logout use backend session', async () => {
   const storage = new Map()
   globalThis.sessionStorage = {

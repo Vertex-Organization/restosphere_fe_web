@@ -112,7 +112,31 @@ test('root app and auth redirects use the shared reactive router', () => {
   const viteConfig = fs.readFileSync('vite.config.ts', 'utf8')
   assert.match(viteConfig, /optimizeDeps:/)
   assert.match(viteConfig, /noDiscovery: true/)
-  assert.match(viteConfig, /server: \{ host: ['"]::['"], proxy \}/)
+  const config = ts.createSourceFile('vite.config.ts', viteConfig, ts.ScriptTarget.Latest, true)
+  let server
+  function visit(node) {
+    if (ts.isPropertyAssignment(node) && node.name.getText(config) === 'server')
+      server = node.initializer
+    ts.forEachChild(node, visit)
+  }
+  visit(config)
+  assert.ok(server && ts.isObjectLiteralExpression(server), 'Vite has an explicit server config')
+  assert.ok(
+    server.properties.some(
+      (property) =>
+        ts.isPropertyAssignment(property) &&
+        property.name.getText(config) === 'host' &&
+        ts.isStringLiteral(property.initializer) &&
+        property.initializer.text === '::',
+    ),
+    'Vite binds a dual-stack socket',
+  )
+  assert.ok(
+    server.properties.some(
+      (property) => ts.isShorthandPropertyAssignment(property) && property.name.text === 'proxy',
+    ),
+    'Vite applies the shared proxy',
+  )
   assert.match(viteConfig, /command === ['"]build['"]/)
   for (const dependency of ['react', 'react-dom/client', 'gsap', 'lenis', 'matter-js']) {
     assert.match(viteConfig, new RegExp(`['"]${dependency.replace('/', '\\/')}['"]`))

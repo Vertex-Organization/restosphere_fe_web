@@ -1,6 +1,14 @@
 const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '')
 const networkRetryDelays = [100, 300] as const
 
+export function withoutTechnicalIds(text?: string | null) {
+  // The server also uses prefixed UUID suffixes for internal workflow references.
+  return (text ?? '').replace(
+    /\b(?:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[IOPRS]-[\da-f]{8})\b/gi,
+    '—',
+  )
+}
+
 export class ApiError extends Error {
   readonly status: number
   /** Server-provided reason (ProblemDetail.detail), when available. */
@@ -20,9 +28,15 @@ export class ApiError extends Error {
     super(message)
     this.name = 'ApiError'
     this.status = status
-    this.detail = detail
+    this.detail = detail === undefined ? undefined : withoutTechnicalIds(detail)
     this.field = field
-    this.errors = errors
+    this.errors =
+      errors &&
+      Object.fromEntries(
+        Object.entries(errors)
+          .filter(([, value]) => typeof value === 'string')
+          .map(([key, value]) => [key, withoutTechnicalIds(value)]),
+      )
   }
 }
 

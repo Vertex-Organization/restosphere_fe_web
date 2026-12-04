@@ -1,14 +1,19 @@
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const proxy = {
+  const proxy: Record<string, ProxyOptions> = {
     '/api': {
       target: env.VITE_API_PROXY_TARGET || 'http://localhost:8080',
       changeOrigin: true,
+      // Tunnel access sends an Origin the backend CORS does not list; drop it
+      // so the proxied call is treated as same-origin.
+      configure: (apiProxy) => {
+        apiProxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'))
+      },
     },
   }
 
@@ -41,7 +46,13 @@ export default defineConfig(({ command, mode }) => {
     },
     // Bind one dual-stack socket. On Windows, `localhost` requests may use
     // IPv4 or IPv6 on different browser connections.
-    server: { host: '::', proxy },
-    preview: { host: '::', proxy },
+    server: {
+  host: '::',
+  proxy,
+  allowedHosts: [
+    'penalty-remark-advantage-optics.trycloudflare.com',
+  ],
+},
+preview: { host: '::', proxy },
   }
 })
