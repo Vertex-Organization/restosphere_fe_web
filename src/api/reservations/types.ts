@@ -1,17 +1,7 @@
-/** Where in the restaurant the guests would like to sit. */
-export type SeatingArea = 'main' | 'outdoor' | 'private'
-export const AREA_ID_BY_SEATING: Record<SeatingArea, string> = {
-  main: 'floor-1',
-  outdoor: 'outside',
-  private: 'vip',
-}
-
-export type Occasion = 'none' | 'birthday' | 'family' | 'company' | 'other'
-
 export interface PreorderLine {
   dishId: string
-  /** Portions, or kilograms for seafood priced per kg. */
   quantity: number
+  name?: string
 }
 
 export type ReservationStatus =
@@ -30,16 +20,34 @@ export interface ReservationRequest {
   /** HH:mm */
   time: string
   guests: number
-  area: SeatingArea
-  areaId?: string
+  /** Empty means no preference; reception seats the guests in any zone with room. */
+  areaId: string
   startsAt?: string
   durationMinutes?: number
-  occasion: Occasion
   name: string
   phone: string
   email?: string
   note?: string
   items: PreorderLine[]
+  /** Set after the guest confirms a second booking overlapping one on the same phone. */
+  confirmDuplicate?: boolean
+}
+
+export interface Deposit {
+  /** Whole VND. */
+  amount: number
+  dueAt: string
+  paidAt?: string
+  /** Transfer note the customer must use. */
+  reference: string
+  /** The payOS link the guest pays; present only while the deposit is unpaid. */
+  payos?: { paymentId: string; orderCode: number; checkoutUrl: string; qrCode?: string }
+}
+
+export interface PaymentStatus {
+  status: string
+  paid: boolean
+  reservationStatus?: ReservationStatus
 }
 
 export interface Reservation extends ReservationRequest {
@@ -48,15 +56,6 @@ export interface Reservation extends ReservationRequest {
   createdAt: string
   startsAt: string
   durationMinutes: number
-  areaId: string
-}
-
-export class ReservationError extends Error {
-  readonly code: 'INVALID' | 'NETWORK'
-
-  constructor(code: ReservationError['code'], message: string) {
-    super(message)
-    this.name = 'ReservationError'
-    this.code = code
-  }
+  areaName: string
+  deposit?: Deposit
 }

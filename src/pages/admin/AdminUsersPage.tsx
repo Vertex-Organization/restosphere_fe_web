@@ -1,64 +1,457 @@
+import { useState, type FormEvent } from 'react'
 import { AccountStats } from '../../components/admin/AccountStats'
-import { useMemo, useState, type FormEvent } from 'react'
-import { ADMIN_ROLES, type AccountStatus, type AdminRole, type AdminUser } from '../../api/admin/types'
+import {
+  ADMIN_ROLES,
+  type AccountStatus,
+  type AdminRole,
+  type AdminUser,
+} from '../../api/admin/types'
 import { useAdminData } from '../../hooks/admin/AdminDataProvider'
-import { adminPath } from '../../routes/adminRouter'
-import { AdminLink, Button, DataTable, DemoNotice, Field, Icon, Modal, PageHeader, RoleBadge, StatusBadge } from '../../components/admin/ui'
+import { useAdminUser } from '../../api/admin/auth'
+import { ApiError } from '../../api/client'
+import { adminPath, navigate } from '../../routes/adminRouter'
+import {
+  AdminLink,
+  Button,
+  DataTable,
+  Field,
+  PageHeader,
+  RoleBadge,
+  SectionCard,
+  StatusBadge,
+} from '../../components/admin/ui'
+import { SelectMenu } from '../../components/shared/SelectMenu'
 import { ROLE_LABELS } from '../../components/admin/constants'
 
-const pageSize = 5
-const EMPTY_USERS: AdminUser[] = []
-const date = (value: string) => new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value))
-
-function UserDetail({ user, onClose }: { user: AdminUser; onClose: () => void }) {
-  const [confirming, setConfirming] = useState(false)
-  const [message, setMessage] = useState('')
-  const [limit, setLimit] = useState('0')
-  return <Modal wide title={user.fullName} description={user.email} onClose={onClose} footer={<><Button onClick={onClose}>Đóng chi tiết</Button><AdminLink className="a-button a-button--primary" to={`${adminPath('roles')}?user=${encodeURIComponent(user.id)}`}>Mở phân quyền</AdminLink></>}><div className="a-user-detail"><div className="a-user-identity"><span className="a-avatar a-avatar--xl">{user.initials}</span><div><h3>{user.fullName}</h3><p>{user.email}</p><div><RoleBadge role={user.role} /><StatusBadge status={user.status} /></div></div></div><dl className="a-facts"><div><dt>Mã tài khoản</dt><dd>{user.id}</dd></div><div><dt>Vai trò hiện tại</dt><dd>{ROLE_LABELS[user.role]}</dd></div><div><dt>Ngày tạo</dt><dd>{date(user.createdAt)}</dd></div><div><dt>Trạng thái</dt><dd>{user.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}</dd></div></dl><div className="a-detail-actions"><div><h3>Hạn mức giảm giá (VNĐ)</h3><p>Quyền duyệt hoặc áp giảm giá tối đa cho mỗi yêu cầu. Chỉ kiểm tra ở Frontend, chưa lưu lên server.</p></div><label className="a-compact-field"><span className="a-sr-only">Hạn mức giảm giá VNĐ</span><input className="a-input" type="number" min={0} step={10000} value={limit} onChange={(event) => { setLimit(event.target.value); setMessage('') }} /></label><Button tone="secondary" onClick={() => { const value = Number(limit); setMessage(Number.isInteger(value) && value >= 0 && value <= 100000000 ? 'Hạn mức hợp lệ nhưng chưa lưu: Backend chưa có API phân quyền theo user.' : 'Hạn mức phải là số nguyên từ 0 đến 100.000.000 VNĐ.') }}>Kiểm tra hạn mức</Button></div><div className="a-detail-actions"><div><h3>Kiểm soát tài khoản</h3><p>Thao tác khóa hoặc mở khóa cần endpoint quản trị và xác nhận từ Backend.</p></div>{confirming ? <div className="a-confirm-inline"><p>Xác nhận {user.status === 'ACTIVE' ? 'khóa' : 'mở khóa'} tài khoản này?</p><Button tone="quiet" onClick={() => setConfirming(false)}>Hủy</Button><Button tone={user.status === 'ACTIVE' ? 'danger' : 'primary'} onClick={() => { setMessage('Chưa thể gửi thay đổi: Backend chưa có API cập nhật trạng thái tài khoản.'); setConfirming(false) }}>Xác nhận thay đổi</Button></div> : <Button tone={user.status === 'ACTIVE' ? 'danger' : 'secondary'} icon={user.status === 'ACTIVE' ? 'alert' : 'checkCircle'} onClick={() => setConfirming(true)}>{user.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}</Button>}{message && <p className="a-inline-warning" role="status">{message}</p>}</div></div></Modal>
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHONE_PATTERN = /^\+?[0-9]{8,15}$/
+const EMPTY_FORM = {
+  fullName: '',
+  email: '',
+  phone: '',
+  role: 'WAITER' as AdminRole | '',
+  password: '',
+}
+type FormErrors = {
+  fullName?: string
+  email?: string
+  phone?: string
+  password?: string
+  role?: string
+  form?: string
 }
 
-function CreateUserModal({ onClose }: { onClose: () => void }) {
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState<AdminRole>('WAITER')
-  const [error, setError] = useState('')
-  const [status, setStatus] = useState('')
-  const submit = (event: FormEvent) => {
-    event.preventDefault(); setError(''); setStatus('')
-    if (name.trim().length < 2) { setError('Nhập họ tên có ít nhất 2 ký tự.'); return }
-    if (!/^\S+@\S+\.\S+$/.test(email)) { setError('Nhập email cá nhân hợp lệ.'); return }
-    if (role === 'ADMIN') { setError('Không thể tự cấp quyền ADMIN trong luồng tạo tài khoản.'); return }
-    setStatus('Thông tin đã hợp lệ nhưng chưa được gửi: Backend chưa có API tạo tài khoản nhân viên.')
+const normalizePhone = (raw: string) => {
+  const phone = raw.replace(/[\s().-]/g, '')
+  return phone.startsWith('+84') ? `0${phone.slice(3)}` : phone
+}
+
+function validate(form: typeof EMPTY_FORM): FormErrors {
+  const fullName = form.fullName.trim()
+  const email = form.email.trim()
+  const phone = normalizePhone(form.phone.trim())
+  const errors: FormErrors = {}
+  if (fullName.length < 2 || fullName.length > 150)
+    errors.fullName = 'Nhập họ tên từ 2 đến 150 ký tự.'
+  if (!EMAIL_PATTERN.test(email) || email.length > 254) errors.email = 'Nhập email hợp lệ.'
+  if (phone ? !PHONE_PATTERN.test(phone) : form.role !== 'ADMIN')
+    errors.phone = 'Nhập số điện thoại hợp lệ (8–15 chữ số).'
+  if (form.password.length < 6 || form.password.length > 128)
+    errors.password = 'Mật khẩu từ 6 đến 128 ký tự.'
+  if (!form.role) errors.role = 'Chọn vai trò.'
+  return errors
+}
+
+function createError(reason: unknown): FormErrors {
+  if (reason instanceof ApiError) {
+    if (reason.status === 409)
+      return reason.detail?.includes('điện thoại')
+        ? { phone: 'Số điện thoại này đã có tài khoản.' }
+        : { email: 'Email này đã có tài khoản.' }
+    if (reason.status === 400) return { form: 'Thông tin chưa hợp lệ.' }
+    if (reason.status === 401 || reason.status === 403)
+      return { form: 'Bạn không có quyền tạo tài khoản.' }
   }
-  return <Modal title="Tạo tài khoản nhân viên" description="Form được kiểm tra ở Frontend; chưa có endpoint để lưu lên server." onClose={onClose} footer={<><Button onClick={onClose}>Hủy</Button><Button tone="primary" type="submit" form="create-admin-user">Kiểm tra thông tin</Button></>}><form id="create-admin-user" className="a-form" onSubmit={submit} noValidate><Field label="Họ và tên"><input className="a-input" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" /></Field><Field label="Email cá nhân"><input className="a-input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></Field><Field label="Vai trò ban đầu" hint="ADMIN không được cấp từ form này."><select className="a-select" value={role} onChange={(event) => setRole(event.target.value as AdminRole)}>{ADMIN_ROLES.filter((item) => item !== 'ADMIN' && item !== 'CUSTOMER').map((item) => <option key={item} value={item}>{ROLE_LABELS[item]}</option>)}</select></Field>{error && <p className="a-form-error" role="alert">{error}</p>}{status && <p className="a-inline-warning" role="status">{status}</p>}</form></Modal>
+  return { form: reason instanceof Error ? reason.message : 'Không tạo được tài khoản.' }
 }
 
-export default function AdminUsersPage() {
+export default function AdminUsersPage({
+  view = 'list',
+  accountId = '',
+}: {
+  view?: 'list' | 'new' | 'detail' | 'status'
+  accountId?: string
+}) {
   const { data } = useAdminData()
   const [query, setQuery] = useState('')
   const [role, setRole] = useState<AdminRole | ''>('')
   const [status, setStatus] = useState<AccountStatus | ''>('')
-  const [tab, setTab] = useState<'all' | 'customer' | 'staff'>('all')
   const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<AdminUser | null>(null)
-  const [creating, setCreating] = useState(false)
-  const users = data?.users ?? EMPTY_USERS
-  const filtered = useMemo(() => users.filter((user) => {
-    const matchesTab = tab === 'all' || (tab === 'customer' ? user.role === 'CUSTOMER' : user.role !== 'CUSTOMER')
-    const text = `${user.fullName} ${user.email}`.toLocaleLowerCase('vi')
-    return matchesTab && (!query || text.includes(query.toLocaleLowerCase('vi'))) && (!role || user.role === role) && (!status || user.status === status)
-  }), [users, tab, query, role, status])
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
-  const current = Math.min(page, totalPages)
-  const rows = filtered.slice((current - 1) * pageSize, current * pageSize)
-  const changeFilter = (callback: () => void) => { callback(); setPage(1) }
+  const users = data?.users ?? []
+  const selected = users.find((user) => user.id === accountId)
+  const filtered = users.filter(
+    (user) =>
+      `${user.fullName} ${user.email} ${user.phone ?? ''}`
+        .toLocaleLowerCase('vi')
+        .includes(query.toLocaleLowerCase('vi')) &&
+      (!role || user.role === role) &&
+      (!status || user.status === status),
+  )
+  const pages = Math.max(1, Math.ceil(filtered.length / 5))
+  const current = Math.min(page, pages)
+  const rows = filtered.slice((current - 1) * 5, current * 5)
+  const [createdEmail, setCreatedEmail] = useState('')
+  if (view === 'new') return <CreateAccountPage onCreated={setCreatedEmail} />
+  if (view !== 'list') {
+    return selected ? (
+      <AccountDetailPage
+        key={`${view}:${selected.id}`}
+        account={selected}
+        confirming={view === 'status'}
+      />
+    ) : (
+      <PageHeader
+        title="Không tìm thấy tài khoản"
+        description="Tài khoản này không có trong danh sách nhân viên."
+        actions={<BackToAccounts />}
+      />
+    )
+  }
+  return (
+    <>
+      <PageHeader
+        title="Quản lý nhân viên"
+        description="Tìm kiếm, lọc và quản lý quyền truy cập tài khoản nhân viên."
+        actions={
+          <AdminLink className="a-button a-button--primary" to={adminPath('users/new')}>
+            Tạo tài khoản
+          </AdminLink>
+        }
+      />
+      {createdEmail && <p role="status">Đã tạo tài khoản {createdEmail}.</p>}
+      <p>Đặt lại mật khẩu chưa được máy chủ hỗ trợ.</p>
+      <AccountStats />
+      <section className="a-panel a-users-panel">
+        <div className="a-toolbar">
+          <input
+            className="a-input"
+            aria-label="Tìm tài khoản"
+            placeholder="Tên, email hoặc số điện thoại"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setPage(1)
+            }}
+          />
+          <SelectMenu
+            value={role}
+            options={[
+              { value: '', label: 'Tất cả vai trò' },
+              ...ADMIN_ROLES.map((item) => ({ value: item, label: ROLE_LABELS[item] })),
+            ]}
+            buttonLabel="Lọc vai trò"
+            listLabel="Lọc vai trò"
+            onChange={(next) => {
+              setRole(next as AdminRole | '')
+              setPage(1)
+            }}
+          />
+          <SelectMenu
+            value={status}
+            options={[
+              { value: '', label: 'Tất cả trạng thái' },
+              { value: 'ACTIVE', label: 'Hoạt động' },
+              { value: 'LOCKED', label: 'Đã khóa' },
+            ]}
+            buttonLabel="Lọc trạng thái"
+            listLabel="Lọc trạng thái"
+            onChange={(next) => {
+              setStatus(next as AccountStatus | '')
+              setPage(1)
+            }}
+          />
+        </div>
+        <DataTable
+          labels={['Tài khoản', 'Vai trò', 'Trạng thái', 'Ngày tạo', '']}
+          empty={!rows.length}
+          emptyText="Không có tài khoản phù hợp."
+        >
+          <>
+            {rows.map((user) => (
+              <tr key={user.id}>
+                <td>
+                  <strong>{user.fullName}</strong>
+                  <div>{user.email}</div>
+                  {user.phone && <div>{user.phone}</div>}
+                </td>
+                <td>
+                  <RoleBadge role={user.role} />
+                </td>
+                <td>
+                  <StatusBadge status={user.status} />
+                </td>
+                <td>{new Date(user.createdAt).toLocaleDateString('vi-VN')}</td>
+                <td>
+                  <AdminLink
+                    className="a-button a-button--secondary"
+                    to={adminPath('users/detail', user.id)}
+                    aria-label={`Xem chi tiết ${user.fullName}`}
+                  >
+                    Xem chi tiết
+                  </AdminLink>
+                </td>
+              </tr>
+            ))}
+          </>
+        </DataTable>
+        <div className="a-toolbar">
+          <Button disabled={current <= 1} onClick={() => setPage(current - 1)}>
+            Trước
+          </Button>
+          <span>
+            {current} / {pages}
+          </span>
+          <Button disabled={current >= pages} onClick={() => setPage(current + 1)}>
+            Sau
+          </Button>
+        </div>
+      </section>
+    </>
+  )
+}
 
-  return <>
-    <PageHeader title="Quản lý tài khoản" description="Tìm kiếm, lọc và kiểm tra quyền truy cập của từng tài khoản." actions={<Button tone="primary" icon="plusCircle" onClick={() => setCreating(true)}>Tạo tài khoản</Button>} />
-    <DemoNotice>Danh sách dưới đây là dữ liệu demo. Thao tác quan trọng không thay đổi dữ liệu server.</DemoNotice>
-    <AccountStats />
-    <section className="a-panel a-users-panel"><div className="a-tabs" role="tablist" aria-label="Nhóm tài khoản">{([['all', 'Tất cả'], ['customer', 'Khách hàng'], ['staff', 'Nhân viên']] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => changeFilter(() => setTab(value))}>{label}<span>{value === 'all' ? users.length : users.filter((user) => value === 'customer' ? user.role === 'CUSTOMER' : user.role !== 'CUSTOMER').length}</span></button>)}</div><div className="a-toolbar"><label className="a-search"><span className="a-sr-only">Tìm tài khoản</span><Icon name="search" size={17} /><input value={query} onChange={(event) => changeFilter(() => setQuery(event.target.value))} placeholder="Tìm theo tên hoặc email" /></label><select className="a-select" aria-label="Lọc theo vai trò" value={role} onChange={(event) => changeFilter(() => setRole(event.target.value as AdminRole | ''))}><option value="">Tất cả vai trò</option>{ADMIN_ROLES.map((item) => <option key={item} value={item}>{ROLE_LABELS[item]}</option>)}</select><select className="a-select" aria-label="Lọc theo trạng thái" value={status} onChange={(event) => changeFilter(() => setStatus(event.target.value as AccountStatus | ''))}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Hoạt động</option><option value="LOCKED">Đã khóa</option></select></div><DataTable labels={['Tài khoản', 'Vai trò', 'Trạng thái', 'Ngày tạo', '']} empty={!rows.length} emptyText="Thử đổi từ khóa hoặc bộ lọc tài khoản."><>{rows.map((user) => <tr key={user.id}><td><div className="a-person"><span className="a-avatar a-avatar--soft">{user.initials}</span><div><strong>{user.fullName}</strong><small>{user.email}</small></div></div></td><td><RoleBadge role={user.role} /></td><td><StatusBadge status={user.status} /></td><td>{date(user.createdAt)}</td><td><button type="button" className="a-row-action" onClick={() => setSelected(user)}>Xem chi tiết <Icon name="chevronRight" size={14} /></button></td></tr>)}</></DataTable><div className="a-pagination"><span>Hiển thị {rows.length} trong {filtered.length} tài khoản</span><div><Button tone="quiet" disabled={current === 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><Icon name="chevronLeft" size={15} />Trước</Button><span>Trang {current}/{totalPages}</span><Button tone="quiet" disabled={current === totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>Sau<Icon name="chevronRight" size={15} /></Button></div></div></section>
-    {selected && <UserDetail user={selected} onClose={() => setSelected(null)} />}
-    {creating && <CreateUserModal onClose={() => setCreating(false)} />}
-  </>
+function BackToAccounts() {
+  return (
+    <AdminLink className="a-button a-button--secondary" to={adminPath('users')}>
+      Về danh sách tài khoản
+    </AdminLink>
+  )
+}
+
+function AccountDetailPage({ account, confirming }: { account: AdminUser; confirming: boolean }) {
+  const { execute } = useAdminData()
+  const me = useAdminUser()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const self = account.id === me?.id
+  const locking = account.status === 'ACTIVE'
+  const action = locking ? 'Khóa tài khoản' : 'Mở khóa tài khoản'
+  const details = adminPath('users/detail', account.id)
+
+  const changeStatus = async () => {
+    if (busy || self) return
+    const currentUrl = window.location.href
+    setBusy(true)
+    setError('')
+    try {
+      await execute({ type: 'user.status', id: account.id, status: locking ? 'LOCKED' : 'ACTIVE' })
+      if (window.location.href === currentUrl) navigate(details, { replace: true })
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Không lưu được trạng thái.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={confirming && !self ? action : account.fullName}
+        description={confirming && !self ? account.fullName : account.email}
+        actions={<BackToAccounts />}
+      />
+      <SectionCard title="Thông tin tài khoản" icon="user">
+        <dl className="a-facts">
+          <div>
+            <dt>Email</dt>
+            <dd>{account.email}</dd>
+          </div>
+          <div>
+            <dt>Số điện thoại</dt>
+            <dd>{account.phone || 'Chưa cung cấp'}</dd>
+          </div>
+          <div>
+            <dt>Vai trò</dt>
+            <dd>
+              <RoleBadge role={account.role} />
+            </dd>
+          </div>
+          <div>
+            <dt>Trạng thái</dt>
+            <dd>
+              <StatusBadge status={account.status} />
+            </dd>
+          </div>
+          <div>
+            <dt>Ngày tạo</dt>
+            <dd>{new Date(account.createdAt).toLocaleDateString('vi-VN')}</dd>
+          </div>
+        </dl>
+      </SectionCard>
+      <SectionCard
+        title={confirming && !self ? 'Xác nhận thay đổi' : 'Quyền truy cập'}
+        icon="checkCircle"
+      >
+        <div className="a-form">
+          {self ? (
+            <p>Không thể tự khóa tài khoản của mình.</p>
+          ) : confirming ? (
+            <p>
+              {locking
+                ? 'Tài khoản sẽ không thể đăng nhập sau khi khóa.'
+                : 'Tài khoản có thể đăng nhập trở lại sau khi mở khóa.'}
+            </p>
+          ) : null}
+          {error && confirming && (
+            <p className="a-form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="a-page-actions a-task-actions">
+            {confirming && !self ? (
+              <>
+                {busy ? (
+                  <Button disabled>Hủy</Button>
+                ) : (
+                  <AdminLink className="a-button a-button--secondary" to={details}>
+                    Hủy
+                  </AdminLink>
+                )}
+                <Button
+                  tone={locking ? 'danger' : 'primary'}
+                  disabled={busy}
+                  onClick={changeStatus}
+                >
+                  {busy ? 'Đang lưu…' : 'Xác nhận'}
+                </Button>
+              </>
+            ) : (
+              <>
+                <AdminLink
+                  className="a-button a-button--secondary"
+                  to={adminPath('roles/assign', account.id)}
+                >
+                  Mở phân quyền
+                </AdminLink>
+                {!self && (
+                  <AdminLink
+                    className={`a-button a-button--${locking ? 'danger' : 'secondary'}`}
+                    to={adminPath('users/status', account.id)}
+                  >
+                    {action}
+                  </AdminLink>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </SectionCard>
+    </>
+  )
+}
+
+function CreateAccountPage({ onCreated }: { onCreated: (email: string) => void }) {
+  const { execute } = useAdminData()
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [formErrors, setFormErrors] = useState<FormErrors>({})
+  const [submitting, setSubmitting] = useState(false)
+  const changeForm = (key: keyof typeof EMPTY_FORM, value: string) => {
+    setForm((current) => ({ ...current, [key]: value }))
+    setFormErrors((current) => ({ ...current, [key]: undefined, form: undefined }))
+  }
+  const createUser = async (event: FormEvent) => {
+    event.preventDefault()
+    if (submitting) return
+    const errors = validate(form)
+    setFormErrors(errors)
+    if (Object.keys(errors).length || !form.role) return
+    const email = form.email.trim()
+    const currentUrl = window.location.href
+    setSubmitting(true)
+    try {
+      await execute({
+        type: 'user.create',
+        user: {
+          fullName: form.fullName.trim(),
+          email,
+          phone: normalizePhone(form.phone.trim()) || undefined,
+          role: form.role,
+          password: form.password,
+        },
+      })
+      onCreated(email)
+      if (window.location.href === currentUrl) navigate(adminPath('users'), { replace: true })
+    } catch (reason) {
+      setFormErrors(createError(reason))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Tạo tài khoản nhân viên"
+        description="Nhập thông tin đăng nhập và chọn vai trò cho nhân viên."
+        actions={<BackToAccounts />}
+      />
+      <SectionCard title="Thông tin đăng nhập" icon="user" className="a-task-card">
+        <form className="a-form" onSubmit={createUser} noValidate>
+          <Field label="Họ và tên" error={formErrors.fullName}>
+            <input
+              className="a-input"
+              value={form.fullName}
+              onChange={(event) => changeForm('fullName', event.target.value)}
+            />
+          </Field>
+          <Field label="Email" error={formErrors.email}>
+            <input
+              className="a-input"
+              type="email"
+              value={form.email}
+              onChange={(event) => changeForm('email', event.target.value)}
+            />
+          </Field>
+          <Field label="Số điện thoại" error={formErrors.phone}>
+            <input
+              className="a-input"
+              type="tel"
+              inputMode="tel"
+              value={form.phone}
+              onChange={(event) => changeForm('phone', event.target.value)}
+            />
+          </Field>
+          <Field label="Mật khẩu" error={formErrors.password}>
+            <input
+              className="a-input"
+              type="password"
+              autoComplete="new-password"
+              value={form.password}
+              onChange={(event) => changeForm('password', event.target.value)}
+            />
+          </Field>
+          <Field label="Vai trò" error={formErrors.role}>
+            <SelectMenu
+              block
+              value={form.role}
+              options={ADMIN_ROLES.map((item) => ({ value: item, label: ROLE_LABELS[item] }))}
+              buttonLabel="Vai trò"
+              listLabel="Vai trò"
+              onChange={(next) => changeForm('role', next)}
+            />
+          </Field>
+          {formErrors.form && (
+            <p className="a-form-error" role="alert">
+              {formErrors.form}
+            </p>
+          )}
+          <div className="a-page-actions a-task-actions">
+            <Button type="submit" tone="primary" disabled={submitting}>
+              {submitting ? 'Đang tạo…' : 'Tạo tài khoản'}
+            </Button>
+          </div>
+        </form>
+      </SectionCard>
+    </>
+  )
 }

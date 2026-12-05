@@ -11,7 +11,7 @@ export type DishTag = 'signature' | 'spicy' | 'sharing' | 'new'
 export type Allergen = 'shellfish' | 'fish' | 'gluten' | 'dairy' | 'egg' | 'soy'
 
 /** How the price is quoted: per portion, per kilogram (live seafood) or per drink. */
-export type PriceUnit = 'portion' | 'kg' | 'glass' | 'bottle'
+export type PriceUnit = 'portion' | 'glass' | 'bottle'
 
 /** Which list on the menu page a category belongs to. */
 export type MenuGroup = 'food' | 'drink'
@@ -30,7 +30,7 @@ export interface Dish {
   name: Localized
   description: Localized
   imageUrl?: string
-  /** VND. For `kg` dishes this is the price per kilogram before weighing. */
+  /** VND. */
   price: number
   unit: PriceUnit
   /** Guests one order is meant for, when relevant. */

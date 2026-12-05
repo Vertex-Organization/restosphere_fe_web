@@ -1,0 +1,480 @@
+/*
+  Manager redesign (v2). Loaded after manager.css and workspace.css and scoped to .m-v2,
+  so the other workspaces are untouched. One type scale, one spacing scale, flat surfaces.
+*/
+.m-v2 {
+  --m2-gap: 16px;
+  --m2-pad: 18px;
+  --m2-radius: 12px;
+  --m2-line: var(--k-border);
+  --m2-label: 12px;
+  --m2-body: 14px;
+}
+
+/* ---- Page rhythm ---- */
+.m-v2 .m-content {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--m2-gap);
+}
+.m-v2 .m-page-heading h1 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.m-v2 .m-page-heading p {
+  font-size: var(--m2-body);
+  color: var(--k-text-2);
+}
+
+/* ---- Panels: flat, one border, one radius ---- */
+.m-v2 .m-panel {
+  background: var(--k-surface);
+  border: 1px solid var(--m2-line);
+  border-radius: var(--m2-radius);
+  box-shadow: none;
+}
+.m-v2 .m-panel > header,
+.m-v2 .m-panel-head {
+  padding: 14px var(--m2-pad);
+  border-bottom: 1px solid var(--k-border-soft);
+}
+.m-v2 .m-panel h2 {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* ---- Tables: quiet header, roomy rows, no zebra ---- */
+.m-v2 .m-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--m2-body);
+}
+.m-v2 .m-table th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: var(--m2-label);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--k-text-2);
+  background: transparent;
+  border-bottom: 1px solid var(--m2-line);
+  white-space: nowrap;
+}
+.m-v2 .m-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--k-border-soft);
+  vertical-align: middle;
+}
+.m-v2 .m-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.m-v2 .m-table tbody tr:hover td {
+  background: var(--k-surface-alt);
+}
+.m-v2 .m-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Dashboard ---- */
+.m-dash {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m2-gap);
+}
+.m-dash-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--m2-gap);
+}
+.m-dash-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--m2-pad);
+  background: var(--k-surface);
+  border: 1px solid var(--m2-line);
+  border-radius: var(--m2-radius);
+  color: var(--k-text);
+  transition:
+    border-color 150ms,
+    transform 150ms;
+}
+.m-dash-stat:hover {
+  border-color: var(--k-primary-border);
+  transform: translateY(-2px);
+}
+.m-dash-stat:focus-visible {
+  outline: 3px solid var(--k-primary);
+  outline-offset: 3px;
+}
+.m-dash-stat-label {
+  font-size: var(--m2-label);
+  font-weight: 600;
+  color: var(--k-text-2);
+}
+.m-dash-stat-value {
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.m-dash-stat-note {
+  font-size: var(--m2-label);
+  color: var(--k-text-2);
+}
+
+.m-dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-areas:
+    'attention bookings'
+    'floors floors';
+  gap: var(--m2-gap);
+  align-items: start;
+}
+.m-dash-attention {
+  grid-area: attention;
+}
+.m-dash-bookings {
+  grid-area: bookings;
+}
+.m-dash-floors {
+  grid-area: floors;
+}
+
+/* "Cần xử lý": one list for every task that waits on the manager */
+.m-todo {
+  margin: 0;
+  padding: 4px 8px 8px;
+  list-style: none;
+}
+.m-todo-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  color: var(--k-text);
+}
+.m-todo-row:hover {
+  background: var(--k-surface-alt);
+}
+.m-todo-kind {
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--k-info-soft);
+  color: var(--k-info);
+}
+.m-todo-row.is-danger .m-todo-kind {
+  background: var(--k-danger-soft);
+  color: var(--k-danger-text);
+}
+.m-todo-row.is-warning .m-todo-kind {
+  background: var(--k-warning-soft);
+  color: var(--k-warning-text);
+}
+.m-todo-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.m-todo-main strong {
+  font-size: var(--m2-body);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-todo-main small {
+  font-size: var(--m2-label);
+  color: var(--k-text-2);
+}
+.m-todo-empty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--k-success);
+}
+.m-todo-empty strong {
+  color: var(--k-text);
+}
+.m-todo-empty p {
+  margin: 0;
+  font-size: var(--m2-label);
+  color: var(--k-text-2);
+}
+.m-todo-more {
+  display: inline-flex;
+  margin: 0 var(--m2-pad) 14px;
+}
+
+/* "Tình trạng bàn": one bar per area, occupied tables as chips */
+.m-floors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+  padding: var(--m2-pad);
+}
+.m-floor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.m-floor-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--m2-body);
+}
+.m-floor-head span {
+  font-size: var(--m2-label);
+  color: var(--k-text-2);
+}
+.m-floor-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--k-sunken);
+  overflow: hidden;
+}
+.m-floor-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--k-primary);
+}
+.m-floor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.m-floor-chips small {
+  font-size: var(--m2-label);
+  color: var(--k-text-2);
+}
+.m-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--k-primary-border);
+  border-radius: 999px;
+  background: var(--k-primary-soft);
+  color: var(--k-primary);
+  font-size: var(--m2-label);
+  font-weight: 600;
+}
+.m-chip:hover {
+  background: var(--k-primary);
+  color: #fff;
+}
+
+@media (max-width: 1100px) {
+  .m-dash-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .m-dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'attention' 'bookings' 'floors';
+  }
+}
+@media (max-width: 560px) {
+  .m-dash-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .m-todo-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .m-todo-kind {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-dash-stat {
+    transition: none;
+  }
+  .m-dash-stat:hover {
+    transform: none;
+  }
+}
+
+/* ---- Chờ duyệt ---- */
+.m-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--m2-line);
+}
+.m-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--k-text-2);
+  font: inherit;
+  font-size: var(--m2-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+.m-tab:hover {
+  color: var(--k-text);
+}
+.m-tab.is-active {
+  color: var(--k-primary);
+  border-bottom-color: var(--k-primary);
+}
+.m-tab-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--k-danger-soft);
+  color: var(--k-danger-text);
+  font-size: 12px;
+  text-align: center;
+}
+.m-approvals {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.m-approvals-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.m-approvals-empty {
+  margin: 0;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--k-text-2);
+  background: var(--k-surface);
+  border: 1px dashed var(--m2-line);
+  border-radius: var(--m2-radius);
+}
+.m-approval-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.m-approval {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px var(--m2-pad);
+  background: var(--k-surface);
+  border: 1px solid var(--m2-line);
+  border-radius: var(--m2-radius);
+}
+.m-approval.is-done {
+  background: var(--k-surface-alt);
+}
+.m-approval-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.m-approval-main p {
+  margin: 0;
+  font-size: var(--m2-body);
+}
+.m-approval-main small {
+  font-size: var(--m2-label);
+  color: var(--k-text-2);
+}
+.m-approval-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+@media (max-width: 560px) {
+  .m-approval {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.m-danger-zone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--k-border-soft);
+}
+.m-danger-zone small {
+  color: var(--k-text-2);
+  font-size: var(--m2-label);
+}
+
+/* ---- Summary strip: numbers in one quiet row, no icons ---- */
+.m-v2 .m-workspace-summary {
+  background: var(--k-surface);
+  border: 1px solid var(--m2-line);
+  border-radius: var(--m2-radius);
+  box-shadow: none;
+}
+.m-v2 .m-workspace-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0;
+  margin: 0;
+}
+.m-v2 .m-summary-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px var(--m2-pad);
+  border: 0;
+  border-right: 1px solid var(--k-border-soft);
+}
+.m-v2 .m-summary-stat:last-child {
+  border-right: 0;
+}
+.m-v2 .m-summary-icon {
+  display: none;
+}
+.m-v2 .m-summary-stat dt {
+  font-size: var(--m2-label);
+  font-weight: 600;
+  color: var(--k-text-2);
+}
+.m-v2 .m-summary-stat dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Menu rows: one-line description, actions never clipped ---- */
+.m-v2 .m-dish small {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 320px;
+}
+.m-v2 .m-row-actions {
+  display: flex;
+  gap: 12px;
+  white-space: nowrap;
+}

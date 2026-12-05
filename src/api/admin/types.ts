@@ -1,12 +1,20 @@
-export const ADMIN_ROLES = ['CUSTOMER', 'RECEPTIONIST', 'WAITER', 'KITCHEN', 'CASHIER', 'MANAGER', 'ADMIN'] as const
+export const ADMIN_ROLES = [
+  'RECEPTIONIST',
+  'WAITER',
+  'KITCHEN',
+  'CASHIER',
+  'MANAGER',
+  'ADMIN',
+] as const
 
-export type AdminRole = typeof ADMIN_ROLES[number]
+export type AdminRole = (typeof ADMIN_ROLES)[number]
 export type AccountStatus = 'ACTIVE' | 'LOCKED'
 
 export interface AdminUser {
   id: string
   fullName: string
   email: string
+  phone?: string | null
   role: AdminRole
   status: AccountStatus
   createdAt: string
@@ -32,17 +40,48 @@ export interface AdminSettings {
   tableHoldMinutes: number
   noShowMinutes: number
   bufferMinutes: number
-  billing: { serviceChargePercent: number; vatPercent: number; bankAccount: string }
+  /** Guests and staff can book up to the end of today + this many days (restaurant timezone). */
+  bookingWindowDays: number
+  billing: {
+    serviceChargePercent: number
+    vatPercent: number
+    bankAccount: string
+    /** 6-digit napas BIN of the bank; with the account number it builds the static VietQR. */
+    bankBin?: string
+    bankName?: string
+    bankAccountName?: string
+  }
   timezone: string
   currency: string
   emailNotifications: boolean
+}
+
+export interface ReservationRules {
+  bookingWindowDays: number
+  depositRatePercent: number
+  groupGuestThreshold: number
+  groupDepositAmount: number
+}
+
+/** Inclusive date range (yyyy-MM-dd, restaurant timezone) on which no booking may start. */
+export interface ClosedDay {
+  id: string
+  startDate: string
+  endDate: string
+  reason: string
 }
 
 export interface AuditLog {
   id: string
   at: string
   actor: string
-  action: 'ROLE_CHANGED' | 'ACCOUNT_LOCKED' | 'ACCOUNT_UNLOCKED' | 'RESTAURANT_UPDATED'
+  action:
+    | 'ROLE_CHANGED'
+    | 'ACCOUNT_LOCKED'
+    | 'ACCOUNT_UNLOCKED'
+    | 'RESTAURANT_UPDATED'
+    | 'SETTINGS_UPDATED'
+    | 'USER_CREATED'
   target: string
   result: 'SUCCESS' | 'FAILED'
 }
@@ -51,9 +90,36 @@ export interface AdminData {
   users: AdminUser[]
   restaurant: RestaurantProfile
   settings: AdminSettings
+  reservationRules: ReservationRules
+  closedDays: ClosedDay[]
   auditLogs: AuditLog[]
+}
+
+export interface AuditLogFilters {
+  action?: AuditLog['action']
+  actor?: string
+  from?: string
+  to?: string
+  limit?: number
 }
 
 export interface AdminService {
   load(signal?: AbortSignal): Promise<AdminData>
+  execute(command: AdminCommand): Promise<AdminData>
+  auditLogs(filters: AuditLogFilters, signal?: AbortSignal): Promise<AuditLog[]>
 }
+
+export type AdminCommand =
+  | { type: 'user.role'; id: string; role: AdminRole }
+  | { type: 'user.status'; id: string; status: AccountStatus }
+  | {
+      type: 'user.create'
+      user: { fullName: string; email: string; phone?: string; role: AdminRole; password: string }
+    }
+  | { type: 'restaurant.image.upload'; kind: 'logo' | 'cover'; contentType: string; data: string }
+  | { type: 'restaurant.image.remove'; kind: 'logo' | 'cover' }
+  | { type: 'restaurant.update'; restaurant: RestaurantProfile }
+  | { type: 'settings.update'; settings: AdminSettings }
+  | { type: 'reservationRules.update'; rules: ReservationRules }
+  | { type: 'closedDay.create'; closedDay: Omit<ClosedDay, 'id'> }
+  | { type: 'closedDay.delete'; id: string }

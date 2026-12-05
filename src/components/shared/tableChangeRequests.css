@@ -1,0 +1,71 @@
+.table-change-requests .c-tab[aria-pressed='true'] {
+  background: var(--k-surface);
+  color: var(--k-text);
+  box-shadow: 0 0 0 1px var(--k-border);
+}
+
+.table-change-requests .c-tab[aria-pressed='true'] .c-tab-count {
+  background: var(--k-primary);
+  color: #fff;
+}
+
+.table-change-list,
+.table-change-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.table-change-list:not(:empty) {
+  margin-top: 8px;
+}
+
+.table-change-card {
+  padding: 12px;
+  border: 1px solid var(--k-border);
+  border-radius: 8px;
+  background: var(--k-surface);
+  overflow-wrap: anywhere;
+}
+
+.table-change-card p,
+.table-change-items {
+  margin: 0;
+}
+
+.table-change-header,
+.table-change-title,
+.table-change-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.table-change-header {
+  justify-content: space-between;
+}
+
+.table-change-meta,
+.table-change-items {
+  color: var(--k-text-2);
+  font-size: 13px;
+}
+
+.table-change-meta time {
+  white-space: nowrap;
+}
+
+.table-change-items {
+  padding-inline-start: 20px;
+}
+
+.table-change-reason {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.table-change-actions {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}

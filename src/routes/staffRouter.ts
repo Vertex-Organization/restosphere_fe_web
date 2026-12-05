@@ -2,7 +2,7 @@
 // works in its own workspace under /staff. Pure functions only (no React), so
 // the module routers, mock data and Node tests can all import it.
 
-export type StaffRole = 'ADMIN' | 'MANAGER' | 'CASHIER' | 'KITCHEN' | 'WAITER'
+export type StaffRole = 'ADMIN' | 'MANAGER' | 'CASHIER' | 'KITCHEN' | 'WAITER' | 'RECEPTIONIST'
 
 export const STAFF_BASE = '/staff'
 
@@ -28,6 +28,7 @@ export const STAFF_ROLE_LABEL: Record<StaffRole, string> = {
   CASHIER: 'Thu ngân',
   KITCHEN: 'Bếp',
   WAITER: 'Phục vụ',
+  RECEPTIONIST: 'Lễ tân',
 }
 
 const pathOf = (url: string) => url.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/'
@@ -50,7 +51,11 @@ export function homePathFor(role: StaffRole): string | null {
 
 /** The workspace a staff URL belongs to, if any. */
 export function workspaceOf(url: string): WorkspaceRole | null {
-  return (Object.keys(WORKSPACES) as WorkspaceRole[]).find((role) => isUnder(url, WORKSPACES[role].base)) ?? null
+  return (
+    (Object.keys(WORKSPACES) as WorkspaceRole[]).find((role) =>
+      isUnder(url, WORKSPACES[role].base),
+    ) ?? null
+  )
 }
 
 /** Where to go after signing in: the requested page when it is in this role's

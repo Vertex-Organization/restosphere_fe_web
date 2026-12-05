@@ -1,9 +1,14 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { CashierDataProvider } from '../../../hooks/billing/CashierDataProvider'
 import { useStaffGate } from '../../../hooks/staff/useStaffGate'
 import { useCashierUser } from '../../../hooks/billing/useCashierAuth'
 import { CashierLayout } from '../../../layouts/CashierLayout'
-import { cashierPaths, matchCashierRoute, useCashierUrl, type CashierRoute } from '../../../routes/cashierRouter'
+import {
+  cashierPaths,
+  matchCashierRoute,
+  useCashierUrl,
+  type CashierRoute,
+} from '../../../routes/cashierRouter'
 import CashierBillPage from './CashierBillPage'
 import CashierNotificationsPage from './CashierNotificationsPage'
 import CashierPaymentPage from './CashierPaymentPage'
@@ -14,13 +19,12 @@ import CashierRequestsPage from './CashierRequestsPage'
 import CashierShiftPage from './CashierShiftPage'
 import CashierTransactionPage from './CashierTransactionPage'
 import CashierTransactionsPage from './CashierTransactionsPage'
+import CashierDepositsPage from './CashierDepositsPage'
+import CashierDepositReceiptPage from './CashierDepositReceiptPage'
 // Shared staff design tokens and primitives (scoped under .kds / k-*), then cashier-specific styles.
 import '../../../components/kitchen/kitchen.css'
 import '../kitchen/kitchenPages.css'
 import '../../../components/billing/billing.css'
-
-// Development-only simulator of the other roles; removed from production builds.
-const CashierDevPage = import.meta.env.DEV ? lazy(() => import('./CashierDevPage')) : null
 
 const TITLES: Record<CashierRoute['name'], string> = {
   pos: 'Quầy thu ngân',
@@ -28,6 +32,8 @@ const TITLES: Record<CashierRoute['name'], string> = {
   payment: 'Thanh toán',
   transactions: 'Lịch sử giao dịch',
   transaction: 'Chi tiết giao dịch',
+  deposits: 'Cọc chờ thu',
+  'deposit-receipt': 'Biên nhận cọc',
   receipt: 'Hóa đơn in',
   requests: 'Yêu cầu xử lý',
   shift: 'Ca thu ngân',
@@ -39,24 +45,40 @@ const TITLES: Record<CashierRoute['name'], string> = {
 
 function page(route: CashierRoute, params: URLSearchParams): ReactNode {
   switch (route.name) {
-    case 'pos': return <CashierPosPage selectedId={params.get('bill') ?? ''} />
-    case 'bill': return <CashierBillPage key={route.id} id={route.id} />
-    case 'payment': return <CashierPaymentPage key={route.billId} billId={route.billId} />
-    case 'transactions': return <CashierTransactionsPage />
-    case 'transaction': return <CashierTransactionPage key={route.id} id={route.id} />
-    case 'receipt': return <CashierReceiptPage key={route.id} billId={route.id} />
-    case 'requests': return <CashierRequestsPage selectedId={params.get('id') ?? ''} />
-    case 'shift': return <CashierShiftPage />
-    case 'notifications': return <CashierNotificationsPage selectedId={params.get('id') ?? ''} />
-    case 'profile': return <CashierProfilePage />
-    case 'dev': return CashierDevPage ? <Suspense fallback={null}><CashierDevPage /></Suspense> : null
-    default: return (
-      <div className="k-state">
-        <p className="k-state-title">Không tìm thấy trang</p>
-        <p>Đường dẫn này không thuộc khu vực Thu ngân.</p>
-        <a className="k-btn k-btn--primary" href={cashierPaths.pos}>Về quầy thu ngân</a>
-      </div>
-    )
+    case 'pos':
+      return <CashierPosPage selectedId={params.get('bill') ?? ''} />
+    case 'bill':
+      return <CashierBillPage key={route.id} id={route.id} />
+    case 'payment':
+      return <CashierPaymentPage key={route.billId} billId={route.billId} />
+    case 'transactions':
+      return <CashierTransactionsPage />
+    case 'transaction':
+      return <CashierTransactionPage key={route.id} id={route.id} />
+    case 'receipt':
+      return <CashierReceiptPage key={route.id} billId={route.id} />
+    case 'deposits':
+      return <CashierDepositsPage />
+    case 'deposit-receipt':
+      return <CashierDepositReceiptPage key={route.id} paymentId={route.id} />
+    case 'requests':
+      return <CashierRequestsPage selectedId={params.get('id') ?? ''} />
+    case 'shift':
+      return <CashierShiftPage />
+    case 'notifications':
+      return <CashierNotificationsPage />
+    case 'profile':
+      return <CashierProfilePage />
+    default:
+      return (
+        <div className="k-state">
+          <p className="k-state-title">Không tìm thấy trang</p>
+          <p>Đường dẫn này không thuộc khu vực Thu ngân.</p>
+          <a className="k-btn k-btn--primary" href={cashierPaths.pos}>
+            Về quầy thu ngân
+          </a>
+        </div>
+      )
   }
 }
 
@@ -78,7 +100,11 @@ export default function CashierApp() {
   if (blocked || !user) return blocked
 
   // Two-pane screens manage their own scroll areas and fill the viewport.
-  const fill = route.name === 'pos' || route.name === 'transactions' || route.name === 'requests' || route.name === 'notifications'
+  const fill =
+    route.name === 'pos' ||
+    route.name === 'transactions' ||
+    route.name === 'requests' ||
+    route.name === 'notifications'
   return (
     <CashierDataProvider key={user.id} user={user}>
       <CashierLayout route={route} title={TITLES[route.name]} fill={fill}>

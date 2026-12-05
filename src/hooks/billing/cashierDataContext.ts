@@ -1,5 +1,12 @@
 import { createContext, useContext } from 'react'
-import type { CashierCommand, CashierData, CashierStaff, CommandResult } from '../../api/billing/types'
+import type { NotifyMode } from '../../api/kitchen/alerts'
+import type { KitchenSound } from '../../components/kitchen/notifySound'
+import type {
+  CashierCommand,
+  CashierData,
+  CashierStaff,
+  CommandResult,
+} from '../../api/billing/types'
 
 export interface Feedback {
   id: number
@@ -18,10 +25,19 @@ export interface CashierDataValue {
   loadError: string | null
   refresh: () => Promise<void>
   /** Runs a command once per key at a time. A second call with a busy key is ignored. */
-  run: (command: CashierCommand, keys: string[], options?: { quiet?: boolean }) => Promise<RunResult | null>
+  run: (
+    command: CashierCommand,
+    keys: string[],
+    options?: { quiet?: boolean },
+  ) => Promise<RunResult | null>
   isPending: (key: string) => boolean
   feedback: Feedback | null
   dismissFeedback: () => void
+  notifyMode: NotifyMode
+  setNotifyMode: (mode: NotifyMode) => void
+  notifyVolume: number
+  setNotifyVolume: (volume: number) => void
+  previewSound: (sound: KitchenSound) => void
 }
 
 export const CashierDataContext = createContext<CashierDataValue | null>(null)

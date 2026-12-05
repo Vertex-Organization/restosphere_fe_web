@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { ITEM_STATUS_LABEL } from '../../../api/kitchen/labels'
-import { shortName, staffName } from '../../../api/kitchen/rules'
+import { HISTORY_PAGE_SIZE, takePage } from '../../../api/kitchen/paging'
+import { staffName } from '../../../api/kitchen/rules'
 import type { KitchenOrder, KitchenOrderItem, SentItemStatus } from '../../../api/kitchen/types'
-import { DishPhoto } from '../../../components/kitchen/DishPhoto'
 import { formatDate, formatTime, localDayKey, searchable } from '../../../components/kitchen/format'
+import { DayField } from '../../../components/kitchen/DayField'
 import { Icon } from '../../../components/kitchen/Icon'
+import { SelectMenu } from '../../../components/kitchen/SelectMenu'
 import { KitchenLink } from '../../../components/kitchen/KitchenLink'
 import { KitchenStatusBadge } from '../../../components/kitchen/KitchenStatusBadge'
 import { useKitchenSnapshot } from '../../../hooks/kitchen/kitchenDataContext'
@@ -12,7 +14,16 @@ import { useNow } from '../../../hooks/kitchen/useNow'
 import { kitchenPaths } from '../../../routes/kitchenRouter'
 
 type StatusFilter = 'ALL' | SentItemStatus
-const STATUS_OPTIONS: StatusFilter[] = ['ALL', 'SUBMITTED', 'PREPARING', 'READY', 'SERVED', 'REJECTED', 'CANCELLED', 'VOIDED']
+const STATUS_OPTIONS: StatusFilter[] = [
+  'ALL',
+  'SUBMITTED',
+  'PREPARING',
+  'READY',
+  'SERVED',
+  'REJECTED',
+  'CANCELLED',
+  'VOIDED',
+]
 
 interface Row {
   item: KitchenOrderItem
@@ -26,9 +37,13 @@ export default function KitchenHistoryPage() {
   const [query, setQuery] = useState('')
   const [day, setDay] = useState(today)
   const [status, setStatus] = useState<StatusFilter>('ALL')
+  const [limit, setLimit] = useState(HISTORY_PAGE_SIZE)
+  const reset = (fn: () => void) => {
+    fn()
+    setLimit(HISTORY_PAGE_SIZE)
+  }
 
   const orders = new Map(data.orders.map((o) => [o.id, o]))
-  const menus = new Map(data.menuItems.map((m) => [m.id, m]))
   const needle = searchable(query.trim())
   const rows: Row[] = data.items
     .map((item) => ({ item, order: orders.get(item.orderId)! }))
@@ -36,74 +51,142 @@ export default function KitchenHistoryPage() {
       if (day && localDayKey(item.submittedAt) !== day) return false
       if (status !== 'ALL' && item.status !== status) return false
       if (!needle) return true
-      return searchable(`${order.code} ${order.tableCode} ${item.name} ${item.note}`).includes(needle)
+      return searchable(
+        `Lượt ${order.sequence} ${order.tableCode} ${item.name} ${item.note}`,
+      ).includes(needle)
     })
-    .sort((a, b) => b.item.submittedAt.localeCompare(a.item.submittedAt) || a.item.id.localeCompare(b.item.id, undefined, { numeric: true }))
+    .sort(
+      (a, b) =>
+        b.item.submittedAt.localeCompare(a.item.submittedAt) ||
+        a.item.id.localeCompare(b.item.id, undefined, { numeric: true }),
+    )
 
+  const page = takePage(rows, limit)
   const filtered = query || day !== today || status !== 'ALL'
-  const time = (iso?: string) => (iso ? (day ? formatTime(iso) : `${formatDate(iso).slice(0, 5)} ${formatTime(iso)}`) : '—')
-  const cook = (id?: string) => (id ? shortName(staffName(data, id)) : '—')
+  const time = (iso?: string) =>
+    iso ? (
+      day ? (
+        formatTime(iso)
+      ) : (
+        `${formatDate(iso).slice(0, 5)} ${formatTime(iso)}`
+      )
+    ) : (
+      <span className="k-dash">—</span>
+    )
+  const cook = (id?: string) => (id ? staffName(data, id) : <span className="k-dash">—</span>)
+  const finishedAt = (item: KitchenOrderItem) =>
+    item.status === 'REJECTED' ? item.rejectedAt : item.readyAt
+  const doneBy = (item: KitchenOrderItem) =>
+    item.status === 'REJECTED' ? item.rejectedBy : (item.readyBy ?? item.startedBy)
 
   return (
-    <div className="k-history">
+    <div className="k-history k-history--sized">
       <div className="k-toolbar" role="search">
         <label className="k-search">
           <Icon name="search" size={15} />
           <span className="k-visually-hidden">Tìm kiếm</span>
-          <input className="k-input" type="search" placeholder="Mã phiếu, bàn, tên món…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input
+            className="k-input"
+            type="search"
+            placeholder="Lượt gọi, bàn, tên món…"
+            value={query}
+            onChange={(e) => reset(() => setQuery(e.target.value))}
+          />
         </label>
-        <label className="k-inline-field">
-          <span className="k-label">Ngày</span>
-          <input className="k-input" type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} />
-        </label>
-        <label className="k-inline-field">
+        <DayField value={day} now={now} onChange={(value) => reset(() => setDay(value))} />
+        <div className="k-inline-field">
           <span className="k-label">Trạng thái</span>
-          <select className="k-select" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
-            {STATUS_OPTIONS.map((value) => <option key={value} value={value}>{value === 'ALL' ? 'Tất cả' : ITEM_STATUS_LABEL[value]}</option>)}
-          </select>
-        </label>
+          <SelectMenu
+            value={status}
+            onChange={(value) => reset(() => setStatus(value))}
+            buttonLabel="Trạng thái"
+            listLabel="Trạng thái"
+            options={STATUS_OPTIONS.map((value) => ({
+              value,
+              label: value === 'ALL' ? 'Tất cả' : ITEM_STATUS_LABEL[value],
+            }))}
+          />
+        </div>
         {filtered && (
-          <button type="button" className="k-btn k-btn--ghost" onClick={() => { setQuery(''); setDay(today); setStatus('ALL') }}>
+          <button
+            type="button"
+            className="k-btn k-btn--ghost"
+            onClick={() =>
+              reset(() => {
+                setQuery('')
+                setDay(today)
+                setStatus('ALL')
+              })
+            }
+          >
             Xóa bộ lọc
           </button>
         )}
-        <span className="k-toolbar-count">{rows.length} món{day ? '' : ' · mọi ngày'}</span>
       </div>
 
       <div className="k-table-wrap k-table-wrap--fill">
         <table className="k-table">
           <thead>
             <tr>
-              <th>Mã phiếu</th><th>Bàn</th><th>Món</th><th className="k-num">SL</th>
-              <th>Gửi</th><th>Bắt đầu</th><th>Hoàn thành</th><th>Người làm</th><th>Trạng thái</th>
+              <th>Lượt gọi</th>
+              <th>Bàn</th>
+              <th>Món</th>
+              <th className="k-num">SL</th>
+              <th className="k-center">Gửi</th>
+              <th className="k-center">Bắt đầu</th>
+              <th className="k-center">Hoàn thành</th>
+              <th className="k-history-worker">Người làm</th>
+              <th className="k-center">Trạng thái</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ item, order }) => (
+            {page.items.map(({ item, order }) => (
               <tr key={item.id}>
-                <td><KitchenLink className="k-link k-mono" to={kitchenPaths.ticket(order.id)}>#{order.code}</KitchenLink></td>
+                <td>
+                  <KitchenLink className="k-link k-mono" to={kitchenPaths.ticket(order.id)}>
+                    Lượt {order.sequence}
+                  </KitchenLink>
+                </td>
                 <td className="k-strong">{order.tableCode}</td>
                 <td>
-                  <div className="k-cell-dish">
-                    <DishPhoto menu={menus.get(item.menuItemId)} size="sm" />
-                    <span>
-                      <span className="k-history-name">{item.name}</span>
-                      {item.note && <span className="k-history-note"> · {item.note}</span>}
-                    </span>
-                  </div>
+                  <span
+                    className="k-history-dish"
+                    title={item.note ? `${item.name} · ${item.note}` : item.name}
+                  >
+                    <span className="k-history-name">{item.name}</span>
+                    {item.note && <span className="k-history-note"> · {item.note}</span>}
+                  </span>
                 </td>
                 <td className="k-num k-strong">{item.quantity}</td>
-                <td className="k-mono">{time(item.submittedAt)}</td>
-                <td className="k-mono">{time(item.startedAt)}</td>
-                <td className="k-mono">{time(item.readyAt)}</td>
-                <td>{cook(item.readyBy ?? item.startedBy)}</td>
-                <td><KitchenStatusBadge status={item.status} /></td>
+                <td className="k-mono k-center">{time(item.submittedAt)}</td>
+                <td className="k-mono k-center">{time(item.startedAt)}</td>
+                <td className="k-mono k-center">{time(finishedAt(item))}</td>
+                <td className="k-nowrap k-history-worker">{cook(doneBy(item))}</td>
+                <td className="k-center">
+                  <KitchenStatusBadge status={item.status} />
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
         {!rows.length && <p className="k-empty">Không có món nào khớp bộ lọc.</p>}
       </div>
+      {rows.length > 0 && (
+        <div className="k-history-foot">
+          <span className="k-muted">
+            Đang hiện {page.shown} / {page.total} món
+          </span>
+          {page.hasMore && (
+            <button
+              type="button"
+              className="k-btn"
+              onClick={() => setLimit((value) => value + HISTORY_PAGE_SIZE)}
+            >
+              Xem thêm
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

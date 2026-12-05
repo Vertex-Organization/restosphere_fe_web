@@ -1,30 +1,123 @@
-import { WorkspaceSummary } from '../../components/manager/WorkspaceSummary'
-import { useState } from 'react'
-import type { Approval } from '../../api/manager/types'
-import { dateLabel, money, time } from '../../api/manager/dates'
+import { ApiError } from '../../api/client'
+import { decide, describeTableChange, validateDecision } from '../../api/tableChanges'
+import { validateItemCancelDecision } from '../../api/manager/itemCancels'
 import { employeeName } from '../../api/manager/selectors'
-import { useManagerUser } from '../../api/manager/auth'
+import { ManagerError } from '../../api/manager/rules'
+import { FormPage, Link, PageHeading } from '../../components/manager/ui'
+import { ItemCancelRequests } from '../../components/manager/ItemCancelRequests'
+import { TableChangeRequests } from '../../components/shared/TableChangeRequests'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
-import { managerPath } from '../../routes/managerRouter'
-import { Button, DataTable, DetailDialog, Facts, Filter, FormDialog, Link, PageHeading, Panel, RowAction, Search, Status } from '../../components/manager/ui'
-import { APPROVAL_TYPE, matchesSearch, statusOptions } from '../../api/manager/labels'
+import { managerActionPath } from '../../routes/managerActions'
+import { managerPath, navigate, useManagerUrl } from '../../routes/managerRouter'
 
-function target(a: Approval) {
-  if (a.targetType === 'RESERVATION') return <Link className="m-text-link" to={managerPath('reservations', a.targetId)}>{a.targetId}</Link>
-  if (a.targetType === 'MENU_ITEM') return <Link className="m-text-link" to={managerPath('menu', a.targetId)}>{a.targetId}</Link>
-  if (a.targetType === 'ORDER_ITEM') return <Link className="m-text-link" to={managerPath('orders')}>{a.targetId}</Link>
-  return <span className="m-code">{a.targetType === 'PAYMENT' ? `Giao dịch ${a.paymentId} · Hóa đơn ${a.billId}` : `Hóa đơn ${a.billId}`}</span>
-}
+type Tab = 'items' | 'tables'
 
-export default function ApprovalsPage({ selectedId }: { selectedId: string }) {
-  const { data: d, execute } = useManagerData(); const user = useManagerUser()!
-  const [query, setQuery] = useState(''); const [status, setStatus] = useState(''); const [type, setType] = useState(''); const [selected, setSelected] = useState(selectedId); const [deciding, setDeciding] = useState(false)
-  if (!d) return null
-  const rows = d.approvals.filter(a => matchesSearch(query, a.id, a.code, a.targetId, employeeName(d, a.requestedBy)) && (!status || a.status === status) && (!type || a.type === type))
-  const a = d.approvals.find(a => a.id === selected)
-  const pending = d.approvals.filter(a => a.status === 'PENDING').length
-  return <><PageHeading title="Phê duyệt" description={`${pending} yêu cầu đang chờ xử lý · Hạn mức được cấp: ${money(user.approvalLimit)}`} /><WorkspaceSummary page="approvals" /><Panel title="Yêu cầu nghiệp vụ" aside={<span className="m-count">{pending} chờ duyệt</span>}><div className="m-toolbar"><Search value={query} onChange={setQuery} placeholder="Tìm mã yêu cầu, đơn, người gửi…" /><Filter label="Loại yêu cầu" value={type} onChange={setType} options={[{ value: '', label: 'Tất cả loại yêu cầu' }, ...Object.entries(APPROVAL_TYPE).map(([value, label]) => ({ value, label }))]} /><Filter label="Trạng thái phê duyệt" value={status} onChange={setStatus} options={statusOptions(['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'])} /></div><DataTable headers={['Yêu cầu', 'Người gửi', 'Liên quan', 'Giá trị ảnh hưởng', 'Thời gian', 'Trạng thái', '']} empty={!rows.length} count={rows.length}>{rows.map(a => <tr key={a.id} className={a.status === 'PENDING' ? 'm-request-pending' : undefined}><td><strong>{APPROVAL_TYPE[a.type]}</strong><small>{a.id}</small><span className="m-request-reason" title={a.reason}>{a.reason}</span></td><td>{employeeName(d, a.requestedBy)}</td><td className="m-code">{a.targetId}</td><td className="m-num m-request-amount">{a.amount ? money(a.amount) : '—'}{a.amount > user.approvalLimit && <small className="m-danger">Vượt hạn mức</small>}</td><td>{time(a.requestedAt)}<small>{dateLabel(a.requestedAt)}</small></td><td><Status value={a.status} /></td><td><RowAction onClick={() => setSelected(a.id)} /></td></tr>)}</DataTable></Panel>
-    {a && !deciding && <DetailDialog title={`${a.id} · ${APPROVAL_TYPE[a.type]}`} subtitle={`Gửi bởi ${employeeName(d, a.requestedBy)}`} entityId={a.id} onClose={() => setSelected('')} actions={a.status === 'PENDING' && a.requestedBy !== user.id && user.permissions.includes('approvals.decide') ? <Button primary onClick={() => setDeciding(true)}>Xử lý yêu cầu</Button> : undefined}><Facts items={[["Đối tượng", target(a)], ['Giá trị ảnh hưởng', a.amount ? money(a.amount) : 'Không có'], ['Trạng thái', <Status value={a.status} />], ['Thời gian gửi', `${dateLabel(a.requestedAt)} · ${time(a.requestedAt)}`]]} /><div className="m-detail-block"><h3>Lý do yêu cầu</h3><p>{a.reason}</p></div>{a.amount > user.approvalLimit && <p className="m-note m-danger">Yêu cầu vượt hạn mức. Chỉ có thể từ chối, hoặc chuyển cấp có thẩm quyền qua quy trình nội bộ.</p>}{a.decisionNote && <div className="m-note">{a.decisionNote}<small>{employeeName(d, a.decidedBy ?? '')} · {a.decidedAt && time(a.decidedAt)}</small></div>}<p className="m-footnote">Khi phê duyệt, hệ thống tự áp dụng và gửi kết quả về người gửi.</p></DetailDialog>}
-    {a && deciding && <FormDialog title={`Xử lý ${a.id}`} description={`${APPROVAL_TYPE[a.type]} · ${a.amount ? money(a.amount) : a.targetId}`} initial={{ decision: a.amount > user.approvalLimit ? 'REJECTED' : 'APPROVED', reason: '' }} fields={[{ key: 'decision', label: 'Quyết định', type: 'select', options: [...(a.amount <= user.approvalLimit ? [{ value: 'APPROVED', label: 'Phê duyệt yêu cầu' }] : []), { value: 'REJECTED', label: 'Từ chối yêu cầu' }] }, { key: 'reason', label: 'Lý do xử lý', type: 'textarea' }]} onClose={() => setDeciding(false)} onSubmit={v => execute({ type: 'approval.decide', id: a.id, approve: v.decision === 'APPROVED', reason: String(v.reason) })} submitLabel="Lưu quyết định" />}
-  </>
+export default function ApprovalsPage() {
+  const { data, error, refresh, execute } = useManagerData()
+  const { params } = useManagerUrl()
+  const tab: Tab = params.get('tab') === 'tables' ? 'tables' : 'items'
+  const action = params.get('action')
+  const id = params.get('id')
+  const home = managerPath('approvals')
+  const tableTab = `${home}?tab=tables`
+  if (action) {
+    const itemAction = action === 'approve-item' || action === 'reject-item'
+    const item = itemAction
+      ? data?.itemCancels.find((request) => request.id === id && request.status === 'PENDING')
+      : undefined
+    const table =
+      action === 'reject-table'
+        ? data?.tableChanges.find((request) => request.id === id && request.status === 'PENDING')
+        : undefined
+    const approve = action === 'approve-item'
+    const back = action === 'reject-table' ? tableTab : home
+    if (!item && !table)
+      return (
+        <PageHeading
+          title="Yêu cầu không còn chờ duyệt"
+          actions={
+            <Link className="k-btn" to={back}>
+              Về danh sách
+            </Link>
+          }
+        />
+      )
+
+    const title = item ? (approve ? 'Duyệt hủy món' : 'Từ chối hủy món') : 'Từ chối gộp/tách bàn'
+    return (
+      <FormPage
+        key={`${action}:${id}`}
+        title={title}
+        description={item?.targetLabel ?? (table && describeTableChange(table))}
+        initial={{ reason: '' }}
+        fields={[{ key: 'reason', label: 'Lý do', type: 'textarea', maxLength: item ? 1000 : 500 }]}
+        submitLabel={approve ? 'Duyệt hủy' : 'Từ chối'}
+        onClose={() => navigate(back, { replace: true })}
+        onSubmit={async ({ reason }) => {
+          const note = String(reason).trim()
+          const invalid = item ? validateItemCancelDecision(note) : validateDecision(false, note)
+          if (invalid) throw new ManagerError(invalid, 'reason')
+          try {
+            if (item)
+              await execute({ type: 'itemCancel.decide', id: item.id, approve, reason: note })
+            if (table) {
+              await decide(table.id, false, note)
+              await refresh()
+            }
+          } catch (error) {
+            throw error instanceof ApiError && error.detail ? new Error(error.detail) : error
+          }
+        }}
+      />
+    )
+  }
+  const countOf = (list: { status: string }[] | undefined) =>
+    list?.filter((r) => r.status === 'PENDING').length ?? 0
+  const tabs: { id: Tab; label: string; count: number }[] = [
+    { id: 'items', label: 'Hủy món', count: countOf(data?.itemCancels) },
+    { id: 'tables', label: 'Gộp/tách bàn', count: countOf(data?.tableChanges) },
+  ]
+  return (
+    <>
+      <PageHeading
+        title="Chờ duyệt"
+        description="Xem xét yêu cầu hủy món đang nấu hoặc đã xong, và yêu cầu gộp/tách bàn."
+      />
+      <div className="m-tabs" role="tablist" aria-label="Loại yêu cầu">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            className={`m-tab${tab === t.id ? ' is-active' : ''}`}
+            onClick={() => navigate(t.id === 'tables' ? tableTab : home, { replace: true })}
+          >
+            {t.label}
+            {t.count > 0 && <span className="m-tab-count">{t.count}</span>}
+          </button>
+        ))}
+      </div>
+      {tab === 'items' ? (
+        <ItemCancelRequests
+          requests={data?.itemCancels ?? []}
+          nameOf={(id) => (data && id ? employeeName(data, id) : 'Nhân viên')}
+          decisionPath={(id, approve) =>
+            managerActionPath('approvals', approve ? 'approve-item' : 'reject-item', id)
+          }
+        />
+      ) : (
+        <TableChangeRequests
+          requests={data?.tableChanges ?? []}
+          loading={!data && !error}
+          error={error}
+          rejectionPath={(id) => managerActionPath('approvals', 'reject-table', id)}
+          onDecide={async (id, approve, reason) => {
+            await decide(id, approve, reason)
+            await refresh()
+          }}
+        />
+      )}
+    </>
+  )
 }

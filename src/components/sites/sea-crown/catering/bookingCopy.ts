@@ -1,11 +1,8 @@
 import type { Dish, Localized } from '../../../../api/menu/types'
-import type { SeatingArea } from '../../../../api/reservations/types'
 import type { Language } from '../siteData'
 
-/** Pre-ordered dishes: dish id → portions (or kg for per-kg seafood). */
+/** Pre-ordered dishes: dish id → quantity. */
 export type Cart = Record<string, number>
-
-export const AREAS: SeatingArea[] = ['main', 'outdoor', 'private']
 
 export interface PartySet {
   id: string
@@ -18,71 +15,8 @@ export interface PartySet {
   items: Cart
 }
 
-export const PARTY_SETS: PartySet[] = [
-  {
-    id: 'family-feast',
-    imageUrl: '/sites/sea-crown/images/menu/seafood-platter.jpg',
-    badge: { vi: 'Bán chạy', en: 'Popular' },
-    name: { vi: 'Tiệc Sum Vầy Gia Đình', en: 'Family Gathering Feast' },
-    guestsLabel: { vi: '4 – 6 khách', en: '4 – 6 guests' },
-    guestRange: [4, 6],
-    description: {
-      vi: 'Gỏi hải sản khai vị, mâm hải sản tổng hợp, lẩu Thái chua cay và cơm chiên.',
-      en: 'Ceviche starter, signature seafood platter, Thai hotpot and seafood fried rice.',
-    },
-    items: {
-      'seafood-ceviche': 1,
-      'seafood-platter': 1,
-      'thai-pot': 1,
-      'seafood-rice': 2,
-      'peach-tea': 4,
-    },
-  },
-  {
-    id: 'royal-seafood',
-    imageUrl: '/sites/sea-crown/images/menu/king-crab.jpg',
-    badge: { vi: 'Thượng hạng', en: 'Signature' },
-    name: { vi: 'Tiệc Hải Sản Hoàng Gia', en: 'Royal Crown Banquet' },
-    guestsLabel: { vi: '8 – 10 khách', en: '8 – 10 guests' },
-    guestRange: [8, 10],
-    description: {
-      vi: 'Cua Hoàng Đế & Tôm Hùm Bông tươi sống cân tại bàn, cá chẽm nướng và mì xào.',
-      en: 'Live King Crab & Spiny Lobster weighed at your table, grilled sea bass and noodles.',
-    },
-    items: {
-      'king-crab': 2.5,
-      'lobster': 1.5,
-      'garlic-prawns': 2,
-      'grilled-fish': 1,
-      'noodles': 2,
-      'orange-juice': 8,
-    },
-  },
-  {
-    id: 'company-party',
-    imageUrl: '/sites/sea-crown/images/seafood-feast.jpg',
-    badge: { vi: 'Tiệc đoàn', en: 'Group Event' },
-    name: { vi: 'Tiệc Liên Hoan Công Ty', en: 'Company Celebration Set' },
-    guestsLabel: { vi: '12 – 16 khách', en: '12 – 16 guests' },
-    guestRange: [12, 16],
-    description: {
-      vi: 'Mâm hải sản lớn, cua Cà Mau hấp bia, mực nướng sa tế, bò lúc lắc, lẩu Thái và bia tươi.',
-      en: 'Seafood platters, beer-steamed mud crab, grilled squid, shaking beef, hotpots and beer.',
-    },
-    items: {
-      'seafood-platter': 2,
-      'steamed-crab': 3,
-      'grilled-squid': 3,
-      'beef': 2,
-      'thai-pot': 2,
-      'seafood-rice': 3,
-      'beer': 12,
-    },
-  },
-]
-
-/** Per-kg seafood is ordered in half kilograms, everything else per portion. */
-export const stepOf = (dish: Dish) => (dish.unit === 'kg' ? 0.5 : 1)
+// No party-set endpoint exists; individual dishes come from the server catalog.
+export const PARTY_SETS: PartySet[] = []
 
 export function cartTotal(cart: Cart, dishes: Dish[]) {
   return dishes.reduce((sum, dish) => sum + (cart[dish.id] ?? 0) * dish.price, 0)
@@ -94,8 +28,6 @@ export function cartCount(cart: Cart) {
 
 /**
  * Estimates how many people the current food dishes in the cart can serve.
- * For `kg` dishes, `serves` in mockData is defined for a standard ~2kg order,
- * so we scale proportionally by quantity / 2.
  */
 export function cartGuestCoverage(cart: Cart, dishes: Dish[]): [number, number] {
   let minTotal = 0
@@ -103,9 +35,8 @@ export function cartGuestCoverage(cart: Cart, dishes: Dish[]): [number, number] 
   for (const dish of dishes) {
     const qty = cart[dish.id]
     if (!qty || !dish.serves) continue
-    const factor = dish.unit === 'kg' ? qty / 2 : qty
-    minTotal += dish.serves[0] * factor
-    maxTotal += dish.serves[1] * factor
+    minTotal += dish.serves[0] * qty
+    maxTotal += dish.serves[1] * qty
   }
   // A typical party guest eats across ~2.5 shared dishes.
   return [Math.max(0, Math.round(minTotal / 2.2)), Math.max(0, Math.round(maxTotal / 2))]
@@ -117,22 +48,25 @@ export function isSetApplied(cart: Cart, setItems: Cart) {
 }
 
 const money = {
-  vi: new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }),
-  en: new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }),
+  vi: new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0,
+  }),
+  en: new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0,
+  }),
 }
 export const formatMoney = (value: number, language: Language) => money[language].format(value)
-
-/** "1,5 kg" for per-kg seafood, a plain count for everything else. */
-export function formatQuantity(dish: Dish, quantity: number, language: Language) {
-  const n = quantity.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-GB')
-  return dish.unit === 'kg' ? `${n} kg` : n
-}
 
 export const BOOKING_COPY = {
   vi: {
     eyebrow: 'Đặt món trước',
     menuTitle: 'Chọn món cho bàn tiệc',
-    menuIntro: 'Chọn nhanh gói thực đơn gợi ý hoặc tự chọn từng món để bếp chuẩn bị chu đáo trước khi bạn đến. Hải sản tính theo kg được đặt theo nửa ký và cân thực tế tại bàn.',
+    menuIntro:
+      'Chọn nhanh gói thực đơn gợi ý hoặc tự chọn từng món để bếp chuẩn bị chu đáo trước khi bạn đến.',
     setsEyebrow: 'Gợi ý nhanh theo quy mô bàn',
     setsTitle: 'Combo bàn tiệc gợi ý',
     setDishCount: (n: number) => `${n} món`,
@@ -163,33 +97,33 @@ export const BOOKING_COPY = {
 
     bookingEyebrow: 'Đặt bàn & Không gian',
     bookingTitle: 'Giữ bàn cho bữa tiệc của bạn',
-    bookingIntro: 'Chọn ngày giờ, số lượng khách và không gian ngồi yêu thích. Nhà hàng sẽ liên hệ xác nhận vị trí bàn cùng thực đơn đặt trước.',
-    bookingNote: 'Tiệc từ 20 khách hoặc phòng VIP riêng vui lòng đặt trước ít nhất 1 ngày.',
+    bookingIntro:
+      'Chọn ngày giờ, số lượng khách và không gian ngồi yêu thích. Nhà hàng sẽ liên hệ xác nhận vị trí bàn cùng thực đơn đặt trước.',
+    bookingNote: 'Đoàn từ 20 khách hoặc phòng VIP riêng vui lòng đặt trước ít nhất 24 giờ.',
+    largeGroupNotice: (guests: number, hours: number) =>
+      `Đoàn từ ${guests} khách cần đặt trước ít nhất ${hours} giờ, vui lòng chọn ngày khác.`,
     date: 'Ngày dùng tiệc',
     time: 'Khung giờ đến',
-    lunchSession: 'Ca trưa (10:00 – 14:30)',
-    dinnerSession: 'Ca tối (15:00 – 21:30)',
-    chooseTime: 'Chọn khung giờ bên dưới',
+    lunchSession: (range: string) => `Ca trưa (${range})`,
+    dinnerSession: (range: string) => `Ca tối (${range})`,
     noSlots: 'Hôm nay đã hết giờ nhận đặt bàn trực tuyến, vui lòng chọn ngày khác.',
+    bookingWindow: (lastDate: string) => `Nhận đặt bàn đến hết ngày ${lastDate}.`,
+    closedDay: (date: string, reason: string) =>
+      `Nhà hàng nghỉ ngày ${date}${reason ? ` (${reason})` : ''}, vui lòng chọn ngày khác.`,
+    beyondWindow: (lastDate: string) =>
+      `Nhà hàng chỉ nhận đặt bàn đến hết ngày ${lastDate}, vui lòng chọn ngày sớm hơn.`,
     guests: 'Số lượng khách',
     guestUnit: 'khách',
     fewer: 'Bớt một khách',
     more: 'Thêm một khách',
-    recommendPrivate: 'Nhóm từ 8 khách trở lên: Gợi ý chọn Phòng VIP riêng để có không gian kín đáo.',
-    switchPrivate: 'Chọn Phòng riêng',
     area: 'Không gian chỗ ngồi',
-    areaLabel: { main: 'Sảnh chính', outdoor: 'Sân ngoài trời', private: 'Phòng VIP riêng' } satisfies Record<SeatingArea, string>,
-    areaCapacity: { main: '1 – 40 khách', outdoor: '2 – 24 khách', private: '8 – 60 khách' } satisfies Record<SeatingArea, string>,
-    areaHint: {
-      main: 'Không gian sôi động ngay cạnh bể hải sản tươi sống, thuận tiện chọn hải sản tại chỗ.',
-      outdoor: 'Sân vườn thoáng đãng nhiều cây xanh, lý tưởng cho tiệc tối và họp mặt bạn bè.',
-      private: 'Phòng máy lạnh khép kín có âm thanh & màn hình riêng cho tiệc sinh nhật, công ty, gia đình.',
-    } satisfies Record<SeatingArea, string>,
-    areaFeatures: {
-      main: ['Cạnh bể hải sản', 'Không khí sôi động'],
-      outdoor: ['Thoáng mát tự nhiên', 'View buổi tối đẹp'],
-      private: ['Không gian riêng tư', 'Hỗ trợ trang trí & màn chiếu'],
-    } satisfies Record<SeatingArea, string[]>,
+    noAreaPreference: 'Không yêu cầu khu',
+    noAreaHint: 'Lễ tân sẽ xếp bàn ở khu còn chỗ.',
+    depositPolicy:
+      'Tôi đã đọc và đồng ý: tiền cọc (50% tạm tính món đặt trước) không được hoàn lại dù hủy hoặc không đến.',
+    depositPolicyNeeded: 'Vui lòng đồng ý chính sách không hoàn cọc để tiếp tục.',
+    depositNotice:
+      'Đặt món trước cần cọc 50% tạm tính, thanh toán qua payOS. Tiền cọc không hoàn lại.',
     step1: 'Thời gian & Không gian tiệc',
     step2: 'Thông tin người đặt & Thực đơn',
     name: 'Họ và tên người đặt',
@@ -203,33 +137,43 @@ export const BOOKING_COPY = {
     preorder: 'Thực đơn đặt trước',
     noPreorder: 'Bạn chưa chọn món đặt trước. Bạn có thể gọi món trực tiếp tại bàn hoặc',
     pickDishes: 'chọn món ở phía trên',
-    coverageGood: (min: number, max: number) => `Định lượng món ăn hiện tại phù hợp cho khoảng ${min}–${max} khách.`,
-    coverageLow: (guests: number) => `Định lượng món hiện tại hơi ít so với bàn ${guests} khách — bạn có thể chọn thêm món dùng chung.`,
+    coverageGood: (min: number, max: number) =>
+      `Định lượng món ăn hiện tại phù hợp cho khoảng ${min}–${max} khách.`,
+    coverageLow: (guests: number) =>
+      `Định lượng món hiện tại hơi ít so với bàn ${guests} khách — bạn có thể chọn thêm món dùng chung.`,
     estimatePerGuest: 'Trung bình mỗi khách',
-    estimateNote: 'Giá tạm tính chưa gồm phụ thu dịch vụ; hải sản tính theo kg sẽ được cân thực tế tại bàn.',
+    estimateNote: 'Giá tạm tính chưa gồm phụ thu dịch vụ.',
     clearCart: 'Xóa tất cả món',
     submit: 'Hoàn tất yêu cầu đặt tiệc',
     submitting: 'Đang gửi yêu cầu…',
     failed: 'Chưa gửi được yêu cầu. Vui lòng kiểm tra lại thông tin liên hệ và khung giờ.',
-    privateTooSmall: 'Phòng VIP riêng chỉ áp dụng cho đoàn từ 8 khách trở lên.',
     requiredHint: 'Các mục đánh dấu * là thông tin bắt buộc.',
 
     doneBadge: 'Phiếu Xác Nhận Đặt Tiệc',
     doneTitle: 'Đã ghi nhận yêu cầu đặt bàn!',
-    doneText: (code: string) => `Cảm ơn bạn đã chọn The Sea's Crown. Nhân viên lễ tân sẽ gọi lại trong giờ mở cửa để xác nhận bàn mã ${code}.`,
+    doneText: (code: string) =>
+      `Cảm ơn bạn đã chọn The Sea's Crown. Nhân viên lễ tân sẽ gọi lại trong giờ mở cửa để xác nhận bàn mã ${code}.`,
     bookingCodeLabel: 'Mã đặt bàn của bạn',
     copyCode: 'Sao chép mã',
     copiedCode: 'Đã sao chép!',
     doneContact: 'Người đặt',
     doneAgain: 'Tạo yêu cầu đặt bàn mới',
     lookup: 'Tra cứu trạng thái đặt bàn',
-    onlineClosed: 'Hệ thống đang tạm ngừng nhận đặt bàn trực tuyến. Vui lòng liên hệ trực tiếp qua số hotline.',
-    demoNote: 'Chế độ thử nghiệm: Yêu cầu đặt tiệc được lưu trên trình duyệt này để phục vụ trình diễn.',
+    onlineClosed:
+      'Hệ thống đang tạm ngừng nhận đặt bàn trực tuyến. Vui lòng liên hệ trực tiếp qua số hotline.',
+    duplicateTitle: 'Bạn đã có lịch đặt trùng giờ',
+    duplicateText: 'Số điện thoại này đã có một lịch đặt trùng khung giờ bạn chọn.',
+    duplicateLookupHint:
+      'Tra cứu bằng mã đặt bàn đã gửi qua email hoặc tin nhắn để xem, đổi hoặc hủy lịch cũ.',
+    duplicateView: 'Xem lịch đã đặt',
+    duplicateBookAnyway: 'Vẫn đặt thêm lịch mới',
+    duplicateBack: 'Quay lại chỉnh thông tin',
   },
   en: {
     eyebrow: 'Pre-order Menu',
     menuTitle: 'Curate dishes for your table',
-    menuIntro: 'Start with a curated party set or hand-pick dishes and quantities so our kitchen is ready when you arrive. Live seafood per kg is ordered in half-kilo steps and weighed at your table.',
+    menuIntro:
+      'Start with a curated party set or hand-pick dishes and quantities so our kitchen is ready when you arrive.',
     setsEyebrow: 'Quick sets by party size',
     setsTitle: 'Curated Party Set Menus',
     setDishCount: (n: number) => `${n} ${n === 1 ? 'dish' : 'dishes'}`,
@@ -260,33 +204,34 @@ export const BOOKING_COPY = {
 
     bookingEyebrow: 'Table & Space Reservation',
     bookingTitle: 'Reserve a space for your occasion',
-    bookingIntro: 'Select your preferred date, arrival time, party size and seating zone. Our host team will call back to confirm your table and pre-ordered menu.',
-    bookingNote: 'Parties of 20+ guests or VIP private rooms require at least 1 day advance notice.',
+    bookingIntro:
+      'Select your preferred date, arrival time, party size and seating zone. Our host team will call back to confirm your table and pre-ordered menu.',
+    bookingNote:
+      'Parties of 20+ guests or VIP private rooms require at least 24 hours advance notice.',
+    largeGroupNotice: (guests: number, hours: number) =>
+      `Parties of ${guests}+ guests must book at least ${hours} hours ahead. Please choose another date.`,
     date: 'Event date',
     time: 'Arrival time',
-    lunchSession: 'Lunch service (10:00 – 14:30)',
-    dinnerSession: 'Dinner service (15:00 – 21:30)',
-    chooseTime: 'Select a time slot below',
+    lunchSession: (range: string) => `Lunch service (${range})`,
+    dinnerSession: (range: string) => `Dinner service (${range})`,
     noSlots: 'No more online slots available for today. Please choose another date.',
+    bookingWindow: (lastDate: string) => `Bookings are accepted up to ${lastDate}.`,
+    closedDay: (date: string, reason: string) =>
+      `The restaurant is closed on ${date}${reason ? ` (${reason})` : ''}. Please choose another date.`,
+    beyondWindow: (lastDate: string) =>
+      `Bookings are only accepted up to ${lastDate}. Please choose an earlier date.`,
     guests: 'Party size',
     guestUnit: 'guests',
     fewer: 'One guest fewer',
     more: 'One guest more',
-    recommendPrivate: 'Party of 8+ guests: We recommend our VIP Private Room for an exclusive dining experience.',
-    switchPrivate: 'Switch to Private Room',
     area: 'Seating zone',
-    areaLabel: { main: 'Main Hall', outdoor: 'Garden Terrace', private: 'VIP Private Room' } satisfies Record<SeatingArea, string>,
-    areaCapacity: { main: '1 – 40 guests', outdoor: '2 – 24 guests', private: '8 – 60 guests' } satisfies Record<SeatingArea, string>,
-    areaHint: {
-      main: 'Vibrant dining room right beside our live seafood tanks where you can pick your catch.',
-      outdoor: 'Breezy open-air terrace with greenery, ideal for evening gatherings and toasts.',
-      private: 'Enclosed air-conditioned room with private audio & screen for birthdays, family or corporate events.',
-    } satisfies Record<SeatingArea, string>,
-    areaFeatures: {
-      main: ['Next to live tanks', 'Lively atmosphere'],
-      outdoor: ['Open-air breeze', 'Best in the evening'],
-      private: ['Full privacy', 'Decor & screen ready'],
-    } satisfies Record<SeatingArea, string[]>,
+    noAreaPreference: 'No preference',
+    noAreaHint: 'Reception will seat you in any zone with room.',
+    depositPolicy:
+      'I have read and agree: the deposit (50% of the pre-ordered dishes) is non-refundable, whether I cancel or do not show up.',
+    depositPolicyNeeded: 'Please accept the non-refundable deposit policy to continue.',
+    depositNotice:
+      'Pre-ordering requires a 50% deposit paid through payOS. The deposit is non-refundable.',
     step1: 'Date, Time & Seating Zone',
     step2: 'Host Details & Pre-order Summary',
     name: 'Host full name',
@@ -300,27 +245,36 @@ export const BOOKING_COPY = {
     preorder: 'Pre-ordered menu',
     noPreorder: 'No dishes selected yet. You can order at the table or',
     pickDishes: 'choose dishes above',
-    coverageGood: (min: number, max: number) => `Current food portions comfortably cover around ${min}–${max} guests.`,
-    coverageLow: (guests: number) => `Current portions may be light for ${guests} guests — consider adding another sharing dish.`,
+    coverageGood: (min: number, max: number) =>
+      `Current food portions comfortably cover around ${min}–${max} guests.`,
+    coverageLow: (guests: number) =>
+      `Current portions may be light for ${guests} guests — consider adding another sharing dish.`,
     estimatePerGuest: 'Estimated per guest',
-    estimateNote: 'Estimate excludes service charges; live seafood priced per kg is billed by actual weight at the table.',
+    estimateNote: 'Estimate excludes service charges.',
     clearCart: 'Clear all dishes',
     submit: 'Confirm booking request',
     submitting: 'Sending request…',
     failed: 'Your request could not be sent. Please check your contact details and time slot.',
-    privateTooSmall: 'VIP Private Rooms are reserved for parties of 8 guests or more.',
     requiredHint: 'Fields marked * are required.',
 
     doneBadge: 'Reservation Pass',
     doneTitle: 'Booking request received!',
-    doneText: (code: string) => `Thank you for choosing The Sea's Crown. Our host team will call you during opening hours to confirm reservation ${code}.`,
+    doneText: (code: string) =>
+      `Thank you for choosing The Sea's Crown. Our host team will call you during opening hours to confirm reservation ${code}.`,
     bookingCodeLabel: 'Your Reservation Code',
     copyCode: 'Copy code',
     copiedCode: 'Copied!',
     doneContact: 'Reserved by',
     doneAgain: 'Make another reservation',
     lookup: 'Check reservation status',
-    onlineClosed: 'Online reservations are temporarily paused. Please contact us directly via our hotline.',
-    demoNote: 'Demo mode: This reservation is saved locally in your browser for demonstration.',
+    onlineClosed:
+      'Online reservations are temporarily paused. Please contact us directly via our hotline.',
+    duplicateTitle: 'You already have a booking at this time',
+    duplicateText: 'This phone number already has a booking that overlaps the time you chose.',
+    duplicateLookupHint:
+      'Look it up with the reservation code you received by email or message to view, change or cancel it.',
+    duplicateView: 'View my booking',
+    duplicateBookAnyway: 'Book another table anyway',
+    duplicateBack: 'Go back and edit',
   },
 } satisfies Record<Language, unknown>
