@@ -50,7 +50,7 @@ export default defineConfig(({ command, mode }) => {
       host: '::',
       proxy,
       allowedHosts: [
-        'penalty-remark-advantage-optics.trycloudflare.com',
+        'derived-disabled-experience-sentence.trycloudflare.com',
       ],
     },
     preview: { host: '::', proxy },

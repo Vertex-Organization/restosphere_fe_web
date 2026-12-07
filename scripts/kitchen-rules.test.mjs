@@ -23,14 +23,106 @@ function moduleUrl(file) {
 
 const { createSeedData } = await import(moduleUrl('scripts/fixtures/kitchen.ts'))
 const { applyKitchenCommand } = await import(moduleUrl('src/api/kitchen/rules.ts'))
-const { buildActiveDishQueue, buildReadyDishQueue } = await import(
-  moduleUrl('src/api/kitchen/selectors.ts')
-)
+const { buildActiveDishQueue, buildReadyDishQueue, filterActiveDishes, tableActionsByRow } =
+  await import(moduleUrl('src/api/kitchen/selectors.ts'))
 
 const now = new Date('2026-11-12T12:00:00+07:00')
 const seed = () => createSeedData(now)
 const chef = 'NV010'
 const run = (d, c, actor = chef) => applyKitchenCommand(d, actor, c, now).data
+
+test('whole-table actions span ordering rounds but stay in the same session and status', () => {
+  const queue = buildActiveDishQueue(seed(), now.getTime())
+  const [first, second, third, fourth] = queue
+  const dishes = [
+    { ...first, item: { ...first.item, status: 'SUBMITTED' } },
+    {
+      ...second,
+      order: { ...second.order, sessionId: first.order.sessionId },
+      item: { ...second.item, status: 'SUBMITTED' },
+    },
+    {
+      ...third,
+      order: { ...third.order, tableCode: first.order.tableCode, sessionId: 'another-visit' },
+      item: { ...third.item, status: 'SUBMITTED' },
+    },
+    {
+      ...fourth,
+      order: { ...fourth.order, sessionId: first.order.sessionId },
+      item: { ...fourth.item, status: 'PREPARING' },
+    },
+  ]
+  const [hidden, visible, otherVisit, preparing] = dishes
+  const submitted = filterActiveDishes(dishes, 'new')
+  assert.deepEqual(
+    tableActionsByRow(submitted, [visible, otherVisit]),
+    new Map([
+      [visible.item.id, [hidden.item, visible.item]],
+      [otherVisit.item.id, [otherVisit.item]],
+    ]),
+  )
+  assert.deepEqual(
+    tableActionsByRow(submitted, [hidden, visible]),
+    new Map([[hidden.item.id, [hidden.item, visible.item]]]),
+  )
+  assert.deepEqual(
+    tableActionsByRow(filterActiveDishes(dishes, 'preparing'), [preparing]),
+    new Map([[preparing.item.id, [preparing.item]]]),
+  )
+})
+
+test('kitchen actions send versioned requests of at most 50 items and stop after failure', async () => {
+  const source = fs.readFileSync('src/api/kitchen/service.ts', 'utf8')
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.CommonJS },
+  })
+  const writes = []
+  let fail = false
+  const mocks = {
+    '../auth': {
+      authenticatedRequest: async (route, options) => {
+        if (options?.method === 'POST') {
+          writes.push([route, ...JSON.parse(options.body).items])
+          if (fail && writes.length === 2) throw new Error('Second request failed')
+        }
+        return route === 'workspaces/kitchen' ? seed() : []
+      },
+    },
+    '../client': { ApiError: class ApiError extends Error {} },
+    './rules': { itemActionSummary: (_command, _data, summary) => summary },
+  }
+  const exported = {}
+  new Function('exports', 'require', outputText)(exported, (name) => mocks[name] ?? {})
+  const items = Array.from({ length: 101 }, (_, index) => ({
+    id: String(index),
+    version: index + 1,
+  }))
+  const result = await exported.kitchenService.execute({}, { type: 'start', items })
+  assert.equal(result.summary, 'Đã bắt đầu 101 món')
+  assert.deepEqual(
+    writes.map(([route]) => route),
+    Array(3).fill('kitchen/items/start'),
+  )
+  assert.deepEqual(
+    writes.map(([, ...refs]) => refs.length),
+    [50, 50, 1],
+  )
+  assert.deepEqual(
+    writes.flatMap(([, ...refs]) => refs),
+    items,
+  )
+
+  writes.length = 0
+  fail = true
+  await assert.rejects(
+    exported.kitchenService.execute({}, { type: 'complete', items }),
+    /Second request failed/,
+  )
+  assert.deepEqual(
+    writes.map(([route]) => route),
+    Array(2).fill('kitchen/items/complete'),
+  )
+})
 
 test('kitchen queue is FIFO by dish submission time, not grouped or promoted by table', () => {
   const queue = buildActiveDishQueue(seed(), now.getTime())

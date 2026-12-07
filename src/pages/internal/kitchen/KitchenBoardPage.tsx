@@ -13,6 +13,7 @@ import { KitchenBoardColumn } from '../../../components/kitchen/KitchenBoardColu
 import { ReportManagerDialog } from '../../../components/kitchen/ReportManagerDialog'
 import { StationMenu } from '../../../components/kitchen/StationMenu'
 import { RejectItemDialog } from '../../../components/kitchen/KitchenOrderItem'
+import { KitchenActionConfirmDialog } from '../../../components/kitchen/KitchenOrderItem'
 import { KitchenDishRow, KitchenReadyDishRow } from '../../../components/kitchen/KitchenTicketCard'
 import { useKitchenSnapshot } from '../../../hooks/kitchen/kitchenDataContext'
 import { useNow } from '../../../hooks/kitchen/useNow'
@@ -32,6 +33,11 @@ export default function KitchenBoardPage() {
   const now = useNow()
   const [rejectItem, setRejectItem] = useState<KitchenOrderItem | null>(null)
   const [reportItem, setReportItem] = useState<KitchenOrderItem | null>(null)
+  const [confirmTable, setConfirmTable] = useState<{
+    action: 'start' | 'complete'
+    items: KitchenOrderItem[]
+    tableCode: string
+  } | null>(null)
   const [lateOnly, setLateOnly] = useState(false)
   const [tab, setTab] = useState<BoardTab>(() =>
     filterActiveDishes(
@@ -71,6 +77,12 @@ export default function KitchenBoardPage() {
       : tabDishes[activeTab]
     : []
   const readyVisible = lateOnly ? readyToday.filter((dish) => dish.tone === 'late') : readyToday
+  const itemsBySession = new Map<string, KitchenOrderItem[]>()
+  for (const { item, order } of activeTab ? filterActiveDishes(allActive, activeTab) : []) {
+    itemsBySession.set(order.sessionId, [...(itemsBySession.get(order.sessionId) ?? []), item])
+  }
+  const tableActionType = activeTab === 'new' ? 'start' : 'complete'
+  const tableActionLabel = activeTab === 'new' ? 'Bắt đầu cả bàn' : 'Hoàn tất cả bàn'
 
   const start = (item: KitchenOrderItem) => {
     void run({ type: 'start', items: refs([item]) }, [item.id])
@@ -102,6 +114,23 @@ export default function KitchenBoardPage() {
     <div className="k-board" data-tab={tab}>
       {rejectItem && <RejectItemDialog item={rejectItem} onClose={() => setRejectItem(null)} />}
       {reportItem && <ReportManagerDialog item={reportItem} onClose={() => setReportItem(null)} />}
+      {confirmTable && (
+        <KitchenActionConfirmDialog
+          action={confirmTable.action}
+          items={confirmTable.items}
+          tableCode={confirmTable.tableCode}
+          title={`${confirmTable.action === 'start' ? 'Bắt đầu' : 'Hoàn tất'} ${confirmTable.items.length} món của Bàn ${confirmTable.tableCode}?`}
+          onClose={() => setConfirmTable(null)}
+          onConfirm={() => {
+            const { action, items } = confirmTable
+            setConfirmTable(null)
+            void run(
+              { type: action, items: refs(items) },
+              items.map((item) => item.id),
+            )
+          }}
+        />
+      )}
       <div className="k-board-bar">
         <StationMenu value={station} counts={stationCounts} onChange={setStation} />
         <div className="k-board-tabs" role="tablist" aria-label="Trạng thái món bếp">
@@ -160,18 +189,37 @@ export default function KitchenBoardPage() {
             <span>Giờ gọi</span>
             <span>Thao tác</span>
           </div>
-          {visible.map((dish) => (
-            <KitchenDishRow
-              key={dish.item.id}
-              dish={dish}
-              data={data}
-              isPending={isPending}
-              onStart={start}
-              onComplete={complete}
-              onReject={setRejectItem}
-              onReport={setReportItem}
-            />
-          ))}
+          {activeTab &&
+            visible.map((dish) => {
+              const tableItems = itemsBySession.get(dish.order.sessionId) ?? []
+              const tablePending = tableItems.some((item) => isPending(item.id))
+              return (
+                <KitchenDishRow
+                  key={dish.item.id}
+                  dish={dish}
+                  data={data}
+                  isPending={isPending}
+                  onStart={start}
+                  onComplete={complete}
+                  onReject={setRejectItem}
+                  onReport={setReportItem}
+                  tableAction={
+                    tableItems.length > 1
+                      ? {
+                          label: tableActionLabel,
+                          disabled: tablePending,
+                          onSelect: () =>
+                            setConfirmTable({
+                              action: tableActionType,
+                              items: tableItems,
+                              tableCode: dish.order.tableCode,
+                            }),
+                        }
+                      : undefined
+                  }
+                />
+              )
+            })}
         </div>
       </KitchenBoardColumn>
 

@@ -8,7 +8,7 @@ import { DayField } from '../../../components/kitchen/DayField'
 import { Icon } from '../../../components/kitchen/Icon'
 import { SelectMenu } from '../../../components/kitchen/SelectMenu'
 import { KitchenLink } from '../../../components/kitchen/KitchenLink'
-import { KitchenStatusBadge } from '../../../components/kitchen/KitchenStatusBadge'
+import { Badge, KitchenStatusBadge } from '../../../components/kitchen/KitchenStatusBadge'
 import { useKitchenSnapshot } from '../../../hooks/kitchen/kitchenDataContext'
 import { useNow } from '../../../hooks/kitchen/useNow'
 import { kitchenPaths } from '../../../routes/kitchenRouter'
@@ -24,6 +24,12 @@ const STATUS_OPTIONS: StatusFilter[] = [
   'CANCELLED',
   'VOIDED',
 ]
+
+function ServeStatusBadge({ status }: { status: SentItemStatus }) {
+  if (status === 'READY') return <Badge tone="warning">Chờ đi món</Badge>
+  if (status === 'SERVED') return <Badge tone="success">Đã đi món</Badge>
+  return <KitchenStatusBadge status={status} />
+}
 
 interface Row {
   item: KitchenOrderItem
@@ -78,6 +84,16 @@ export default function KitchenHistoryPage() {
     item.status === 'REJECTED' ? item.rejectedAt : item.readyAt
   const doneBy = (item: KitchenOrderItem) =>
     item.status === 'REJECTED' ? item.rejectedBy : (item.readyBy ?? item.startedBy)
+  const servedLabel = (item: KitchenOrderItem, order: KitchenOrder) => {
+    if (!item.servedBy) return <span className="k-dash">—</span>
+    const covering = item.servedBy !== order.waiterId
+    return (
+      <>
+        {staffName(data, item.servedBy)}
+        {covering && <span className="k-badge k-badge--info k-history-cover">Đi hộ</span>}
+      </>
+    )
+  }
 
   return (
     <div className="k-history k-history--sized">
@@ -135,7 +151,10 @@ export default function KitchenHistoryPage() {
               <th className="k-center">Gửi</th>
               <th className="k-center">Bắt đầu</th>
               <th className="k-center">Hoàn thành</th>
+              <th className="k-history-worker">Người gửi</th>
               <th className="k-history-worker">Người làm</th>
+              <th className="k-center">Giờ đi món</th>
+              <th className="k-history-worker">Người đi món</th>
               <th className="k-center">Trạng thái</th>
             </tr>
           </thead>
@@ -161,9 +180,12 @@ export default function KitchenHistoryPage() {
                 <td className="k-mono k-center">{time(item.submittedAt)}</td>
                 <td className="k-mono k-center">{time(item.startedAt)}</td>
                 <td className="k-mono k-center">{time(finishedAt(item))}</td>
+                <td className="k-nowrap k-history-worker">{cook(order.waiterId)}</td>
                 <td className="k-nowrap k-history-worker">{cook(doneBy(item))}</td>
+                <td className="k-mono k-center">{time(item.servedAt)}</td>
+                <td className="k-nowrap k-history-worker">{servedLabel(item, order)}</td>
                 <td className="k-center">
-                  <KitchenStatusBadge status={item.status} />
+                  <ServeStatusBadge status={item.status} />
                 </td>
               </tr>
             ))}

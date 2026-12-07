@@ -18,6 +18,13 @@ interface RowProps {
   onComplete: (item: Item) => void
   onReject: (item: Item) => void
   onReport: (item: Item) => void
+  tableAction?: TableAction
+}
+
+export interface TableAction {
+  label: string
+  disabled?: boolean
+  onSelect: () => void
 }
 
 export function DishActionMenu({
@@ -25,11 +32,13 @@ export function DishActionMenu({
   disabled,
   onReject,
   onReport,
+  tableAction,
 }: {
   item: Item
   disabled: boolean
   onReject: (item: Item) => void
   onReport: (item: Item) => void
+  tableAction?: TableAction
 }) {
   const [place, setPlace] = useState<CSSProperties | null>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -68,7 +77,7 @@ export function DishActionMenu({
     if (!rect) return
     const right = window.innerWidth - rect.right
     setPlace(
-      rect.bottom + 96 > window.innerHeight
+      rect.bottom + (tableAction ? 140 : 96) > window.innerHeight
         ? { right, bottom: window.innerHeight - rect.top + 4 }
         : { right, top: rect.bottom + 4 },
     )
@@ -89,6 +98,20 @@ export function DishActionMenu({
       </button>
       {place && (
         <div ref={menu} className="k-dish-menu" role="menu" style={place}>
+          {tableAction && (
+            <button
+              type="button"
+              role="menuitem"
+              className="k-dish-menu-item"
+              disabled={tableAction.disabled}
+              onClick={() => {
+                close()
+                tableAction.onSelect()
+              }}
+            >
+              {tableAction.label}
+            </button>
+          )}
           {(item.status === 'SUBMITTED' || item.status === 'PREPARING') && (
             <button
               type="button"
@@ -129,6 +152,7 @@ export function KitchenDishRow({
   onComplete,
   onReject,
   onReport,
+  tableAction,
 }: RowProps) {
   const { item, order } = dish
   const pending = isPending(item.id)
@@ -201,7 +225,13 @@ export function KitchenDishRow({
             Hoàn thành
           </button>
         )}
-        <DishActionMenu item={item} disabled={pending} onReject={onReject} onReport={onReport} />
+        <DishActionMenu
+          item={item}
+          disabled={pending}
+          onReject={onReject}
+          onReport={onReport}
+          tableAction={tableAction}
+        />
       </div>
     </article>
   )

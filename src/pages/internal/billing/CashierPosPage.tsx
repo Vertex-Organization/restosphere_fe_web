@@ -6,6 +6,7 @@ import {
   discountBlock,
   hasPermission,
   matchesFilter,
+  mergedTableTitle,
   paidSinceOf,
   paymentBlock,
   posRows,
@@ -93,7 +94,7 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
   const { data, user } = useCashierSnapshot()
   const now = useNow()
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<PosFilter>('due')
+  const [tab, setTab] = useState<PosFilter>('serving')
   const search = useRef<HTMLInputElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   // Typing stays responsive; the tiles filter on the deferred value.
@@ -219,13 +220,21 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
                     key={row.billId}
                     type="button"
                     data-bill={row.billId}
-                    className={`c-tile c-tile--${look.tone}`}
+                    className={`c-tile c-tile--${look.tone}${row.merged ? ' c-tile--merged' : ''}`}
                     aria-current={row.billId === shownId ? 'true' : undefined}
                     onClick={() => select(row.billId)}
                     aria-label={`Bàn ${row.tableCode}, ${look.text}, ${formatVnd(amount)}`}
                   >
+                    {row.merged && (
+                      <span className="c-tile-merge-tag">
+                        <Icon name="users" size={11} />
+                        Ghép bàn
+                      </span>
+                    )}
                     <span className="c-tile-top">
-                      <span className="c-tile-table">{row.tableCode}</span>
+                      <span className="c-tile-table" title={row.tableCode}>
+                        {row.tableCode}
+                      </span>
                       {look.time && (
                         <span className={`c-tile-time c-tile-time--${look.timeTone}`}>
                           {look.time}
@@ -303,7 +312,8 @@ function BillPanel({ billId }: { billId: string }) {
     )
   }
 
-  const { bill, table, session } = view
+  const { bill, session } = view
+  const tableCodes = mergedTableTitle(view.tables)
   const block = paymentBlock(data, view, user)
   const discountReason = discountBlock(view, user)
   const paid = bill.status === 'PAID'
@@ -359,8 +369,9 @@ function BillPanel({ billId }: { billId: string }) {
         </Link>
         <div className="c-bill-titlebar">
           <h2 id="bill-title" className="c-bill-title">
-            Bàn {table.code}
+            Bàn {tableCodes}
           </h2>
+          {view.merged && <span className="k-badge k-badge--neutral">Ghép bàn</span>}
           <BillStatusBadge status={bill.status} />
           <span className="c-bill-facts">
             <span>
@@ -460,7 +471,7 @@ function BillPanel({ billId }: { billId: string }) {
       {returnOpen && (
         <Dialog
           title="Trả lại yêu cầu thanh toán"
-          subtitle={`Bàn ${table.code} · ${bill.code}`}
+          subtitle={`Bàn ${tableCodes} · ${bill.code}`}
           onClose={() => {
             setReturnOpen(false)
             setReturnReason('')

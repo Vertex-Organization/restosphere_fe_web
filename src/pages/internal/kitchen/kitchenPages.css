@@ -1010,6 +1010,11 @@
 .k-notif--unread .k-notif-dot {
   background: var(--k-danger);
 }
+.k-notif:not(.k-notif--unread) .k-notif-subject,
+.k-notif:not(.k-notif--unread) .k-notif-subject b {
+  color: var(--k-text-2);
+  font-weight: 400;
+}
 .k-notif-kind,
 .k-notif-progress,
 .k-notif-time {

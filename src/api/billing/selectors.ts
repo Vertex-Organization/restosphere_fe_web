@@ -100,12 +100,17 @@ export const BLOCKING_REQUESTS: CashierRequest['type'][] = ['DISCOUNT', 'BILL_AD
 export interface OrderRound {
   order: Order
   items: OrderItem[]
+  /** Table the round was ordered at (labelled on merged bills). */
+  table?: RestaurantTable
 }
 
 export interface BillView {
   bill: Bill
   session: TableSession
   table: RestaurantTable
+  /** Every table sharing this bill (one entry when not merged). */
+  tables: RestaurantTable[]
+  merged: boolean
   waiterName: string
   rounds: OrderRound[]
   items: OrderItem[]
@@ -126,20 +131,44 @@ export interface BillView {
   dishCount: number
 }
 
+/** The bill's own session plus every other open session on the same bill (merged tables). */
+function billSessions(data: CashierData, bill: Bill, session: TableSession) {
+  return data.sessions.filter(
+    (s) => s.id === session.id || (!s.closedAt && !!s.billId && s.billId === bill.id),
+  )
+}
+
+/** Same wording as the waiter app: `A01` or `A01 đang ghép A04, A05`. */
+export const mergedTableTitle = (tables: readonly { code: string }[]) =>
+  tables.length > 1
+    ? `${tables[0].code} đang ghép ${tables
+        .slice(1)
+        .map((t) => t.code)
+        .join(', ')}`
+    : (tables[0]?.code ?? '—')
+
 export function billView(data: CashierData, billId: string): BillView | null {
   const bill = data.bills.find((b) => b.id === billId)
   const session = bill && data.sessions.find((s) => s.id === bill.sessionId)
   const table = session && data.tables.find((t) => t.id === session.tableId)
   if (!bill || !session || !table) return null
 
-  // Every round of the session belongs to the one bill, not just the latest order.
-  const orders = data.orders
-    .filter((o) => o.sessionId === session.id)
-    .sort((a, b) => a.sequence - b.sequence)
-  const rounds = orders.map((order) => ({
-    order,
-    items: data.items.filter((i) => i.orderId === order.id),
-  }))
+  // Every round of every session on the bill (merged tables share one bill), grouped by table.
+  const sessions = billSessions(data, bill, session)
+  const tableOf = (s?: TableSession) => data.tables.find((t) => t.id === s?.tableId)
+  const byCode = (a?: RestaurantTable, b?: RestaurantTable) =>
+    (a?.code ?? '').localeCompare(b?.code ?? '', 'vi', { numeric: true })
+  const tables = [...new Set(sessions.map(tableOf).filter((t): t is RestaurantTable => !!t))].sort(
+    byCode,
+  )
+  const rounds = data.orders
+    .filter((o) => sessions.some((s) => s.id === o.sessionId))
+    .map((order) => ({
+      order,
+      table: tableOf(sessions.find((s) => s.id === order.sessionId)),
+      items: data.items.filter((i) => i.orderId === order.id),
+    }))
+    .sort((a, b) => byCode(a.table, b.table) || a.order.sequence - b.order.sequence)
   const items = rounds.flatMap((r) => r.items)
   const payments = billPayments(data, bill.id)
   const paid = succeededTotal(payments)
@@ -151,6 +180,8 @@ export function billView(data: CashierData, billId: string): BillView | null {
     bill,
     session,
     table,
+    tables,
+    merged: tables.length > 1,
     waiterName: staffName(data, session.waiterId),
     rounds,
     items,
@@ -172,7 +203,6 @@ export function billView(data: CashierData, billId: string): BillView | null {
 export type PaymentBlockCode =
   | 'NO_PERMISSION'
   | 'PAID'
-  | 'NOT_REQUESTED'
   | 'UNSERVED'
   | 'REQUEST_PENDING'
   | 'TRANSFER_PENDING'
@@ -191,8 +221,6 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
   if (!hasPermission(actor, 'payments.create'))
     return { code: 'NO_PERMISSION', text: 'Tài khoản không có quyền thu tiền.' }
   if (bill.status === 'PAID') return { code: 'PAID', text: 'Hóa đơn đã thanh toán đủ.' }
-  if (bill.status === 'UNPAID')
-    return { code: 'NOT_REQUESTED', text: 'Phục vụ chưa gửi yêu cầu thanh toán cho bàn này.' }
   if (view.unserved.length) {
     return {
       code: 'UNSERVED',
@@ -224,7 +252,6 @@ export function discountBlock(view: BillView, actor: CashierStaff) {
   if (!hasPermission(actor, 'discounts.apply') && !hasPermission(actor, 'discounts.request'))
     return 'Tài khoản không có quyền giảm giá.'
   if (view.bill.status === 'PAID') return 'Hóa đơn đã thanh toán.'
-  if (view.bill.status === 'UNPAID') return 'Chỉ giảm giá khi bàn đã yêu cầu thanh toán.'
   if (view.payments.some((p) => p.status === 'SUCCEEDED' || p.status === 'PENDING'))
     return 'Hóa đơn đã có giao dịch, không thể đổi giảm giá.'
   if (view.blockingRequest) return 'Đang có yêu cầu chờ duyệt.'
@@ -240,6 +267,7 @@ export interface PosRow {
   billId: string
   billCode: string
   tableCode: string
+  merged: boolean
   area: string
   guests: number
   status: BillStatus
@@ -284,7 +312,8 @@ export function posRows(data: CashierData, now: number): PosRow[] {
     rows.push({
       billId: bill.id,
       billCode: bill.code,
-      tableCode: view.table.code,
+      tableCode: mergedTableTitle(view.tables),
+      merged: view.merged,
       area: view.table.area,
       guests: session.guests,
       status: bill.status,
@@ -301,7 +330,7 @@ export function posRows(data: CashierData, now: number): PosRow[] {
       requestPending: !!view.blockingRequest,
       unserved: view.unserved.length,
       guestLeft: !!session.guestLeftAt,
-      search: `${view.table.code} ${bill.code} ${view.table.area} ${BILL_STATUS_LABEL[bill.status]}`,
+      search: `${view.tables.map((t) => t.code).join(' ')} ${bill.code} ${view.table.area} ${BILL_STATUS_LABEL[bill.status]}`,
     })
   }
   const rank: Record<BillStatus, number> = { PAYMENT_REQUESTED: 0, UNPAID: 1, PAID: 2 }

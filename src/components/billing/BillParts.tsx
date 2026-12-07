@@ -24,8 +24,11 @@ export function BillLines({
   const labelRounds = view.rounds.length > 1
   return (
     <div className={compact ? 'c-lines c-lines--compact' : 'c-lines'}>
-      {view.rounds.map(({ order, items }) => (
+      {view.rounds.map(({ order, items, table }, index) => (
         <section key={order.id} aria-label={`Lượt ${order.sequence}`}>
+          {view.merged && table?.code !== view.rounds[index - 1]?.table?.code && (
+            <h3 className="c-lines-table">Bàn {table?.code}</h3>
+          )}
           {labelRounds && (
             <h4 className="c-lines-round">
               Lượt {order.sequence} · {formatTime(order.submittedAt)}

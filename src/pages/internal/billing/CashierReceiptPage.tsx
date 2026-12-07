@@ -254,12 +254,14 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
           </section>
         ) : view.paid > 0 ? (
           <dl className="c-r-pay">
-            {view.counterPaid > 0 && (
-              <div>
-                <dt>Đã thanh toán</dt>
-                <dd>{formatAmount(view.counterPaid)}</dd>
-              </div>
-            )}
+            {groups
+              .filter((g) => g.amount > 0)
+              .map((g) => (
+                <div key={g.method}>
+                  <dt>Đã thu · {METHOD_LABEL[g.method]}</dt>
+                  <dd>{formatAmount(g.amount)}</dd>
+                </div>
+              ))}
             <div>
               <dt>Còn phải thu</dt>
               <dd>{formatAmount(view.remaining)}</dd>

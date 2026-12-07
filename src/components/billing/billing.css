@@ -546,6 +546,48 @@
   --tile: var(--k-success);
   --tile-text: var(--k-success);
 }
+.c-tile--merged {
+  border: 3px solid var(--k-primary);
+  background: color-mix(in srgb, var(--k-primary) 10%, var(--k-surface));
+}
+.c-tile--merged:hover {
+  border-color: var(--k-primary);
+}
+.c-tile-merge-tag {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--k-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.c-merged-badge {
+  margin-left: 6px;
+  vertical-align: middle;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.c-merged-note {
+  color: var(--k-text-2);
+  font-size: 12px;
+}
+.c-lines-table {
+  margin: 12px 0 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--k-primary-soft);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.c-lines section:first-child .c-lines-table {
+  margin-top: 6px;
+}
 .c-tile-top {
   display: flex;
   align-items: baseline;
@@ -553,12 +595,17 @@
   gap: 6px;
 }
 .c-tile-table {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 17px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
 .c-tile-time {
+  flex-shrink: 0;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--k-text-2);

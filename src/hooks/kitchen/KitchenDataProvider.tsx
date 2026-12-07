@@ -135,8 +135,9 @@ export function KitchenDataProvider({
             ? error.status === 0 || error.status >= 500
             : error instanceof KitchenError && error.code === 'NETWORK'
         setFeedback({ id: ++feedbackId.current, tone: 'error', text: messageOf(error), network })
-        if (command.type === 'read-notifications') void refresh()
         if (
+          command.type === 'read-notifications' ||
+          ((command.type === 'start' || command.type === 'complete') && command.items.length > 1) ||
           (error instanceof ApiError && [404, 409].includes(error.status)) ||
           (error instanceof KitchenError &&
             (error.code === 'CONFLICT' || error.code === 'NOT_FOUND'))

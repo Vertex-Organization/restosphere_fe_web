@@ -63,6 +63,8 @@ const send = <T>(method: 'POST' | 'PATCH', path: string, body: unknown) =>
   call(authenticatedRequest<T>(path, { method, body: JSON.stringify(body) }))
 const post = <T>(path: string, body: unknown) => send<T>('POST', path, body)
 const patch = <T>(path: string, body: unknown) => send<T>('PATCH', path, body)
+// KitchenItemsRequest accepts at most 50 versioned item references per request.
+const MAX_TRANSITION_ITEMS = 50
 
 // --- Backend DTOs (Kitchen*Response.java) -> types.ts -----------------------
 // The backend serialises absent values as null and has a few wider enums.
@@ -217,12 +219,17 @@ export const kitchenService: KitchenService = {
   load,
   async execute(_actor, command) {
     let summary: string
-    if (command.type === 'start') {
-      await post<KitchenOrderItem[]>('kitchen/items/start', { items: command.items })
-      summary = `Đã bắt đầu ${command.items.length} món`
-    } else if (command.type === 'complete') {
-      await post<KitchenOrderItem[]>('kitchen/items/complete', { items: command.items })
-      summary = `Đã hoàn thành ${command.items.length} món`
+    if (command.type === 'start' || command.type === 'complete') {
+      const { items, type } = command
+      const endpoint = type === 'start' ? 'kitchen/items/start' : 'kitchen/items/complete'
+      let offset = 0
+      do {
+        await post<KitchenOrderItem[]>(endpoint, {
+          items: items.slice(offset, offset + MAX_TRANSITION_ITEMS),
+        })
+        offset += MAX_TRANSITION_ITEMS
+      } while (offset < items.length)
+      summary = `Đã ${type === 'start' ? 'bắt đầu' : 'hoàn thành'} ${items.length} món`
     } else if (command.type === 'reject') {
       await post<KitchenOrderItem[]>(`kitchen/items/${encodeURIComponent(command.itemId)}/reject`, {
         version: command.version,
