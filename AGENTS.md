@@ -39,3 +39,35 @@ Frontend RestoSphere dùng React 19, TypeScript và Vite. Đọc hướng dẫn 
 - Không coi script chưa rõ mục đích (như `api-performance-probe.mjs`, `runtime-performance-probe.mjs`) là file cá nhân. Không thêm ngoại lệ để đưa bí mật vào Git.
 - `.gitignore` không bỏ theo dõi file đã tracked. Kiểm tra bằng `git ls-files -ci --exclude-standard` ở từng repo và báo các đường dẫn cần xem xét; **không chạy `git rm --cached` nếu chưa được chấp thuận rõ ràng**.
 - Khi sửa ignore, dùng `git check-ignore -v --no-index <đường-dẫn>` để kiểm tra cả file cá nhân và file dùng chung; xem diff trước khi kết luận.
+
+## Quy tắc chung RestoSphere
+
+### Đọc docs theo thứ tự
+
+Bản gốc tài liệu nghiệp vụ nằm ở repo backend, thư mục `restosphere-be-springboot/docs/spec/` (ba repo đặt cạnh nhau thì là `../restosphere-be-springboot/docs/spec/`). Xem `docs/README.md` của repo này.
+1. `01-roles-permissions.md`: ai được làm gì, ai duyệt.
+2. `02-state-machines.md`: trạng thái và bước chuyển hợp lệ.
+3. `03-business-rules.md`: con số, công thức tiền, key cài đặt.
+4. `04-ownership-git.md`: ai sở hữu file nào, quy tắc nhánh.
+5. Đặc tả vai trò ở `docs/roles/` của repo này (khách, admin, quản lý, bếp, thu ngân).
+6. `SRS-reverse.md` (lỗi đã biết) và phiếu việc `06-agent-tasks.md` khi được giao.
+
+Code mâu thuẫn với docs thì **dừng lại và hỏi**, không tự chọn một bên. Dòng ghi **[CHỜ CHỐT]** là chưa được duyệt, không tự triển khai.
+
+### Phạm vi sửa
+
+- Chỉ sửa file thuộc luồng của người đang làm việc (bảng mục 1 trong `04-ownership-git.md`).
+- File dùng chung chỉ trưởng nhóm (Thiện) sửa: `src/api/client.ts`, `src/api/auth.ts`, `src/routes/`, `src/layouts/`, `src/App.tsx`, `src/main.tsx`, `src/components/shared/`, `src/index.css`, `package.json`, `package-lock.json`, `docs/`, `AGENTS.md`, `README.md`. Cần đổi thì đề xuất đoạn code và dừng lại.
+- **Không tự đổi enum hay giá trị trạng thái** (`OPEN`, `READY`, `PAID`...): chúng phải khớp backend. Đổi hợp đồng API, enum hay migration là việc của backend và cần Thiện duyệt.
+
+### Kiểm tra trước khi báo xong
+
+- `npm run lint` và `npm run build` phải xanh. Test logic: `node --test scripts/<file>.test.mjs` (ví dụ `scripts/billing-rules.test.mjs`, `scripts/manager-table-workspace.test.mjs`).
+- Báo rõ lệnh đã chạy, kết quả và phần chưa kiểm tra.
+
+### Nhánh, PR và commit
+
+- Tạo nhánh từ `develop`, mở PR vào `develop`; `main` chỉ dành cho release. Tên nhánh `<tên>/<luồng>-<việc>`, cùng tên với nhánh backend nếu sửa cùng một lỗi.
+- Mỗi PR một việc, nên dưới ~400 dòng; mô tả ghi lỗi số mấy trong `SRS-reverse.md` và cách đã thử. Merge kiểu squash.
+- Commit `type(scope): nội dung` bằng tiếng Anh. Không thêm dòng `Co-Authored-By` hay tên công cụ AI vào commit.
+- Agent chỉ commit hoặc push khi được yêu cầu rõ ràng; không force-push.
