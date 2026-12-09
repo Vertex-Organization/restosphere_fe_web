@@ -24,7 +24,7 @@ function moduleUrl(file) {
 const { createSeedData } = await import(moduleUrl('scripts/fixtures/billing.ts'))
 const { isBillable, subtotalOf } = await import(moduleUrl('src/api/billing/money.ts'))
 const { applyCashierCommand } = await import(moduleUrl('src/api/billing/rules.ts'))
-const { billView, posRows } = await import(moduleUrl('src/api/billing/selectors.ts'))
+const { billView, cleaningNote, posRows } = await import(moduleUrl('src/api/billing/selectors.ts'))
 const { applyDevEvent } = await import(moduleUrl('scripts/fixtures/billingEvents.ts'))
 
 const now = new Date('2026-11-12T12:00:00+07:00')
@@ -501,7 +501,7 @@ test('a bill shared by several open sessions is a merged bill with every table',
   )
   const row = posRows(d, now.getTime()).find((r) => r.billId === 'bill_0115')
   assert.equal(row.merged, true)
-  assert.equal(row.tableCode, 'A01 đang ghép A04')
+  assert.equal(row.tableCode, 'A01 + A04')
   assert.match(row.search, /A04/)
 })
 
@@ -519,8 +519,74 @@ test('a single-table bill, or a session without billId, stays a single table', (
   )
 })
 
-test('closed sessions of the same billId do not join the merged tables', () => {
+test('a session that payment closed stays on its merged bill', () => {
   const d = seed()
   d.sessions.find((s) => s.id === 'ts_0115_2').closedAt = now.toISOString()
-  assert.equal(billView(d, 'bill_0115').merged, false)
+  assert.equal(billView(d, 'bill_0115').merged, true)
+})
+
+for (const count of [1, 2, 3]) {
+  test(`a paid bill of ${count} table(s) keeps every table's dishes`, async () => {
+    const { cashierNotificationParts } = await import(moduleUrl('src/api/billing/notifications.ts'))
+    const d = seed()
+    const picked = d.sessions
+      .filter((s) => !s.closedAt && d.orders.some((o) => o.sessionId === s.id))
+      .slice(0, count)
+    assert.equal(picked.length, count)
+    const bill = d.bills.find((b) => b.sessionId === picked[0].id)
+    for (const s of picked) Object.assign(s, { billId: bill.id, closedAt: now.toISOString() })
+    Object.assign(bill, { status: 'PAID', paidAt: now.toISOString() })
+
+    const view = billView(d, bill.id)
+    const orderIds = new Set(
+      d.orders.filter((o) => picked.some((s) => s.id === o.sessionId)).map((o) => o.id),
+    )
+    const expected = d.items.filter((i) => orderIds.has(i.orderId)).map((i) => i.id)
+    const codes = picked
+      .map((s) => d.tables.find((t) => t.id === s.tableId).code)
+      .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }))
+    assert.deepEqual(view.items.map((i) => i.id).sort(), expected.sort())
+    assert.deepEqual(
+      view.tables.map((t) => t.code),
+      codes,
+    )
+    assert.equal(
+      view.guests,
+      picked.reduce((sum, s) => sum + s.guests, 0),
+    )
+    const row = posRows(d, now.getTime()).find((r) => r.billId === bill.id)
+    assert.equal(row.tableCode, codes.join(' + '))
+    const parts = cashierNotificationParts(
+      { kind: 'PAYMENT_REQUEST', title: '', body: '', billId: bill.id },
+      d,
+    )
+    assert.equal(parts.table, `Bàn ${codes.join(' + ')}`)
+  })
+}
+
+test('a paid bill says which tables still need cleaning', () => {
+  const d = seed()
+  const sessions = d.sessions.filter((s) => s.id === 'ts_0115' || s.billId === 'bill_0115')
+  assert.equal(sessions.length, 2)
+  for (const s of sessions) s.closedAt = now.toISOString()
+  const tables = sessions.map((s) => d.tables.find((t) => t.id === s.tableId))
+  for (const table of tables) table.status = 'CLEANING'
+  const note = () => cleaningNote(billView(d, 'bill_0115'))
+  assert.equal(note(), 'Bàn A01 + A04 cần dọn')
+  tables.find((t) => t.code === 'A01').status = 'AVAILABLE'
+  assert.equal(note(), 'Bàn A04 cần dọn · Bàn A01 đã dọn')
+  tables.find((t) => t.code === 'A04').status = 'AVAILABLE'
+  assert.equal(note(), 'Bàn A01 + A04 đã dọn')
+})
+
+test('a cleaned table that serves new guests stays cleaned on the old bill', () => {
+  const d = seed()
+  const view = billView(d, 'bill_0112')
+  const session = d.sessions.find((s) => s.id === view.session.id)
+  const table = d.tables.find((t) => t.id === session.tableId)
+  session.closedAt = now.toISOString()
+  table.status = 'CLEANING'
+  assert.equal(cleaningNote(billView(d, 'bill_0112')), 'bàn cần dọn')
+  d.sessions.push({ ...session, id: 'later', billId: 'other', openedAt: now.toISOString() })
+  assert.equal(cleaningNote(billView(d, 'bill_0112')), 'bàn đã dọn')
 })

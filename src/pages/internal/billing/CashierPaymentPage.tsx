@@ -163,7 +163,7 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
               <span className="c-merged-note">Hóa đơn chung của các bàn: {tableCodes}</span>
             )}
             <span>
-              {view.session.guests} khách · {view.dishCount} món
+              {view.guests} khách · {view.dishCount} món
             </span>
             <Link to={cashierPaths.bill(bill.id)} className="k-btn k-btn--ghost c-bill-more">
               Chi tiết
@@ -505,30 +505,22 @@ function CashForm({
 
   return (
     <form
-      className="c-tender"
+      className="c-tender c-tender--cash"
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
         void submit()
       }}
     >
-      <div className="c-tender-row">
-        <MoneyInput
-          label="Khách đưa"
-          value={tendered}
-          onChange={edit}
-          large
-          autoFocus
-          inputRef={tenderInput}
-          placeholder="0"
-        />
-        {full && (
-          <div className="c-change" aria-live="polite">
-            <span>Tiền thừa trả khách</span>
-            <b>{formatVnd(change)}</b>
-          </div>
-        )}
-      </div>
+      <MoneyInput
+        label="Khách đưa"
+        value={tendered}
+        onChange={(value) => edit(value || null)}
+        large
+        autoFocus
+        inputRef={tenderInput}
+        placeholder="Nhập số tiền khách đưa"
+      />
       <div className="c-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
         {cashSuggestions(remaining).map((value) => (
           <button
@@ -542,13 +534,12 @@ function CashForm({
           </button>
         ))}
       </div>
-      {!entered && <p className="k-hint">Nhập số tiền khách đưa</p>}
-      {!!entered && !full && (
-        <Alert tone="warning" icon="info">
-          Thiếu {formatVnd(remaining - entered)}. Thu {formatVnd(entered)} tiền mặt, phần còn lại
-          thu tiếp bằng payOS.
-        </Alert>
-      )}
+      <p className={full ? 'c-cash-note c-cash-note--change' : 'c-cash-note'} aria-live="polite">
+        {!!entered &&
+          (full
+            ? `Trả lại khách ${formatVnd(change)}`
+            : `Còn thiếu ${formatVnd(remaining - entered)}`)}
+      </p>
       {error && (
         <Alert tone="danger" icon="alert">
           {error}
@@ -781,7 +772,7 @@ function PaymentResult({
         {settled ? (
           <>
             Hóa đơn {view.bill.code} đã thanh toán đủ. Phiên phục vụ đã đóng và bàn{' '}
-            {view.table.code} đã được trả.
+            {mergedTableTitle(view.tables)} đã được trả.
           </>
         ) : (
           <>

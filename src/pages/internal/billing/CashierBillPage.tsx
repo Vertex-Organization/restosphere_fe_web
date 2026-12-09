@@ -2,6 +2,7 @@ import { METHOD_LABEL, REQUEST_TYPE_LABEL, TABLE_STATUS_LABEL } from '../../../a
 import { formatAmount, formatVnd } from '../../../api/billing/money'
 import {
   billView,
+  cleaningNote,
   hasPermission,
   mergedTableTitle,
   paymentBlock,
@@ -111,7 +112,7 @@ export default function CashierBillPage({ id }: { id: string }) {
             <div className="c-facts c-facts--flat">
               <div>
                 <span>Khách</span>
-                <b>{session.guests}</b>
+                <b>{view.guests}</b>
               </div>
               <div>
                 <span>Phục vụ</span>
@@ -123,7 +124,7 @@ export default function CashierBillPage({ id }: { id: string }) {
               </div>
               <div>
                 <span>Bàn</span>
-                <b>{TABLE_STATUS_LABEL[table.status]}</b>
+                <b>{paid ? cleaningNote(view) : TABLE_STATUS_LABEL[table.status]}</b>
               </div>
             </div>
           </section>

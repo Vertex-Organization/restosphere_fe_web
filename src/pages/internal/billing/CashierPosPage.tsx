@@ -3,6 +3,7 @@ import { useDeferredValue, useEffect, useRef, useState, type KeyboardEvent } fro
 import { formatVnd } from '../../../api/billing/money'
 import {
   billView,
+  cleaningNote,
   discountBlock,
   hasPermission,
   matchesFilter,
@@ -50,18 +51,18 @@ interface TileLook {
 
 function tileLook(row: PosRow, now: number): TileLook {
   if (row.status === 'PAID') {
-    return row.guestLeft
+    return row.cleaned
       ? {
           tone: 'muted',
           icon: 'check',
-          text: 'Khách đã rời',
+          text: 'Bàn đã dọn',
           time: row.paidAt ? formatTime(row.paidAt) : '',
           timeTone: 'muted',
         }
       : {
           tone: 'success',
           icon: 'checkCircle',
-          text: 'Đã thanh toán',
+          text: 'Bàn cần dọn',
           time: row.paidAt ? formatTime(row.paidAt) : '',
           timeTone: 'muted',
         }
@@ -231,7 +232,7 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
                         Ghép bàn
                       </span>
                     )}
-                    <span className="c-tile-top">
+                    <span className={`c-tile-top${row.merged ? ' c-tile-top--merged' : ''}`}>
                       <span className="c-tile-table" title={row.tableCode}>
                         {row.tableCode}
                       </span>
@@ -376,7 +377,7 @@ function BillPanel({ billId }: { billId: string }) {
           <span className="c-bill-facts">
             <span>
               <Icon name="users" size={13} />
-              {session.guests} khách
+              {view.guests} khách
             </span>
             {elapsed && (
               <span>
@@ -536,7 +537,7 @@ function BillPanel({ billId }: { billId: string }) {
 
 /** At most a couple of one-line notices; details live on the bill and payment pages. */
 function Notices({ view }: { view: BillView }) {
-  const { bill, session } = view
+  const { bill } = view
   const out = []
   if (view.failed && !view.pending && bill.status !== 'PAID') {
     out.push(
@@ -580,14 +581,9 @@ function Notices({ view }: { view: BillView }) {
     )
   }
   if (bill.status === 'PAID') {
-    const where = session.closedAt
-      ? 'bàn đã dọn'
-      : session.guestLeftAt
-        ? 'khách đã rời, bàn đang dọn'
-        : 'khách vẫn tại bàn'
     out.push(
       <Alert key="paid" tone="success" icon="checkCircle">
-        Thanh toán lúc {bill.paidAt ? formatTime(bill.paidAt) : '—'} · {where}
+        Thanh toán lúc {bill.paidAt ? formatTime(bill.paidAt) : '—'} · {cleaningNote(view)}
       </Alert>,
     )
   }

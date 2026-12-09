@@ -22,6 +22,7 @@ export interface Area {
   name: string
   active: boolean
   sortOrder: number
+  floorZone?: number | null
 }
 export type TableStatus = 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'OUT_OF_SERVICE'
 export interface RestaurantTable {
@@ -32,6 +33,7 @@ export interface RestaurantTable {
   status: TableStatus
   sessionId?: string
   hasActiveReservation?: boolean
+  floorSlot?: number | null
 }
 export interface TableSession {
   id: string
@@ -225,6 +227,7 @@ export interface ManagerReport {
   }
 }
 export type ManagerCommand =
+  | { type: 'table.move'; id: string; areaId: string; floorSlot: number }
   | { type: 'area.update'; area: Area }
   | { type: 'area.create'; name: string; active: boolean; sortOrder: number }
   | { type: 'area.delete'; id: string }

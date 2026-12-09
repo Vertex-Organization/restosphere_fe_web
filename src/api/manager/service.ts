@@ -129,6 +129,7 @@ interface ManagerTableDto {
   status: RestaurantTable['status']
   sessionId: string | null
   hasActiveReservation: boolean
+  floorSlot: number | null
 }
 
 interface ReservationDto {
@@ -315,6 +316,7 @@ const toTable = ({
   status,
   sessionId,
   hasActiveReservation,
+  floorSlot,
 }: ManagerTableDto): RestaurantTable => ({
   id,
   code,
@@ -323,6 +325,7 @@ const toTable = ({
   status,
   sessionId: sessionId ?? undefined,
   hasActiveReservation,
+  floorSlot,
 })
 const toCategory = ({ id, name, visible, sortOrder, group }: CategoryDto): MenuCategory => ({
   id,
@@ -605,6 +608,14 @@ export const managerService = {
           body: JSON.stringify({ tableId: command.tableId, reason: command.reason }),
         },
       )
+      return managerService.load()
+    }
+    if (command.type === 'table.move') {
+      const { id, areaId, floorSlot } = command
+      await authenticatedRequest<unknown>(`tables/${encodeURIComponent(id)}/position`, {
+        method: 'PATCH',
+        body: JSON.stringify({ areaId, floorSlot }),
+      })
       return managerService.load()
     }
     if (command.type === 'table.update') {

@@ -76,61 +76,42 @@ test('combined filters affect both views while keeping total counts per area', (
   )
 })
 
-test('reference codes keep their slots, including the two round tables in H', () => {
-  const plan = (zone, ...codes) =>
-    makeFloorPlan(
-      zone,
-      codes.map((code) => ({ code })),
-    )
-  const patio = plan('A', 'A01', 'A06', 'A09', 'A10')
+test('saved slots ignore table codes and enforce the 4/4/12 footprints', () => {
+  for (const [zone, limit] of [
+    ['A', 4],
+    ['B', 4],
+    ['H', 12],
+  ]) {
+    const tables = Array.from({ length: limit + 1 }, (_, floorSlot) => ({
+      code: `Renamed-${floorSlot}`,
+      floorSlot,
+    }))
+    const plan = makeFloorPlan(zone, tables)
+    assert.equal(plan.furniture.length, limit)
+    assert.deepEqual(plan.outsidePlan, [tables[limit]])
+    assert.deepEqual(makeFloorPlan(zone, [tables[2]]).furniture[0], plan.furniture[2])
+  }
+  const plan = makeFloorPlan('B', [{ code: 'A99', floorSlot: 3 }])
   assert.deepEqual(
-    patio.furniture.map(({ column, row, table }) => [column, row, table.code]),
-    [
-      [1, 1, 'A01'],
-      [5, 1, 'A10'],
-      [9, 2, 'A06'],
-      [9, 3, 'A09'],
-    ],
-  )
-  assert.deepEqual(
-    plan('B', 'B06').furniture.map(({ column, row }) => [column, row]),
-    [[9, 2]],
-  )
-  const indoor = plan('H', 'H03', 'H07', 'H08')
-  assert.deepEqual(
-    indoor.furniture.map(({ column, row, round }) => [column, row, Boolean(round)]),
-    [
-      [9, 1, false],
-      [3, 3, true],
-      [7, 3, true],
-    ],
+    plan.furniture.map(({ column, row }) => [column, row]),
+    [[7, 2]],
   )
 })
 
-test('unmapped rooms and tables beyond photo capacity can still be listed', () => {
-  const makeGroup = (name) => ({ area: { name }, tables: [], visible: [] })
-  const groupA = makeGroup('Khu A · Sân vườn')
-  const groupB = makeGroup('Sân hiên')
-  const groupH = makeGroup('Sảnh trong nhà')
-  const extraRoom = makeGroup('Phòng riêng')
+test('zone identity survives renaming, sorting and filtering; legacy overflow stays visible', () => {
+  const makeGroup = (name, floorZone) => ({ area: { name, floorZone }, tables: [], visible: [] })
+  const groupA = makeGroup('Completely renamed', 1)
+  const groupB = makeGroup('Khu A', 2)
+  const groupH = makeGroup('Outside', 3)
+  const extraRoom = makeGroup('Legacy', null)
   const orphan = { area: null, tables: [], visible: [] }
-  const { planned, outsidePlan } = placeFloorGroups([groupB, groupA, groupH, extraRoom, orphan])
+  const { planned, outsidePlan } = placeFloorGroups([groupB, groupH, groupA, extraRoom, orphan])
   assert.equal(planned.get('A'), groupA)
   assert.equal(planned.get('B'), groupB)
   assert.equal(planned.get('H'), groupH)
   assert.deepEqual(outsidePlan, [extraRoom, orphan])
-  const moved = makeFloorPlan('B', [{ code: 'H07' }, { code: 'B06' }])
-  assert.deepEqual(
-    moved.furniture.map(({ column, row }) => [column, row]),
-    [
-      [1, 1],
-      [9, 2],
-    ],
-  )
-  const full = makeFloorPlan(
-    'B',
-    ['B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'B07'].map((code) => ({ code })),
-  )
-  assert.equal(full.furniture.length, 6)
-  assert.deepEqual(full.outsidePlan, [{ code: 'B07' }])
+  assert.equal(placeFloorGroups([groupB]).planned.get('B'), groupB)
+  const invalid = [{ floorSlot: null }, { floorSlot: -1 }, { floorSlot: 4 }]
+  assert.deepEqual(makeFloorPlan('A', invalid).outsidePlan, invalid)
+  assert.equal(makeFloorPlan('A', [{ floorSlot: 0 }, { floorSlot: 0 }]).outsidePlan.length, 1)
 })

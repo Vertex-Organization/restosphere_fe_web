@@ -111,6 +111,10 @@ export interface BillView {
   /** Every table sharing this bill (one entry when not merged). */
   tables: RestaurantTable[]
   merged: boolean
+  /** Tables of the bill still waiting to be cleaned. */
+  toClean: RestaurantTable[]
+  /** Guests of every table on the bill. */
+  guests: number
   waiterName: string
   rounds: OrderRound[]
   items: OrderItem[]
@@ -131,21 +135,54 @@ export interface BillView {
   dishCount: number
 }
 
-/** The bill's own session plus every other open session on the same bill (merged tables). */
-function billSessions(data: CashierData, bill: Bill, session: TableSession) {
-  return data.sessions.filter(
-    (s) => s.id === session.id || (!s.closedAt && !!s.billId && s.billId === bill.id),
-  )
+/** Every session on the bill (merged tables share one), including those payment has closed. */
+function billSessions(data: CashierData, bill: Bill) {
+  return data.sessions.filter((s) => s.id === bill.sessionId || s.billId === bill.id)
 }
 
-/** Same wording as the waiter app: `A01` or `A01 đang ghép A04, A05`. */
+const byCode = (a?: RestaurantTable, b?: RestaurantTable) =>
+  (a?.code ?? '').localeCompare(b?.code ?? '', 'vi', { numeric: true })
+
+export function billTables(data: CashierData, bill: Bill) {
+  const ids = new Set(billSessions(data, bill).map((s) => s.tableId))
+  return data.tables.filter((t) => ids.has(t.id)).sort(byCode)
+}
+
+/** Same wording as the waiter app: `A01` or `A01 + A04 + A05`. */
 export const mergedTableTitle = (tables: readonly { code: string }[]) =>
-  tables.length > 1
-    ? `${tables[0].code} đang ghép ${tables
-        .slice(1)
-        .map((t) => t.code)
-        .join(', ')}`
-    : (tables[0]?.code ?? '—')
+  tables.map((t) => t.code).join(' + ') || '—'
+
+/** Tables of the bill no one has cleaned yet: still seated, or paid and not used since. */
+function tablesToClean(data: CashierData, bill: Bill) {
+  const waiting = new Set(
+    billSessions(data, bill)
+      .filter(
+        (session) =>
+          !session.closedAt ||
+          (data.tables.some((t) => t.id === session.tableId && t.status === 'CLEANING') &&
+            !data.sessions.some(
+              (other) =>
+                other.id !== session.id &&
+                other.tableId === session.tableId &&
+                (!other.closedAt || other.openedAt >= session.openedAt),
+            )),
+      )
+      .map((session) => session.tableId),
+  )
+  return billTables(data, bill).filter((t) => waiting.has(t.id))
+}
+
+/** What a paid bill says about its tables; a merged bill names each of them. */
+export function cleaningNote({ tables, toClean }: Pick<BillView, 'tables' | 'toClean'>) {
+  if (tables.length < 2) return toClean.length ? 'bàn cần dọn' : 'bàn đã dọn'
+  const done = tables.filter((t) => !toClean.some((waiting) => waiting.id === t.id))
+  return [
+    toClean.length ? `Bàn ${mergedTableTitle(toClean)} cần dọn` : '',
+    done.length ? `Bàn ${mergedTableTitle(done)} đã dọn` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
 export function billView(data: CashierData, billId: string): BillView | null {
   const bill = data.bills.find((b) => b.id === billId)
@@ -153,14 +190,10 @@ export function billView(data: CashierData, billId: string): BillView | null {
   const table = session && data.tables.find((t) => t.id === session.tableId)
   if (!bill || !session || !table) return null
 
-  // Every round of every session on the bill (merged tables share one bill), grouped by table.
-  const sessions = billSessions(data, bill, session)
+  // Every round of every session on the bill, grouped by table.
+  const sessions = billSessions(data, bill)
   const tableOf = (s?: TableSession) => data.tables.find((t) => t.id === s?.tableId)
-  const byCode = (a?: RestaurantTable, b?: RestaurantTable) =>
-    (a?.code ?? '').localeCompare(b?.code ?? '', 'vi', { numeric: true })
-  const tables = [...new Set(sessions.map(tableOf).filter((t): t is RestaurantTable => !!t))].sort(
-    byCode,
-  )
+  const tables = billTables(data, bill)
   const rounds = data.orders
     .filter((o) => sessions.some((s) => s.id === o.sessionId))
     .map((order) => ({
@@ -182,6 +215,8 @@ export function billView(data: CashierData, billId: string): BillView | null {
     table,
     tables,
     merged: tables.length > 1,
+    toClean: tablesToClean(data, bill),
+    guests: sessions.reduce((sum, member) => sum + member.guests, 0),
     waiterName: staffName(data, session.waiterId),
     rounds,
     items,
@@ -283,7 +318,7 @@ export interface PosRow {
   transferFailed: boolean
   requestPending: boolean
   unserved: number
-  guestLeft: boolean
+  cleaned: boolean
   search: string
 }
 
@@ -315,7 +350,7 @@ export function posRows(data: CashierData, now: number): PosRow[] {
       tableCode: mergedTableTitle(view.tables),
       merged: view.merged,
       area: view.table.area,
-      guests: session.guests,
+      guests: view.guests,
       status: bill.status,
       openedAt: session.openedAt,
       requestedAt: bill.requestedAt,
@@ -329,7 +364,7 @@ export function posRows(data: CashierData, now: number): PosRow[] {
       transferFailed: !!view.failed,
       requestPending: !!view.blockingRequest,
       unserved: view.unserved.length,
-      guestLeft: !!session.guestLeftAt,
+      cleaned: !view.toClean.length,
       search: `${view.tables.map((t) => t.code).join(' ')} ${bill.code} ${view.table.area} ${BILL_STATUS_LABEL[bill.status]}`,
     })
   }

@@ -1,6 +1,11 @@
 import { METHOD_LABEL, REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
-import { hasPermission, staffName } from '../../../api/billing/selectors'
+import {
+  billTables,
+  hasPermission,
+  mergedTableTitle,
+  staffName,
+} from '../../../api/billing/selectors'
 import { Icon } from '../../../components/billing/Icon'
 import { PaymentStatusBadge, RequestStatusBadge } from '../../../components/billing/ui'
 import { formatDate, formatTime } from '../../../components/kitchen/format'
@@ -33,8 +38,7 @@ export default function CashierTransactionPage({ id }: { id: string }) {
   }
 
   const bill = data.bills.find((b) => b.id === payment.billId)
-  const session = data.sessions.find((s) => s.id === bill?.sessionId)
-  const table = data.tables.find((t) => t.id === session?.tableId)
+  const tables = bill ? billTables(data, bill) : []
   const shift = data.shifts.find((s) => s.id === payment.shiftId)
   const requests = data.requests.filter((r) => r.paymentId === payment.id)
 
@@ -77,7 +81,7 @@ export default function CashierTransactionPage({ id }: { id: string }) {
             )}
           </dd>
           <dt>Bàn</dt>
-          <dd>{table ? `${table.code} · ${table.area}` : '—'}</dd>
+          <dd>{tables.length ? `${mergedTableTitle(tables)} · ${tables[0].area}` : '—'}</dd>
           <dt>Tạo lúc</dt>
           <dd>{when(payment.createdAt)}</dd>
           <dt>Hoàn tất</dt>

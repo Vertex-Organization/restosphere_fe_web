@@ -2,7 +2,13 @@ import { useState } from 'react'
 import { describeTableChange, isTableChange } from '../../../api/billing/tableChanges'
 import { METHOD_LABEL, REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
-import { billView, isHandledToday, isRequestStale, staffName } from '../../../api/billing/selectors'
+import {
+  billView,
+  isHandledToday,
+  isRequestStale,
+  mergedTableTitle,
+  staffName,
+} from '../../../api/billing/selectors'
 import type { CashierData, CashierRequest, RequestType } from '../../../api/billing/types'
 import { minutesBetween } from '../../../api/kitchen/selectors'
 import { ago } from '../../../components/billing/format'
@@ -65,7 +71,7 @@ export default function CashierRequestsPage({ selectedId }: { selectedId: string
     !olderShown &&
     data.requests.some((r) => r.status !== 'PENDING' && !isHandledToday(r, now))
 
-  const tableOf = (billId: string) => billView(data, billId)?.table.code ?? '—'
+  const tableOf = (billId: string) => mergedTableTitle(billView(data, billId)?.tables ?? [])
   const counts = Object.fromEntries(
     TABS.map((t) => [t.id, data.requests.filter((r) => inTab(r, t.id, now, olderShown)).length]),
   ) as Record<Tab, number>
@@ -213,7 +219,7 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
         <div className="c-facts">
           <div>
             <span>Bàn</span>
-            <b>{view.table.code}</b>
+            <b>{mergedTableTitle(view.tables)}</b>
           </div>
           <div>
             <span>Hóa đơn</span>
