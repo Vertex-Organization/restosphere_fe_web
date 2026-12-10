@@ -7,7 +7,6 @@ import {
   discountBlock,
   hasPermission,
   matchesFilter,
-  mergedTableTitle,
   paidSinceOf,
   paymentBlock,
   posRows,
@@ -21,6 +20,7 @@ import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { ShiftOverdueBanner } from '../../../components/billing/ShiftOverdueBanner'
 import { shortDuration } from '../../../components/billing/format'
 import { Icon, type IconName } from '../../../components/billing/Icon'
+import { MergedTables } from '../../../components/billing/MergedTables'
 import { Alert, BillStatusBadge } from '../../../components/billing/ui'
 import { formatTime, searchable } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
@@ -216,7 +216,7 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
                       </span>
                     )}
                     <span className={`c-tile-top${row.merged ? ' c-tile-top--merged' : ''}`}>
-                      <span className="c-tile-table" title={row.tableCode}>
+                      <span className="c-tile-table" title={row.tableList}>
                         {row.tableCode}
                       </span>
                       {look.time && (
@@ -282,7 +282,6 @@ function BillPanel({ billId }: { billId: string }) {
   }
 
   const { bill, session } = view
-  const tableCodes = mergedTableTitle(view.tables)
   const block = paymentBlock(data, view, user)
   const discountReason = discountBlock(view, user)
   const paid = bill.status === 'PAID'
@@ -338,9 +337,9 @@ function BillPanel({ billId }: { billId: string }) {
         </Link>
         <div className="c-bill-titlebar">
           <h2 id="bill-title" className="c-bill-title">
-            Bàn {tableCodes}
+            Bàn {view.representative.code}
           </h2>
-          {view.merged && <span className="k-badge k-badge--neutral">Ghép bàn</span>}
+          <MergedTables view={view} />
           <BillStatusBadge status={bill.status} />
           <span className="c-bill-facts">
             <span>

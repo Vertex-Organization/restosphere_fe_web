@@ -1,7 +1,7 @@
 import { notificationTitle } from '../kitchen/labels'
 import { notificationLine } from '../kitchen/notifications'
 import { formatVnd } from './money'
-import { billView, mergedTableTitle } from './selectors'
+import { billTableTitle, billView } from './selectors'
 import type { CashierData, CashierNotification } from './types'
 
 const SHORT_KIND_LABEL: Record<string, string> = {
@@ -28,7 +28,7 @@ export function cashierNotificationParts(n: NotificationSource, data: CashierDat
     return { table: '', detail: notificationLine(notificationTitle(n.kind, n.title), n.body) }
   }
   const payment = n.paymentId ? data.payments.find((p) => p.id === n.paymentId) : undefined
-  const table = `Bàn ${mergedTableTitle(view.tables)}`
+  const table = `Bàn ${billTableTitle(view)}`
   if (payment) return { table, detail: formatVnd(payment.amount) }
   return { table, detail: n.body }
 }

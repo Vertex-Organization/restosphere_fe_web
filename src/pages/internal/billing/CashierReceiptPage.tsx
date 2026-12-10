@@ -1,12 +1,7 @@
 import { Fragment, useEffect } from 'react'
 import { METHOD_LABEL } from '../../../api/billing/labels'
 import { formatAmount, formatVnd, isBillable } from '../../../api/billing/money'
-import {
-  billView,
-  hasPermission,
-  mergedTableTitle,
-  staffName,
-} from '../../../api/billing/selectors'
+import { billView, hasPermission, billTableTitle, staffName } from '../../../api/billing/selectors'
 import type { PaymentMethod } from '../../../api/billing/types'
 import { Icon } from '../../../components/billing/Icon'
 import { QrCode } from '../../../components/billing/QrCode'
@@ -54,11 +49,11 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
     )
   }
 
-  // Same dish at the same price from several rounds of one table prints as one line.
-  const sections = view.tables.map((table) => {
+  // Same dish at the same price from several rounds prints as one line; a merged bill's dishes
+  // belong to the bill, so they are not split by table.
+  const sections = [view.representative].map((table) => {
     const lines = new Map<string, { name: string; quantity: number; unitPrice: number }>()
     for (const round of view.rounds) {
-      if (round.table?.id !== table.id) continue
       for (const item of round.items) {
         if (!isBillable(item)) continue
         const key = `${item.menuItemId}:${item.unitPrice}`
@@ -149,7 +144,7 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
           <div>
             <dt>Bàn</dt>
             <dd>
-              {mergedTableTitle(view.tables)} · {view.guests} khách
+              {billTableTitle(view)} · {view.guests} khách
             </dd>
           </div>
           <div>
@@ -171,7 +166,6 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
         <ul className="c-r-items">
           {sections.map(({ table, lines }) => (
             <Fragment key={table.id}>
-              {view.merged && lines.length > 0 && <li className="c-r-table">Bàn {table.code}</li>}
               {lines.map(([key, line]) => (
                 <li key={key}>
                   <span className="c-r-item">{line.name}</span>

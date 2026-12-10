@@ -24,7 +24,9 @@ function moduleUrl(file) {
 const { createSeedData } = await import(moduleUrl('scripts/fixtures/billing.ts'))
 const { isBillable, subtotalOf } = await import(moduleUrl('src/api/billing/money.ts'))
 const { applyCashierCommand } = await import(moduleUrl('src/api/billing/rules.ts'))
-const { billView, cleaningNote, posRows } = await import(moduleUrl('src/api/billing/selectors.ts'))
+const { billTableTitle, billView, cleaningNote, mergedTableTitle, posRows } = await import(
+  moduleUrl('src/api/billing/selectors.ts')
+)
 const { applyDevEvent } = await import(moduleUrl('scripts/fixtures/billingEvents.ts'))
 
 const now = new Date('2026-11-12T12:00:00+07:00')
@@ -464,14 +466,42 @@ test('a bill shared by several open sessions is a merged bill with every table',
     view.tables.map((t) => t.code),
     ['A01', 'A04'],
   )
+  // Dishes belong to the bill: rounds are one list in the order they were sent, with no table.
+  assert.ok(view.rounds.every((r) => !('table' in r)))
   assert.deepEqual(
-    [...new Set(view.rounds.map((r) => r.table.code))],
-    ['A01', 'A04'].filter((code) => view.rounds.some((r) => r.table.code === code)),
+    view.rounds.map((r) => r.order.submittedAt),
+    view.rounds.map((r) => r.order.submittedAt).sort(),
   )
   const row = posRows(d, now.getTime()).find((r) => r.billId === 'bill_0115')
   assert.equal(row.merged, true)
-  assert.equal(row.tableCode, 'A01 + A04')
+  assert.equal(row.tableCode, 'A01 · ghép 2 bàn')
+  assert.equal(row.tableList, 'A01 + A04')
   assert.match(row.search, /A04/)
+})
+
+test('a merged bill is named by the representative table the waiter chose', () => {
+  const d = seed()
+  const a04 = d.tables.find((t) => t.code === 'A04')
+  d.bills.find((b) => b.id === 'bill_0115').representativeTableId = a04.id
+  const view = billView(d, 'bill_0115')
+  assert.equal(view.representative.code, 'A04')
+  assert.equal(billTableTitle(view), 'A04 · ghép 2 bàn')
+  assert.equal(
+    posRows(d, now.getTime()).find((r) => r.billId === 'bill_0115').tableCode,
+    'A04 · ghép 2 bàn',
+  )
+  // A table that left the bill falls back to the first table.
+  d.bills.find((b) => b.id === 'bill_0115').representativeTableId = 'gone'
+  assert.equal(billTableTitle(billView(d, 'bill_0115')), 'A01 · ghép 2 bàn')
+})
+
+test('a single table is named by its code alone', () => {
+  assert.equal(mergedTableTitle([{ code: 'B02' }]), 'B02')
+  assert.equal(mergedTableTitle([]), '—')
+  assert.equal(
+    mergedTableTitle([{ code: 'A06' }, { code: 'A07' }, { code: 'A08' }]),
+    'A06 · ghép 3 bàn',
+  )
 })
 
 test('a single-table bill, or a session without billId, stays a single table', () => {
@@ -523,13 +553,16 @@ for (const count of [1, 2, 3]) {
       view.guests,
       picked.reduce((sum, s) => sum + s.guests, 0),
     )
+    // No representative chosen: the bill is named by its first table.
+    const first = d.tables.find((t) => t.id === picked[0].tableId).code
+    const title = count > 1 ? `${first} · ghép ${count} bàn` : first
     const row = posRows(d, now.getTime()).find((r) => r.billId === bill.id)
-    assert.equal(row.tableCode, codes.join(' + '))
+    assert.equal(row.tableCode, title)
     const parts = cashierNotificationParts(
       { kind: 'TRANSFER_RECEIVED', title: '', body: '', billId: bill.id },
       d,
     )
-    assert.equal(parts.table, `Bàn ${codes.join(' + ')}`)
+    assert.equal(parts.table, `Bàn ${title}`)
   })
 }
 

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { METHOD_LABEL, REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
 import {
-  billTables,
   hasPermission,
-  mergedTableTitle,
+  billTableTitle,
+  billView,
   staffName,
   voidRequestBlock,
 } from '../../../api/billing/selectors'
@@ -118,7 +118,7 @@ export default function CashierTransactionPage({ id }: { id: string }) {
   }
 
   const bill = data.bills.find((b) => b.id === payment.billId)
-  const tables = bill ? billTables(data, bill) : []
+  const view = bill ? billView(data, bill.id) : null
   const shift = data.shifts.find((s) => s.id === payment.shiftId)
   const requests = data.requests.filter((r) => r.paymentId === payment.id)
 
@@ -161,7 +161,7 @@ export default function CashierTransactionPage({ id }: { id: string }) {
             )}
           </dd>
           <dt>Bàn</dt>
-          <dd>{tables.length ? `${mergedTableTitle(tables)} · ${tables[0].area}` : '—'}</dd>
+          <dd>{view ? `${billTableTitle(view)} · ${view.representative.area}` : '—'}</dd>
           <dt>Tạo lúc</dt>
           <dd>{when(payment.createdAt)}</dd>
           <dt>Hoàn tất</dt>

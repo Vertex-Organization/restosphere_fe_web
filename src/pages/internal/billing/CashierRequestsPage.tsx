@@ -6,7 +6,7 @@ import {
   billView,
   isHandledToday,
   isRequestStale,
-  mergedTableTitle,
+  billTableTitle,
   staffName,
 } from '../../../api/billing/selectors'
 import type { CashierData, CashierRequest, RequestType } from '../../../api/billing/types'
@@ -71,7 +71,10 @@ export default function CashierRequestsPage({ selectedId }: { selectedId: string
     !olderShown &&
     data.requests.some((r) => r.status !== 'PENDING' && !isHandledToday(r, now))
 
-  const tableOf = (billId: string) => mergedTableTitle(billView(data, billId)?.tables ?? [])
+  const tableOf = (billId: string) => {
+    const view = billView(data, billId)
+    return view ? billTableTitle(view) : '—'
+  }
   const counts = Object.fromEntries(
     TABS.map((t) => [t.id, data.requests.filter((r) => inTab(r, t.id, now, olderShown)).length]),
   ) as Record<Tab, number>
@@ -219,7 +222,7 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
         <div className="c-facts">
           <div>
             <span>Bàn</span>
-            <b>{mergedTableTitle(view.tables)}</b>
+            <b>{billTableTitle(view)}</b>
           </div>
           <div>
             <span>Hóa đơn</span>

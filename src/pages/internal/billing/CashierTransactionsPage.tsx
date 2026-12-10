@@ -1,12 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
-import {
-  billTables,
-  hasPermission,
-  mergedTableTitle,
-  staffName,
-} from '../../../api/billing/selectors'
+import { hasPermission, billTableTitle, billView, staffName } from '../../../api/billing/selectors'
 import { HISTORY_PAGE_SIZE, takePage } from '../../../api/kitchen/paging'
 import type { PaymentMethod, PaymentStatus } from '../../../api/billing/types'
 import { Icon } from '../../../components/billing/Icon'
@@ -50,8 +45,8 @@ export default function CashierTransactionsPage() {
 
   const bills = new Map(data.bills.map((b) => [b.id, b]))
   const tableOf = (billId: string) => {
-    const bill = bills.get(billId)
-    return mergedTableTitle(bill ? billTables(data, bill) : [])
+    const view = bills.has(billId) ? billView(data, billId) : null
+    return view ? billTableTitle(view) : '—'
   }
   const rows = data.payments
     .map((payment) => ({

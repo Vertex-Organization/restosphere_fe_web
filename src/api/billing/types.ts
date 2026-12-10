@@ -121,6 +121,8 @@ export interface Bill {
   id: string
   code: string
   sessionId: string
+  /** Table a merged bill is shown as (chosen by the waiter); absent means its first table. */
+  representativeTableId?: string
   status: BillStatus
   /** Incremented on every change; money commands must send the version they saw. */
   version: number

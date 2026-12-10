@@ -6,7 +6,7 @@ import {
   depositRefundText,
   discountBlock,
   hasPermission,
-  mergedTableTitle,
+  billTableTitle,
   needsMemberPhone,
   paymentBlock,
   surplusChoiceError,
@@ -22,6 +22,7 @@ import type {
 } from '../../../api/billing/types'
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon, type IconName } from '../../../components/billing/Icon'
+import { MergedTables } from '../../../components/billing/MergedTables'
 import { QrCode } from '../../../components/billing/QrCode'
 import {
   Alert,
@@ -73,7 +74,7 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
     )
 
   const { bill } = view
-  const tableCodes = mergedTableTitle(view.tables)
+  const tableCodes = billTableTitle(view)
   const done = doneId ? data.payments.find((p) => p.id === doneId) : undefined
   const effective = view.pending ? 'PAYOS' : method
 
@@ -148,8 +149,8 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
           Quầy
         </Link>
         <h2 className="c-page-title">
-          Thanh toán · Bàn {tableCodes}
-          {view.merged && <span className="k-badge k-badge--neutral c-merged-badge">Ghép bàn</span>}
+          Thanh toán · Bàn {view.representative.code}
+          <MergedTables view={view} />
         </h2>
         <span className="c-bill-code">{bill.code}</span>
       </div>
@@ -162,9 +163,6 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
         <aside className="c-card c-pay-summary" aria-label="Hóa đơn">
           <div className="c-summary-head">
             <b>Bàn {tableCodes}</b>
-            {view.merged && (
-              <span className="c-merged-note">Hóa đơn chung của các bàn: {tableCodes}</span>
-            )}
             <span>
               {view.guests} khách · {view.dishCount} món
             </span>
@@ -931,7 +929,7 @@ function PaymentResult({
         {settled ? (
           <>
             Hóa đơn {view.bill.code} đã thanh toán đủ. Phiên phục vụ đã đóng và bàn{' '}
-            {mergedTableTitle(view.tables)} đã được trả.
+            {billTableTitle(view)} đã được trả.
           </>
         ) : (
           <>

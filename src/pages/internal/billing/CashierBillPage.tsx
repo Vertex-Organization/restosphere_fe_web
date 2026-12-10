@@ -4,12 +4,12 @@ import {
   billView,
   cleaningNote,
   hasPermission,
-  mergedTableTitle,
   paymentBlock,
   staffName,
 } from '../../../api/billing/selectors'
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon } from '../../../components/billing/Icon'
+import { MergedTables } from '../../../components/billing/MergedTables'
 import {
   Alert,
   BillStatusBadge,
@@ -39,7 +39,6 @@ export default function CashierBillPage({ id }: { id: string }) {
   }
 
   const { bill, session, table } = view
-  const tableCodes = mergedTableTitle(view.tables)
   const block = paymentBlock(data, view, user)
   const paid = bill.status === 'PAID'
   const canPay = !block || block.code === 'TRANSFER_PENDING'
@@ -52,8 +51,8 @@ export default function CashierBillPage({ id }: { id: string }) {
           Quầy
         </Link>
         <h2 className="c-page-title">
-          Bàn {tableCodes}
-          {view.merged && <span className="k-badge k-badge--neutral c-merged-badge">Ghép bàn</span>}
+          Bàn {view.representative.code}
+          <MergedTables view={view} />
         </h2>
         <BillStatusBadge status={bill.status} />
         <span className="c-bill-code">{bill.code}</span>

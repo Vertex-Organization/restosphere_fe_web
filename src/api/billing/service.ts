@@ -82,6 +82,7 @@ interface BillDto {
   id: string
   code: string
   sessionId: string
+  representativeTableId?: string | null
   status: string
   version: number
   createdAt: string
@@ -214,6 +215,7 @@ function toBill(dto: BillDto): Bill {
     id: dto.id,
     code: dto.code,
     sessionId: dto.sessionId,
+    ...(dto.representativeTableId ? { representativeTableId: dto.representativeTableId } : {}),
     status,
     version: dto.version,
     createdAt: dto.createdAt,

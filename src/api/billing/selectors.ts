@@ -98,11 +98,10 @@ export const succeededTotal = (payments: Payment[]) =>
 /** Requests that freeze the bill's amount until a manager decides. */
 export const BLOCKING_REQUESTS: CashierRequest['type'][] = ['DISCOUNT', 'BILL_ADJUSTMENT']
 
+/** One ordering round. Dishes of a merged bill belong to the bill, not to one of its tables. */
 export interface OrderRound {
   order: Order
   items: OrderItem[]
-  /** Table the round was ordered at (labelled on merged bills). */
-  table?: RestaurantTable
 }
 
 export interface BillView {
@@ -111,6 +110,8 @@ export interface BillView {
   table: RestaurantTable
   /** Every table sharing this bill (one entry when not merged). */
   tables: RestaurantTable[]
+  /** The table a merged bill is shown as. */
+  representative: RestaurantTable
   merged: boolean
   /** Tables of the bill still waiting to be cleaned. */
   toClean: RestaurantTable[]
@@ -149,9 +150,25 @@ export function billTables(data: CashierData, bill: Bill) {
   return data.tables.filter((t) => ids.has(t.id)).sort(byCode)
 }
 
-/** Same wording as the waiter app: `A01` or `A01 + A04 + A05`. */
-export const mergedTableTitle = (tables: readonly { code: string }[]) =>
+/** Every table code, in order: `A01 + A04 + A05`. Only for the expanded member list. */
+export const tableCodeList = (tables: readonly { code: string }[]) =>
   tables.map((t) => t.code).join(' + ') || '—'
+
+/**
+ * Same wording as the waiter app: `A01`, or for a merged bill its representative table and the
+ * size of the group, `A04 · ghép 3 bàn`. The member tables are shown only on demand.
+ */
+export function mergedTableTitle(
+  tables: readonly { id?: string; code: string }[],
+  representative?: { code: string },
+) {
+  if (tables.length < 2) return tables[0]?.code ?? '—'
+  return `${(representative ?? tables[0]).code} · ghép ${tables.length} bàn`
+}
+
+/** Title of a bill's tables. */
+export const billTableTitle = (view: Pick<BillView, 'tables' | 'representative'>) =>
+  mergedTableTitle(view.tables, view.representative)
 
 /** Tables of the bill no one has cleaned yet: still seated, or paid and not used since. */
 function tablesToClean(data: CashierData, bill: Bill) {
@@ -178,8 +195,8 @@ export function cleaningNote({ tables, toClean }: Pick<BillView, 'tables' | 'toC
   if (tables.length < 2) return toClean.length ? 'bàn cần dọn' : 'bàn đã dọn'
   const done = tables.filter((t) => !toClean.some((waiting) => waiting.id === t.id))
   return [
-    toClean.length ? `Bàn ${mergedTableTitle(toClean)} cần dọn` : '',
-    done.length ? `Bàn ${mergedTableTitle(done)} đã dọn` : '',
+    toClean.length ? `Bàn ${tableCodeList(toClean)} cần dọn` : '',
+    done.length ? `Bàn ${tableCodeList(done)} đã dọn` : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -191,18 +208,20 @@ export function billView(data: CashierData, billId: string): BillView | null {
   const table = session && data.tables.find((t) => t.id === session.tableId)
   if (!bill || !session || !table) return null
 
-  // Every round of every session on the bill, grouped by table.
+  // Every round of every session on the bill, as one list in the order they were sent.
   const sessions = billSessions(data, bill)
-  const tableOf = (s?: TableSession) => data.tables.find((t) => t.id === s?.tableId)
   const tables = billTables(data, bill)
   const rounds = data.orders
     .filter((o) => sessions.some((s) => s.id === o.sessionId))
     .map((order) => ({
       order,
-      table: tableOf(sessions.find((s) => s.id === order.sessionId)),
       items: data.items.filter((i) => i.orderId === order.id),
     }))
-    .sort((a, b) => byCode(a.table, b.table) || a.order.sequence - b.order.sequence)
+    .sort(
+      (a, b) =>
+        (a.order.submittedAt ?? '').localeCompare(b.order.submittedAt ?? '') ||
+        a.order.sequence - b.order.sequence,
+    )
   const items = rounds.flatMap((r) => r.items)
   const payments = billPayments(data, bill.id)
   const paid = succeededTotal(payments)
@@ -215,6 +234,7 @@ export function billView(data: CashierData, billId: string): BillView | null {
     session,
     table,
     tables,
+    representative: tables.find((t) => t.id === bill.representativeTableId) ?? table,
     merged: tables.length > 1,
     toClean: tablesToClean(data, bill),
     guests: sessions.reduce((sum, member) => sum + member.guests, 0),
@@ -330,6 +350,8 @@ export interface PosRow {
   billId: string
   billCode: string
   tableCode: string
+  /** Every table of a merged bill, for a tooltip. */
+  tableList: string
   merged: boolean
   area: string
   guests: number
@@ -374,7 +396,8 @@ export function posRows(data: CashierData, now: number): PosRow[] {
     rows.push({
       billId: bill.id,
       billCode: bill.code,
-      tableCode: mergedTableTitle(view.tables),
+      tableCode: billTableTitle(view),
+      tableList: tableCodeList(view.tables),
       merged: view.merged,
       area: view.table.area,
       guests: view.guests,
