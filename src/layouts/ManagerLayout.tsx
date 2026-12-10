@@ -31,8 +31,7 @@ const NAV: {
   { page: 'categories', label: 'Danh mục', icon: 'list' },
   { page: 'banners', label: 'Ảnh quảng bá', icon: 'image', group: 'Cửa hàng' },
   { page: 'customers', label: 'Khách hàng', icon: 'users', group: 'Khách hàng' },
-  { page: 'employees', label: 'Nhân viên', icon: 'user', group: 'Nhân sự' },
-  { page: 'shifts', label: 'Ca làm', icon: 'clipboard' },
+  // Staffing (employees, shifts) is out of scope for this phase: hidden from the menu, APIs kept.
   { page: 'discounts', label: 'Mã giảm giá', icon: 'percent', group: 'Kinh doanh' },
   { page: 'reports', label: 'Báo cáo', icon: 'cash' },
 ]

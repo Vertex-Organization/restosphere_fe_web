@@ -517,6 +517,28 @@
   text-align: center;
   color: var(--color-muted);
 }
+.sb-slide.is-photo > img {
+  width: min(720px, 100%);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 24px;
+  filter: none;
+  box-shadow: 0 18px 40px rgb(107 69 69 / 0.15);
+}
+.sb-slide.is-photo h3 {
+  margin-top: 28px;
+}
+.sb-slide p {
+  max-width: 640px;
+}
+.sb-slide-link {
+  margin-top: 16px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: inherit;
+}
 .sb-slider-dots {
   display: flex;
   align-items: center;

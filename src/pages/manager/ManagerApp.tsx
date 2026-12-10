@@ -17,8 +17,6 @@ import ReservationsPage from './ReservationsPage'
 import TablesPage from './TablesPage'
 import OrdersPage from './OrdersPage'
 import KitchenMonitorPage from './KitchenMonitorPage'
-import EmployeesPage from './EmployeesPage'
-import ShiftsPage from './ShiftsPage'
 import MenuPage from './MenuPage'
 import MenuItemPage from './MenuItemPage'
 import MenuCategoriesPage from './MenuCategoriesPage'
@@ -36,6 +34,8 @@ import '../../components/manager/manager.css'
 import '../../components/manager/workspace.css'
 import '../../components/manager/manager-v2.css'
 
+const HIDDEN_PAGES = new Set<ManagerPage | 'not-found'>(['employees', 'shifts'])
+
 function renderPage(page: ManagerPage | 'not-found', id: string): ReactNode {
   switch (page) {
     case 'dashboard':
@@ -48,10 +48,6 @@ function renderPage(page: ManagerPage | 'not-found', id: string): ReactNode {
       return <OrdersPage key={id} selectedId={id} />
     case 'kitchen':
       return <KitchenMonitorPage />
-    case 'employees':
-      return <EmployeesPage />
-    case 'shifts':
-      return <ShiftsPage />
     case 'menu':
       return <MenuPage />
     case 'menu-new':
@@ -91,7 +87,9 @@ function renderPage(page: ManagerPage | 'not-found', id: string): ReactNode {
 export default function ManagerApp() {
   const { pathname, params } = useManagerUrl()
   const user = useManagerUser()
-  const route = matchManagerRoute(pathname)
+  const matched = matchManagerRoute(pathname)
+  // Staffing (employees, shifts) is out of scope for this phase: its pages answer "not found".
+  const route = HIDDEN_PAGES.has(matched) ? 'not-found' : matched
   const id = matchManagerMenuItem(pathname)?.id ?? params.get('id') ?? ''
   useEffect(() => {
     const root = document.documentElement

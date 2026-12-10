@@ -54,6 +54,8 @@ export interface AdminSettings {
   timezone: string
   currency: string
   emailNotifications: boolean
+  /** Minutes before the booked time at which the kitchen starts preordered dishes (10 to 180). */
+  preorderLeadMinutes: number
 }
 
 export interface ReservationRules {
