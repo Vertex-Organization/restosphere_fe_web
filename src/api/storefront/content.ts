@@ -30,6 +30,8 @@ export const useContentPages = store.use
 
 /** The published pages and one page by slug, as the public site reads them. */
 export const loadPublicPages = () => apiRequest<ContentPage[]>('/storefront/pages')
+/** Published pages for the guest footer; empty until loaded or when the request fails. */
+export const usePublicPages = createRemoteStore<ContentPage[]>([], loadPublicPages).use
 export const loadPublicPage = (slug: string) =>
   apiRequest<ContentPage>(`/storefront/pages/${encodeURIComponent(slug)}`)
 

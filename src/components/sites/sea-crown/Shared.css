@@ -104,33 +104,23 @@
 }
 .sb-logo {
   position: absolute;
-  top: 20px;
+  top: 16px;
   left: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 6px 18px 6px 10px;
-  border: 1px solid rgb(201 165 107 / 42%);
-  border-radius: 999px;
-  background: var(--color-surface);
-  box-shadow: 0 8px 22px -10px rgb(0 0 0 / 72%);
+  display: block;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
   transform: translate(calc(-50% + var(--logo-x, 0px)), var(--logo-y, 0px));
   transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
 }
+/* The configured logo as it is: round, no frame; a transparent logo stays transparent. */
 .sb-logo img {
-  width: 72px;
-  height: auto;
-  filter: brightness(0) saturate(100%) invert(68%) sepia(29%) saturate(740%) hue-rotate(357deg)
-    brightness(95%) contrast(88%) drop-shadow(0 7px 18px rgb(0 0 0 / 35%));
-}
-.sb-logo-name {
-  color: var(--color-cream);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.13em;
-  white-space: nowrap;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 30%));
 }
 .sb-header-right {
   display: flex;
@@ -401,15 +391,9 @@
     font-size: 11px;
   }
   .sb-logo {
-    min-height: 32px;
-    padding: 0 12px;
-  }
-  .sb-logo img {
-    display: none;
-  }
-  .sb-logo-name {
-    font-size: 10px;
-    letter-spacing: 0.08em;
+    top: 14px;
+    width: 56px;
+    height: 56px;
   }
   .sb-header-right {
     position: absolute;

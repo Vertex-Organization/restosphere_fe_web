@@ -1264,6 +1264,46 @@ html.a-html {
   display: block;
   margin-top: 6px;
 }
+.a-bubbles > p {
+  margin: 0 0 12px;
+  color: var(--a-muted);
+  font-size: 12px;
+}
+.a-bubble-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.a-bubble-list li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.a-bubble-list img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #eff4f3;
+}
+.a-bubbles label input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.a-bubbles label.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.a-bubbles small {
+  display: block;
+  margin-top: 6px;
+}
 .a-form-three {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

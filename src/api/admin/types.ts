@@ -33,6 +33,8 @@ export interface RestaurantProfile {
   tiktok: string
   logoUrl: string
   coverUrl: string
+  /** Footer bubble images of the guest site, at most 6. */
+  bubbleImageUrls: string[]
 }
 
 export interface AdminSettings {
@@ -118,8 +120,14 @@ export type AdminCommand =
       type: 'user.create'
       user: { fullName: string; email: string; phone?: string; role: AdminRole; password: string }
     }
-  | { type: 'restaurant.image.upload'; kind: 'logo' | 'cover'; contentType: string; data: string }
+  | {
+      type: 'restaurant.image.upload'
+      kind: 'logo' | 'cover' | 'bubble'
+      contentType: string
+      data: string
+    }
   | { type: 'restaurant.image.remove'; kind: 'logo' | 'cover' }
+  | { type: 'restaurant.bubble.remove'; index: number }
   | { type: 'restaurant.update'; restaurant: RestaurantProfile }
   | { type: 'settings.update'; settings: AdminSettings }
   | { type: 'reservationRules.update'; rules: ReservationRules }

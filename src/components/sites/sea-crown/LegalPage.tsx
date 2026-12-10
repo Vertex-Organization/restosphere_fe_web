@@ -1,7 +1,14 @@
 import './LegalPage.css'
+import { usePublicRestaurant } from '../../../api/storefront/restaurant'
+import { restaurantName, telHref } from '../../../api/storefront/restaurantView'
 import type { Language } from './siteData'
 
-const email = <a href="mailto:orders@thesandwichbar.nl">orders@thesandwichbar.nl</a>
+/** The restaurant e-mail from admin › Thông tin nhà hàng, or a neutral phrase while it is unset. */
+function RestaurantEmail() {
+  const address = usePublicRestaurant()?.email
+  return address ? <a href={`mailto:${address}`}>{address}</a> : <>email của nhà hàng</>
+}
+const email = <RestaurantEmail />
 
 const privacySections = [
   {
@@ -152,6 +159,7 @@ export default function LegalPage({
 }) {
   const isPrivacy = kind === 'privacy'
   const en = language === 'en'
+  const restaurant = usePublicRestaurant()
   const sections = isPrivacy
     ? en
       ? privacySections
@@ -189,13 +197,14 @@ export default function LegalPage({
             <section>
               <h2>{en ? '7. Contact Information' : '7. Thông tin liên hệ'}</h2>
               <address>
-                <p>The Sea's Crown Nassaukade B.V.</p>
-                <p>Nassaukade 378 H</p>
-                <p>1054 AD Amsterdam</p>
-                <p className="sb-legal-company-number">
-                  {en ? 'KVK Number' : 'Mã đăng ký KVK'}: 81264782
-                </p>
-                <p>{en ? 'VAT Number' : 'Mã số thuế VAT'}: NL81264782B01</p>
+                <p>{restaurantName(restaurant, "The Sea's Crown")}</p>
+                {restaurant?.address && <p>{restaurant.address}</p>}
+                {restaurant?.hotline && telHref(restaurant.hotline) && (
+                  <p>
+                    {en ? 'Phone' : 'Điện thoại'}:{' '}
+                    <a href={telHref(restaurant.hotline)}>{restaurant.hotline}</a>
+                  </p>
+                )}
                 <p>Email: {email}</p>
               </address>
             </section>

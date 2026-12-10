@@ -7,6 +7,16 @@ import 'lenis/dist/lenis.css'
 import FooterPlayground from './FooterPlayground'
 import { IntroCrab } from './IntroCrab'
 import { asset, type Language } from './siteData'
+import { usePublicRestaurant } from '../../../api/storefront/restaurant'
+import { usePublicPages } from '../../../api/storefront/content'
+import {
+  bubbleSources,
+  logoSource,
+  restaurantName,
+  socialLinks,
+  telHref,
+  type SocialKind,
+} from '../../../api/storefront/restaurantView'
 import './Shared.css'
 
 export function SmoothScrolling() {
@@ -33,7 +43,10 @@ export function SmoothScrolling() {
   return null
 }
 
-export function SocialIcon({ kind }: { kind: 'instagram' | 'tiktok' }) {
+const BRAND = "The Sea's Crown"
+const DEFAULT_LOGO = asset('images/logo.png')
+
+export function SocialIcon({ kind }: { kind: SocialKind }) {
   return (
     <svg
       width="18"
@@ -46,7 +59,9 @@ export function SocialIcon({ kind }: { kind: 'instagram' | 'tiktok' }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {kind === 'instagram' ? (
+      {kind === 'facebook' ? (
+        <path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8.5a.5.5 0 0 1 .5-.5Z" />
+      ) : kind === 'instagram' ? (
         <>
           <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
           <circle cx="12" cy="12" r="4.2" />
@@ -59,13 +74,29 @@ export function SocialIcon({ kind }: { kind: 'instagram' | 'tiktok' }) {
   )
 }
 
+const SOCIAL_LABELS: Record<SocialKind, string> = {
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+}
+
+/** Social pages configured in admin › Thông tin nhà hàng; hidden when none is set. */
 function SocialLinks() {
+  const links = socialLinks(usePublicRestaurant())
+  if (!links.length) return null
   return (
-    <div className="sb-social-links" aria-hidden="true">
-      {(['instagram', 'tiktok'] as const).map((kind) => (
-        <span className="sb-social-icon" key={kind}>
+    <div className="sb-social-links">
+      {links.map(({ kind, url }) => (
+        <a
+          className="sb-social-icon"
+          key={kind}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={SOCIAL_LABELS[kind]}
+        >
           <SocialIcon kind={kind} />
-        </span>
+        </a>
       ))}
     </div>
   )
@@ -120,6 +151,8 @@ function MagneticLink({
 
 export function Header({ language, page }: { language: Language; page: string }) {
   const logo = useRef<HTMLAnchorElement>(null)
+  const restaurant = usePublicRestaurant()
+  const name = restaurantName(restaurant, BRAND)
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches) return
     const move = (event: PointerEvent) => {
@@ -165,12 +198,9 @@ export function Header({ language, page }: { language: Language; page: string })
           ref={logo}
           href={`/${language}`}
           data-page-transition
-          aria-label={language === 'en' ? "The Sea's Crown — Home" : "The Sea's Crown — Trang chủ"}
+          aria-label={`${name} — ${language === 'en' ? 'Home' : 'Trang chủ'}`}
         >
-          <img src={asset('images/logo.png')} width="160" height="116" alt="The Sea's Crown" />
-          <span className="sb-logo-name" aria-hidden="true">
-            THE SEA'S CROWN
-          </span>
+          <img src={logoSource(restaurant, DEFAULT_LOGO)} width="76" height="76" alt="" />
         </a>
         <div className="sb-header-right">
           <MagneticLink href={`/${language}/menu`} current={page === '/menu'}>
@@ -298,6 +328,10 @@ export function BubbleLink({ href, children }: { href: string; children: React.R
 
 export function Footer({ language }: { language: Language }) {
   const en = language === 'en'
+  const restaurant = usePublicRestaurant()
+  const name = restaurantName(restaurant, BRAND)
+  const tel = telHref(restaurant?.hotline)
+  const pages = usePublicPages()
   return (
     <footer className="sb-footer">
       <img
@@ -306,7 +340,7 @@ export function Footer({ language }: { language: Language }) {
         alt=""
         aria-hidden="true"
       />
-      <FooterPlayground />
+      <FooterPlayground sources={bubbleSources(restaurant, DEFAULT_LOGO)} />
       <div className="sb-footer-content">
         <div className="sb-footer-brand">
           <p>
@@ -336,36 +370,40 @@ export function Footer({ language }: { language: Language }) {
         </nav>
         <div className="sb-footer-contact">
           <div>
-            <h3>{en ? 'General' : 'Liên hệ chung'}</h3>
-            <a href="mailto:info@thesandwichbar.nl">info@thesandwichbar.nl</a>
-            <p>
-              <a href="tel:+31207790114">020 779 0114 (Nassaukade)</a>
-              <br />
-              &amp; <a href="tel:+31203585387">020 358 53 87 (Amstelveenseweg)</a>
-            </p>
-            <small>{en ? 'Not for catering orders' : 'Không tiếp nhận đơn đặt tiệc'}</small>
+            <h3>{en ? 'Contact' : 'Liên hệ'}</h3>
+            {restaurant?.email && <a href={`mailto:${restaurant.email}`}>{restaurant.email}</a>}
+            {tel && <a href={tel}>{restaurant?.hotline}</a>}
+            {restaurant?.address && <p>{restaurant.address}</p>}
           </div>
-          <div>
-            <h3>{en ? 'Catering' : 'Đặt tiệc'}</h3>
-            <a href="mailto:orders@thesandwichbar.nl">orders@thesandwichbar.nl</a>
-            <a href="tel:+31615657447">06-15657447</a>
-            <a href="tel:+31615004988">06-15004988</a>
-          </div>
+          {restaurant?.openingHours && (
+            <div>
+              <h3>{en ? 'Opening hours' : 'Giờ mở cửa'}</h3>
+              <p>{restaurant.openingHours}</p>
+            </div>
+          )}
           <div className="sb-legal-links">
             <a href={`/${language}/privacy`}>{en ? 'Privacy' : 'Bảo mật'}</a>
             <a href={`/${language}/terms`}>{en ? 'Legal' : 'Điều khoản'}</a>
+            {pages.map((page) => (
+              <a key={page.id} href={`/${language}/pages/${page.slug}`}>
+                {page.title}
+              </a>
+            ))}
           </div>
         </div>
         <div className="sb-footer-follow">
           <p>
             {en
-              ? "Seafood, shared tables and stories from The Sea's Crown. Follow us for dishes to discover and moments from our kitchen."
-              : "Hải sản tươi ngon, những bàn tiệc sum vầy và câu chuyện tại The Sea's Crown. Theo dõi nhà hàng để khám phá món ăn và những khoảnh khắc trong bếp."}
+              ? `Seafood, shared tables and stories from ${name}. Follow us for dishes to discover and moments from our kitchen.`
+              : restaurant?.description ||
+                `Hải sản tươi ngon, những bàn tiệc sum vầy và câu chuyện tại ${name}. Theo dõi nhà hàng để khám phá món ăn và những khoảnh khắc trong bếp.`}
           </p>
-          <div>
-            <h3>{en ? 'Follow us' : 'Theo dõi chúng tôi'}</h3>
-            <SocialLinks />
-          </div>
+          {socialLinks(restaurant).length > 0 && (
+            <div>
+              <h3>{en ? 'Follow us' : 'Theo dõi chúng tôi'}</h3>
+              <SocialLinks />
+            </div>
+          )}
         </div>
       </div>
       <small className="sb-mobile-credit">

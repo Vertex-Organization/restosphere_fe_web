@@ -6,6 +6,8 @@ import CateringPage from './CateringPage'
 import LegalPage from './LegalPage'
 import ReservationStatusPage from './ReservationStatusPage'
 import PaymentResultPage from './PaymentResultPage'
+import ContentPageView from './ContentPageView'
+import { contentSlug } from './contentBody'
 import { useSiteLocation } from './LocationContext'
 import { PageTransitionProvider } from './PageTransition'
 import type { Language } from './siteData'
@@ -18,15 +20,18 @@ function Site() {
   const legal = page === '/privacy' || page === '/terms'
   const isStatus = page === '/reservation-status'
   const isPaymentResult = page === '/payment/result'
-  const known = [
-    '/',
-    '/menu',
-    '/catering',
-    '/privacy',
-    '/terms',
-    '/reservation-status',
-    '/payment/result',
-  ].includes(page)
+  const slug = contentSlug(page)
+  const known =
+    !!slug ||
+    [
+      '/',
+      '/menu',
+      '/catering',
+      '/privacy',
+      '/terms',
+      '/reservation-status',
+      '/payment/result',
+    ].includes(page)
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -73,6 +78,7 @@ function Site() {
       )}
       {isStatus && <ReservationStatusPage key={pathname} language={language} />}
       {isPaymentResult && <PaymentResultPage key={pathname} language={language} />}
+      {slug && <ContentPageView key={pathname} slug={slug} language={language} />}
       {!known && (
         <main id="main-content" className="not-found">
           <h1>404</h1>

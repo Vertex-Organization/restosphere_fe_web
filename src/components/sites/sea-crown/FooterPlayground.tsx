@@ -6,14 +6,25 @@ import './FooterPlayground.css'
 
 gsap.registerPlugin(ScrollTrigger)
 
-const LOGO_SOURCES = ['/sites/sea-crown/images/logo.png', '/sites/sea-crown/images/logo.png']
 type LogoCircle = { body: Body; radius: number; image: HTMLImageElement }
 type MouseHandlers = Mouse &
   Record<'mousemove' | 'mousedown' | 'mouseup' | 'mousewheel', EventListener>
 
-/** The original footer uses Matter circles with its two logo images as textures. */
-export function FooterPlayground() {
+/** Draws `image` to fill a circle of `radius` at the origin, cropped like CSS object-fit: cover. */
+function drawCover(context: CanvasRenderingContext2D, image: HTMLImageElement, radius: number) {
+  const size = Math.min(image.naturalWidth, image.naturalHeight)
+  const sx = (image.naturalWidth - size) / 2
+  const sy = (image.naturalHeight - size) / 2
+  context.drawImage(image, sx, sy, size, size, -radius, -radius, radius * 2, radius * 2)
+}
+
+/**
+ * Matter circles textured with the footer bubble images (admin › Thông tin nhà hàng),
+ * falling back to the configured logo and then the built-in one.
+ */
+export function FooterPlayground({ sources }: { sources: string[] }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const sourceKey = sources.join('\n')
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -26,7 +37,7 @@ export function FooterPlayground() {
       const [{ default: Matter }, images] = await Promise.all([
         import('matter-js'),
         Promise.all(
-          LOGO_SOURCES.map(
+          sourceKey.split('\n').map(
             (source) =>
               new Promise<HTMLImageElement>((resolve) => {
                 const image = new Image()
@@ -135,8 +146,7 @@ export function FooterPlayground() {
           context.fill()
           context.save()
           context.clip()
-          if (image.complete && image.naturalWidth)
-            context.drawImage(image, -radius, -radius, radius * 2, radius * 2)
+          if (image.complete && image.naturalWidth) drawCover(context, image, radius)
           context.restore()
           context.beginPath()
           context.arc(0, 0, radius, 0, Math.PI * 2)
@@ -289,7 +299,7 @@ export function FooterPlayground() {
       disposed = true
       disposeScene?.()
     }
-  }, [])
+  }, [sourceKey])
 
   return <canvas ref={canvasRef} className="sb-footer-physics" aria-hidden="true" />
 }

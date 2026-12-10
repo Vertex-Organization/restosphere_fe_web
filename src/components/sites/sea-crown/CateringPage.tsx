@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
+import { usePublicRestaurant } from '../../../api/storefront/restaurant'
+import { telHref } from '../../../api/storefront/restaurantView'
 import { useMenuData } from '../../../hooks/useMenuData'
 import { BookingForm } from './catering/BookingForm'
 import { BOOKING_COPY, type Cart } from './catering/bookingCopy'
@@ -124,6 +126,23 @@ function ImageStream({ images, offset = false }: { images: string[]; offset?: bo
   )
 }
 
+/** Contact links from Admin › Thông tin nhà hàng; hidden until one is configured. */
+function CateringContact({ question }: { question: string }) {
+  const restaurant = usePublicRestaurant()
+  const email = restaurant?.email.trim() ?? ''
+  const tel = telHref(restaurant?.hotline)
+  if (!email && !tel) return null
+  return (
+    <div className="sb-catering-contact">
+      <p>{question}</p>
+      <div>
+        {email && <a href={`mailto:${email}`}>{email}</a>}
+        {tel && <a href={tel}>{restaurant?.hotline}</a>}
+      </div>
+    </div>
+  )
+}
+
 export default function CateringPage({ language }: { language: Language }) {
   const t = copy[language]
   const b = BOOKING_COPY[language]
@@ -167,14 +186,7 @@ export default function CateringPage({ language }: { language: Language }) {
                 {t.preorder}
               </a>
             </div>
-            <div className="sb-catering-contact">
-              <p>{t.questions}</p>
-              <div>
-                <a href="mailto:orders@thesandwichbar.nl">orders@thesandwichbar.nl</a>
-                <a href="tel:0615657447">06-15657447</a>
-                <a href="tel:0615004988">06-15004988</a>
-              </div>
-            </div>
+            <CateringContact question={t.questions} />
           </div>
           <div className="sb-catering-streams">
             <ImageStream images={oddImages} />
