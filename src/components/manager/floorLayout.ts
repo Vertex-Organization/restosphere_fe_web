@@ -53,6 +53,8 @@ export interface DraftArea extends PlanBox {
   id: string
   name: string
   active: boolean
+  /** Most tables the area may hold (6, or 12 for zone 3), as TableServiceImpl.capacity. */
+  capacity: number
 }
 
 export interface FloorDraft {
@@ -69,11 +71,23 @@ const MAX_TABLE = 40
 const MIN_AREA = 4
 
 /** Dining regions of the built-in floor image for areas made before the editor (zones 1–3). */
-export const LEGACY_ZONES: Record<number, PlanBox & { columns: number[]; rows: number }> = {
-  1: { x: 6.7, y: 16, w: 24.9, h: 24.3, columns: [1, 7], rows: 2 },
-  2: { x: 6.4, y: 57, w: 19.9, h: 28.5, columns: [1, 7], rows: 2 },
-  3: { x: 33, y: 40, w: 61.2, h: 34.4, columns: [1, 4, 7, 10], rows: 3 },
+/** Slot center: x in twelfths of the frame width, then row and row count. */
+type Spot = [x12: number, row: number, rows: number]
+const grid = (columns: number[], rows: number): Spot[] =>
+  Array.from({ length: rows }, (_, row) =>
+    columns.map((column): Spot => [column - 1 + 6 / columns.length, row, rows]),
+  ).flat()
+// Zones 1 and 2 keep their first four corners and add slots 4 and 5 in the middle column.
+const smallZone: Spot[] = [...grid([1, 7], 2), [6, 0, 2], [6, 1, 2]]
+
+/** Legacy zone frames and their slot centers. */
+export const LEGACY_ZONES: Record<number, PlanBox & { spots: Spot[] }> = {
+  1: { x: 6.7, y: 16, w: 24.9, h: 24.3, spots: smallZone },
+  2: { x: 6.4, y: 57, w: 19.9, h: 28.5, spots: smallZone },
+  3: { x: 33, y: 40, w: 61.2, h: 34.4, spots: grid([1, 4, 7, 10], 3) },
 }
+
+export const areaCapacity = (floorZone?: number | null) => (floorZone === 3 ? 12 : 6)
 
 const round2 = (value: number) => Math.round(value * 100) / 100
 export const clamp = (value: number, min: number, max: number) =>
@@ -97,13 +111,12 @@ export function defaultRegion(area: SourceArea, index: number): PlanBox {
 /** Legacy slot center inside the zone frame, or null when the table has no usable slot. */
 function legacySlot(area: SourceArea | undefined, slot: number | null | undefined) {
   const zone = area?.floorZone ? LEGACY_ZONES[area.floorZone] : undefined
-  if (!zone || slot == null || slot < 0 || slot >= zone.columns.length * zone.rows) return null
-  const span = 12 / zone.columns.length
-  const column = zone.columns[slot % zone.columns.length]
-  const row = Math.floor(slot / zone.columns.length)
+  const spot = zone && slot != null ? zone.spots[slot] : undefined
+  if (!zone || !spot) return null
+  const [x12, row, rows] = spot
   return {
-    x: round2(zone.x + (zone.w * (column - 1 + span / 2)) / 12),
-    y: round2(zone.y + (zone.h * (row + 0.5)) / zone.rows),
+    x: round2(zone.x + (zone.w * x12) / 12),
+    y: round2(zone.y + (zone.h * (row + 0.5)) / rows),
   }
 }
 
@@ -126,6 +139,7 @@ export function draftFrom(areas: SourceArea[], tables: SourceTable[]): FloorDraf
     id: area.id,
     name: area.name,
     active: area.active,
+    capacity: areaCapacity(area.floorZone),
     ...(area.plan ?? defaultRegion(area, index)),
   }))
   const regionOf = new Map(draftAreas.map((area) => [area.id, area]))
@@ -316,6 +330,8 @@ export function addTable(
 ) {
   const area = areaAt(draft.areas, x, y)
   if (!area) return { draft, error: 'Thả bàn vào trong một khu vực.' }
+  if (draft.tables.filter((t) => t.areaId === area.id).length >= area.capacity)
+    return { draft, error: `${area.name} đã đủ ${area.capacity} bàn.` }
   const table = keepOnPlan({
     key: freshKey(),
     code: nextCode(draft, area.id),
@@ -337,6 +353,8 @@ export function duplicateTables(draft: FloorDraft, keys: Set<string>) {
   let next = draft
   const added: string[] = []
   for (const table of draft.tables.filter((t) => keys.has(t.key))) {
+    const area = next.areas.find((a) => a.id === table.areaId)
+    if (area && next.tables.filter((t) => t.areaId === area.id).length >= area.capacity) continue
     const copy = keepOnPlan({
       ...table,
       key: freshKey(),
@@ -370,6 +388,11 @@ export function draftError(draft: FloorDraft) {
     if (!Number.isInteger(table.seats) || table.seats < 1 || table.seats > MAX_SEATS)
       return `Bàn ${code}: số ghế từ 1 đến ${MAX_SEATS}.`
     if (!draft.areas.some((a) => a.id === table.areaId)) return `Bàn ${code} chưa thuộc khu nào.`
+  }
+  for (const area of draft.areas) {
+    const count = draft.tables.filter((t) => t.areaId === area.id).length
+    if (count > area.capacity)
+      return `${area.name.trim()} có ${count} bàn, tối đa ${area.capacity}. Chuyển bớt bàn sang khu khác.`
   }
   return ''
 }

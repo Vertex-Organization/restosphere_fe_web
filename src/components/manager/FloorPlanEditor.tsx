@@ -31,6 +31,8 @@ import {
 } from './floorLayout'
 import { Icon } from './ui'
 
+/** Same as AreaServiceImpl.MAX_AREAS: one area per physical zone. */
+const MAX_AREAS = 3
 export const DEFAULT_FLOOR_IMAGE = '/manager/restaurant-floor.webp'
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const GRID = 1
@@ -179,6 +181,8 @@ export function FloorPlanEditor({ areas, tables, imageUrl, onExit }: FloorPlanEd
     const result = duplicateTables(present, selected)
     apply(result.draft)
     select(result.keys)
+    if (result.keys.length < selected.size)
+      setError('Một số bàn không nhân bản được vì khu đã đủ bàn (tối đa 6 bàn, khu lớn 12 bàn).')
   }
   const nudge = (dx: number, dy: number) => apply(moveTables(present, selected, dx, dy, 0))
 
@@ -579,22 +583,26 @@ export function FloorPlanEditor({ areas, tables, imageUrl, onExit }: FloorPlanEd
             </button>
           ))}
           <h3>Khu vực</h3>
-          <div className="m-fp-new-area">
-            <input
-              className="k-input"
-              value={newArea}
-              maxLength={100}
-              placeholder="Tên khu mới"
-              aria-label="Tên khu vực mới"
-              onChange={(e) => setNewArea(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') createArea()
-              }}
-            />
-            <button type="button" className="k-btn" disabled={busy} onClick={createArea}>
-              Thêm
-            </button>
-          </div>
+          {draft.areas.length >= MAX_AREAS ? (
+            <p className="m-fp-note">Đã đủ {MAX_AREAS} khu vực.</p>
+          ) : (
+            <div className="m-fp-new-area">
+              <input
+                className="k-input"
+                value={newArea}
+                maxLength={100}
+                placeholder="Tên khu mới"
+                aria-label="Tên khu vực mới"
+                onChange={(e) => setNewArea(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') createArea()
+                }}
+              />
+              <button type="button" className="k-btn" disabled={busy} onClick={createArea}>
+                Thêm
+              </button>
+            </div>
+          )}
           <h3>Ảnh nền</h3>
           <label className="k-btn m-fp-upload">
             Đổi ảnh nền
@@ -890,8 +898,8 @@ export function FloorPlanEditor({ areas, tables, imageUrl, onExit }: FloorPlanEd
                 />
               </label>
               <p className="m-fp-note">
-                {areaTables} bàn. Kéo nhãn để di chuyển cả khu và bàn bên trong, kéo góc dưới phải
-                để đổi kích thước.
+                {areaTables}/{area.capacity} bàn. Kéo nhãn để di chuyển cả khu và bàn bên trong, kéo
+                góc dưới phải để đổi kích thước.
               </p>
               <button
                 type="button"

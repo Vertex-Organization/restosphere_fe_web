@@ -24,7 +24,7 @@ import { ManagerError } from '../../api/manager/rules'
 import { ApiError } from '../../api/client'
 
 // Same cap as AreaServiceImpl.MAX_AREAS.
-const MAX_AREAS = 10
+const MAX_AREAS = 3
 
 export default function TablesPage({ selectedId }: { selectedId: string }) {
   const { data: d, execute } = useManagerData()
@@ -318,7 +318,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
               await execute({ type: 'table.create', code, seats, areaId })
             } catch (e) {
               throw e instanceof ApiError && e.status === 409
-                ? new Error('Mã bàn đã tồn tại hoặc nhà hàng đã đủ 100 bàn.')
+                ? new Error('Mã bàn đã tồn tại hoặc khu đã đủ bàn (6 bàn, khu thứ ba 12 bàn).')
                 : e
             }
           }}

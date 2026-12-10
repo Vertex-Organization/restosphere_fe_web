@@ -49,6 +49,7 @@ test('legacy slots keep their old place until the plan is saved', () => {
     id: 'n',
     name: 'Khu mới',
     active: true,
+    capacity: 6,
     x: 68,
     y: 6,
     w: 28,
@@ -149,4 +150,23 @@ test('rotation snaps to 15 degrees unless free', () => {
   assert.equal(f.normalizeRotation(52), 45)
   assert.equal(f.normalizeRotation(-10), 345)
   assert.equal(f.normalizeRotation(52, true), 52)
+})
+
+test('areas hold 6 tables, the large zone 12', () => {
+  const six = Array.from({ length: 6 }, (_, i) => table(`a0${i + 1}`, { floorSlot: i }))
+  const draft = f.draftFrom(areas, six)
+  assert.deepEqual(
+    draft.areas.map((a) => a.capacity),
+    [6, 12, 6],
+  )
+  // The two new slots of a small zone sit in its middle column.
+  assert.deepEqual([draft.tables[4].x, draft.tables[5].y], [19.15, 34.23])
+  const full = f.addTable(draft, f.TABLE_TEMPLATES[0], 15, 25, 0)
+  assert.equal(full.draft, draft)
+  assert.match(full.error, /đủ 6 bàn/)
+  assert.deepEqual(f.duplicateTables(draft, new Set(['a01'])).keys, [])
+  // Moving a seventh table in is caught before saving.
+  const crowded = f.draftFrom(areas, [...six, table('h01', { areaId: 'h', floorSlot: 0 })])
+  const moved = f.updateTables(crowded, new Set(['h01']), (t) => ({ ...t, areaId: 'a' }))
+  assert.match(f.draftError(moved), /tối đa 6/)
 })
