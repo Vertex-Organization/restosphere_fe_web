@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { money } from '../../api/manager/dates'
 import { useManagerUser } from '../../api/manager/auth'
 import { optionsOf } from '../../api/manager/labels'
+import { confirmPreorderImpact } from '../../api/manager/menuImpact'
 import type { IconName } from '../../components/billing/Icon'
 import type { MenuItem } from '../../api/manager/types'
 import {
@@ -389,7 +390,11 @@ export default function MenuPage() {
           onSubmit={() => {
             const item = archiving
             setArchiving(undefined)
-            void run(() => save(item, { status: 'DISCONTINUED' }), 'Đã lưu trữ món ăn.')
+            void run(async () => {
+              if (!(await confirmPreorderImpact(item.id, item.status, 'DISCONTINUED')))
+                throw new Error('Đã hủy, món ăn chưa được lưu trữ.')
+              await save(item, { status: 'DISCONTINUED' })
+            }, 'Đã lưu trữ món ăn.')
           }}
           footer={
             <>

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { useManagerUser } from '../../api/manager/auth'
 import { money } from '../../api/manager/dates'
+import { confirmPreorderImpact } from '../../api/manager/menuImpact'
 import { managerService } from '../../api/manager/service'
 import { patchMenuMeta, useMenuMeta } from '../../api/storefront/menuMeta'
 import type { MenuCategory, MenuItem } from '../../api/manager/types'
@@ -144,6 +145,7 @@ function MenuItemEditor({
 
     submitting.current = true
     try {
+      if (!(await confirmPreorderImpact(item?.id ?? '', item?.status, draft.status))) return
       let image = photo.uploadedUrl ?? photo.url
       if (photo.file && !photo.uploadedUrl) {
         setPhase('uploading')
