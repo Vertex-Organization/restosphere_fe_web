@@ -26,6 +26,7 @@ import BannersPage from './BannersPage'
 import CustomersPage from './CustomersPage'
 import DiscountCodesPage from './DiscountCodesPage'
 import ApprovalsPage from './ApprovalsPage'
+import IncidentsPage from './IncidentsPage'
 import ReportsPage from './ReportsPage'
 import NotificationsPage from './NotificationsPage'
 import ProfilePage from './ProfilePage'
@@ -67,6 +68,8 @@ function renderPage(page: ManagerPage | 'not-found', id: string): ReactNode {
       return <DiscountCodesPage />
     case 'approvals':
       return <ApprovalsPage />
+    case 'incidents':
+      return <IncidentsPage />
     case 'reports':
       return <ReportsPage />
     case 'notifications':

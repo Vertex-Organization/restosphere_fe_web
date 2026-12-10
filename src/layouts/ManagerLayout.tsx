@@ -20,6 +20,7 @@ const NAV: {
   { page: 'orders', label: 'Đơn hàng', icon: 'list' },
   { page: 'kitchen', label: 'Giám sát bếp', icon: 'cookingPot' },
   { page: 'approvals', label: 'Chờ duyệt', icon: 'checkCircle' },
+  { page: 'incidents', label: 'Sự cố', icon: 'clipboard' },
   {
     page: 'menu',
     label: 'Món ăn',
@@ -52,6 +53,7 @@ const MANAGER_TITLES: Record<ManagerPage, string> = {
   customers: 'Khách hàng',
   discounts: 'Mã giảm giá',
   approvals: 'Chờ duyệt',
+  incidents: 'Sự cố',
   reports: 'Doanh thu & báo cáo',
   notifications: 'Thông báo',
   profile: 'Cá nhân',
