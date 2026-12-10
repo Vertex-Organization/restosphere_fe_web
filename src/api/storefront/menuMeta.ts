@@ -1,23 +1,40 @@
+import { authenticatedRequest } from '../auth'
+import { apiRequest } from '../client'
 import type { MenuItem } from '../manager/types'
-import { createLocalStore, isRecord } from './store'
+import { createRemoteStore } from './store'
 
-/** Per-dish flags the backend does not store yet. `hidden` = draft, kept off the storefront. */
+/** Per-dish flags kept on the server. `hidden` = draft, kept off the storefront. */
 export interface MenuMeta {
   featured?: boolean
   hidden?: boolean
 }
 export type MenuVisibility = 'ACTIVE' | 'DRAFT' | 'ARCHIVED'
 
-const store = createLocalStore<Record<string, MenuMeta>>('restosphere.menu.meta.v1', {}, isRecord)
+interface MenuMetaDto {
+  menuItemId: string
+  featured: boolean
+  hidden: boolean
+}
+
+const toRecord = (rows: MenuMetaDto[]) =>
+  Object.fromEntries(rows.map((r) => [r.menuItemId, { featured: r.featured, hidden: r.hidden }]))
+
+export const loadMenuMeta = async () =>
+  toRecord(await apiRequest<MenuMetaDto[]>('/storefront/menu-meta'))
+
+const store = createRemoteStore<Record<string, MenuMeta>>({}, loadMenuMeta)
 
 export const useMenuMeta = store.use
 
-export function patchMenuMeta(id: string, patch: MenuMeta) {
-  const all = store.get()
-  store.set({ ...all, [id]: { ...all[id], ...patch } })
+export async function patchMenuMeta(id: string, patch: MenuMeta) {
+  await authenticatedRequest<unknown>(`storefront/manage/menu-meta/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  })
+  await store.refresh()
 }
 
-/** Archived = discontinued on the backend; otherwise the local draft flag decides. */
+/** Archived = discontinued on the backend; otherwise the draft flag decides. */
 export function visibilityOf(item: Pick<MenuItem, 'status'>, meta?: MenuMeta): MenuVisibility {
   if (item.status === 'DISCONTINUED') return 'ARCHIVED'
   return meta?.hidden ? 'DRAFT' : 'ACTIVE'

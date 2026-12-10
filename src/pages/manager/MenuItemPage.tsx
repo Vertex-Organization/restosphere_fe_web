@@ -174,7 +174,7 @@ function MenuItemEditor({
       })
       const savedHidden = asDraft ?? hidden
       const metaId = savedId ?? item?.id
-      if (metaId) patchMenuMeta(metaId, { hidden: savedHidden, featured })
+      if (metaId) await patchMenuMeta(metaId, { hidden: savedHidden, featured })
       onDone()
     } catch (error) {
       setProblem({

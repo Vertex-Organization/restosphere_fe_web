@@ -44,7 +44,7 @@ function ContentEditor({ page }: { page?: ContentPage }) {
   const [problem, setProblem] = useState<{ field: string; message: string }>()
   const [previewing, setPreviewing] = useState(false)
 
-  const save = (status: ContentStatus) => {
+  const save = async (status: ContentStatus) => {
     const draft = { title, slug, body }
     const check = validateContent(draft, pages, page?.id)
     if (check) {
@@ -53,7 +53,7 @@ function ContentEditor({ page }: { page?: ContentPage }) {
       return
     }
     try {
-      saveContent(draft, status, page?.id)
+      await saveContent(draft, status, page?.id)
       navigate(LIST)
     } catch (error) {
       setProblem({
@@ -191,6 +191,13 @@ export default function AdminContentPage({ view = 'list' }: { view?: 'list' | 'n
   const [status, setStatus] = useState<ContentStatus | ''>('')
   const [current, setCurrent] = useState(1)
   const [removing, setRemoving] = useState<ContentPage>()
+  const [failure, setFailure] = useState('')
+  const run = (action: Promise<unknown>) => {
+    setFailure('')
+    action.catch((error) =>
+      setFailure(error instanceof Error ? error.message : 'Không lưu được thay đổi.'),
+    )
+  }
 
   if (view === 'new') return <ContentEditor key="new" />
   if (view === 'edit') {
@@ -307,18 +314,20 @@ export default function AdminContentPage({ view = 'list' }: { view?: 'list' | 'n
                       Chỉnh sửa
                     </Button>
                     {entry.status === 'PUBLISHED' ? (
-                      <Button onClick={() => setContentStatus(entry.id, 'DRAFT')}>
+                      <Button onClick={() => run(setContentStatus(entry.id, 'DRAFT'))}>
                         Gỡ xuất bản
                       </Button>
                     ) : entry.status === 'DRAFT' ? (
-                      <Button onClick={() => setContentStatus(entry.id, 'PUBLISHED')}>
+                      <Button onClick={() => run(setContentStatus(entry.id, 'PUBLISHED'))}>
                         Xuất bản
                       </Button>
                     ) : (
-                      <Button onClick={() => setContentStatus(entry.id, 'DRAFT')}>Khôi phục</Button>
+                      <Button onClick={() => run(setContentStatus(entry.id, 'DRAFT'))}>
+                        Khôi phục
+                      </Button>
                     )}
                     {entry.status !== 'ARCHIVED' && (
-                      <Button onClick={() => setContentStatus(entry.id, 'ARCHIVED')}>
+                      <Button onClick={() => run(setContentStatus(entry.id, 'ARCHIVED'))}>
                         Lưu trữ
                       </Button>
                     )}
@@ -345,9 +354,11 @@ export default function AdminContentPage({ view = 'list' }: { view?: 'list' | 'n
           </Button>
         </div>
       </section>
-      <p className="a-inline-warning">
-        Nội dung đang lưu trên trình duyệt này; chưa có API để xuất bản lên website khách.
-      </p>
+      {failure && (
+        <p className="a-inline-warning" role="alert">
+          {failure}
+        </p>
+      )}
       {removing && (
         <Modal
           title="Xóa trang nội dung?"
@@ -359,7 +370,7 @@ export default function AdminContentPage({ view = 'list' }: { view?: 'list' | 'n
               <Button
                 tone="danger"
                 onClick={() => {
-                  removeContent(removing.id)
+                  run(removeContent(removing.id))
                   setRemoving(undefined)
                 }}
               >

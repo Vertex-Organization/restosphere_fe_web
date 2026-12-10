@@ -1,4 +1,6 @@
-import { createLocalStore, isArray, newId } from './store'
+import { authenticatedRequest } from '../auth'
+import { apiRequest } from '../client'
+import { createRemoteStore } from './store'
 
 export type ContentStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 export interface ContentPage {
@@ -19,8 +21,17 @@ export const CONTENT_STATUS_LABELS: Record<ContentStatus, string> = {
 export const CONTENT_TITLE_MAX = 120
 export const CONTENT_BODY_MAX = 20000
 
-const store = createLocalStore<ContentPage[]>('restosphere.content.pages.v1', [], isArray)
+const MANAGE = 'storefront/manage/pages'
+
+const store = createRemoteStore<ContentPage[]>([], () =>
+  authenticatedRequest<ContentPage[]>(MANAGE),
+)
 export const useContentPages = store.use
+
+/** The published pages and one page by slug, as the public site reads them. */
+export const loadPublicPages = () => apiRequest<ContentPage[]>('/storefront/pages')
+export const loadPublicPage = (slug: string) =>
+  apiRequest<ContentPage>(`/storefront/pages/${encodeURIComponent(slug)}`)
 
 export const slugify = (value: string) =>
   value
@@ -49,26 +60,22 @@ export function validateContent(
   return null
 }
 
-export function saveContent(draft: ContentDraft, status: ContentStatus, id?: string) {
-  const pages = store.get()
-  const problem = validateContent(draft, pages, id)
+const write = async (path: string, method: string, body?: unknown) => {
+  await authenticatedRequest<unknown>(path, {
+    method,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  await store.refresh()
+}
+
+export async function saveContent(draft: ContentDraft, status: ContentStatus, id?: string) {
+  const problem = validateContent(draft, store.get(), id)
   if (problem) throw new Error(problem.message)
-  const next = { ...draft, title: draft.title.trim(), status, updatedAt: new Date().toISOString() }
-  store.set(
-    id
-      ? pages.map((page) => (page.id === id ? { ...page, ...next } : page))
-      : [...pages, { ...next, id: newId() }],
-  )
+  const body = { ...draft, title: draft.title.trim(), status }
+  await write(id ? `${MANAGE}/${encodeURIComponent(id)}` : MANAGE, id ? 'PUT' : 'POST', body)
 }
 
-export function setContentStatus(id: string, status: ContentStatus) {
-  store.set(
-    store
-      .get()
-      .map((page) =>
-        page.id === id ? { ...page, status, updatedAt: new Date().toISOString() } : page,
-      ),
-  )
-}
+export const setContentStatus = (id: string, status: ContentStatus) =>
+  write(`${MANAGE}/${encodeURIComponent(id)}/status`, 'PATCH', { status })
 
-export const removeContent = (id: string) => store.set(store.get().filter((page) => page.id !== id))
+export const removeContent = (id: string) => write(`${MANAGE}/${encodeURIComponent(id)}`, 'DELETE')

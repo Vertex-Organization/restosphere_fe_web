@@ -135,7 +135,7 @@ export default function MenuPage() {
   const duplicate = (item: MenuItem) =>
     run(async () => {
       const id = await save(item, { id: '', name: `${item.name} (bản sao)`.slice(0, 150) }, true)
-      if (id) patchMenuMeta(id, { hidden: true })
+      if (id) await patchMenuMeta(id, { hidden: true })
     }, `Đã sao chép “${item.name}” thành bản nháp.`)
 
   const headers = ['Món ăn', 'Danh mục', 'Giá bán', 'Trạng thái', canManage ? 'Thao tác' : '']

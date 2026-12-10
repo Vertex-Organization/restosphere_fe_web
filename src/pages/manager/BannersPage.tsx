@@ -75,7 +75,7 @@ function BannerDialog({ banner, onClose }: { banner?: Banner; onClose: () => voi
         ? await managerService.uploadMenuImage(file.type, await readBase64(file))
         : draft.imageUrl
       if (!imageUrl) throw new Error('Máy chủ chưa trả về đường dẫn ảnh. Vui lòng thử lại.')
-      saveBanner({ ...draft, imageUrl }, banner?.id)
+      await saveBanner({ ...draft, imageUrl }, banner?.id)
       onClose()
     } catch (error) {
       fail('imageUrl', error instanceof Error ? error.message : 'Không lưu được ảnh quảng bá.')
@@ -214,6 +214,13 @@ export default function BannersPage() {
   const user = useManagerUser()!
   const [editing, setEditing] = useState<Banner | 'new'>()
   const [removing, setRemoving] = useState<Banner>()
+  const [failure, setFailure] = useState('')
+  const run = (action: Promise<unknown>) => {
+    setFailure('')
+    action.catch((error) =>
+      setFailure(error instanceof Error ? error.message : 'Không lưu được thay đổi.'),
+    )
+  }
   const canManage = user.permissions.includes('menu.manage')
 
   return (
@@ -262,7 +269,7 @@ export default function BannersPage() {
                       aria-label={`Đưa ${banner.title} lên trên`}
                       title="Lên trên"
                       disabled={index === 0}
-                      onClick={() => moveBanner(banner.id, -1)}
+                      onClick={() => run(moveBanner(banner.id, -1))}
                     >
                       <Icon name="arrowUp" size={16} />
                     </button>
@@ -272,7 +279,7 @@ export default function BannersPage() {
                       aria-label={`Đưa ${banner.title} xuống dưới`}
                       title="Xuống dưới"
                       disabled={index === banners.length - 1}
-                      onClick={() => moveBanner(banner.id, 1)}
+                      onClick={() => run(moveBanner(banner.id, 1))}
                     >
                       <Icon name="arrowDown" size={16} />
                     </button>
@@ -281,7 +288,7 @@ export default function BannersPage() {
                       className="m-icon-btn"
                       aria-label={`${banner.visible ? 'Ẩn' : 'Hiện'} ${banner.title}`}
                       title={banner.visible ? 'Ẩn khỏi trang chủ' : 'Hiện trên trang chủ'}
-                      onClick={() => toggleBanner(banner.id)}
+                      onClick={() => run(toggleBanner(banner.id))}
                     >
                       <Icon name={banner.visible ? 'eyeOff' : 'eye'} size={16} />
                     </button>
@@ -310,8 +317,13 @@ export default function BannersPage() {
           </ul>
         )}
       </Panel>
+      {failure && (
+        <p className="k-field-error" role="alert">
+          {failure}
+        </p>
+      )}
       <p className="m-footnote">
-        Ảnh quảng bá đang lưu trên trình duyệt này; chưa có API để đồng bộ với website khách.
+        Ảnh quảng bá được lưu trên máy chủ; mọi máy đăng nhập đều thấy và trang chủ khách đọc từ đó.
       </p>
       {editing && (
         <BannerDialog
@@ -326,7 +338,7 @@ export default function BannersPage() {
           subtitle={`“${removing.title}” sẽ bị gỡ khỏi trang chủ. Thao tác này không thể hoàn tác.`}
           onClose={() => setRemoving(undefined)}
           onSubmit={() => {
-            removeBanner(removing.id)
+            run(removeBanner(removing.id))
             setRemoving(undefined)
           }}
           footer={
