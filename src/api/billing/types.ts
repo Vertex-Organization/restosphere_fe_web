@@ -21,7 +21,6 @@ export type CashierPermission =
   | 'payments.confirm_transfer'
   | 'receipts.print'
   | 'transactions.view'
-  | 'discounts.apply'
   | 'discounts.request'
   | 'requests.create'
   | 'shifts.view'
@@ -344,6 +343,14 @@ export interface CashierData {
  * command that approves a request, frees a table or marks a dish served. */
 export type CashierCommand =
   | { type: 'remove-discount'; billId: string; billVersion: number }
+  | {
+      type: 'request-discount'
+      billId: string
+      billVersion: number
+      mode: DiscountMode
+      value: number
+      reason: string
+    }
   | {
       type: 'apply-discount-code'
       billId: string

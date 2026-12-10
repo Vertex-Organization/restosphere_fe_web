@@ -284,7 +284,7 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
 export const needsMemberPhone = (message: string) => /số điện thoại|sđt/i.test(message)
 
 export function discountBlock(view: BillView, actor: CashierStaff) {
-  if (!hasPermission(actor, 'discounts.apply') && !hasPermission(actor, 'discounts.request'))
+  if (!hasPermission(actor, 'discounts.request'))
     return 'Tài khoản không có quyền giảm giá.'
   if (view.bill.status === 'PAID') return 'Hóa đơn đã thanh toán.'
   if (view.payments.some((p) => p.status === 'SUCCEEDED' || p.status === 'PENDING'))

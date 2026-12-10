@@ -69,12 +69,11 @@ test('a pending request can be withdrawn only by its sender and becomes WITHDRAW
   )
 })
 
-test('commands for discount requests, adjustments, voids and manual transfers are no longer accepted', () => {
+test('commands for direct discounts, adjustments, voids and manual transfers are no longer accepted', () => {
   const d = seed()
   const bill = d.bills.find((b) => b.status === 'PAYMENT_REQUESTED')
   const commands = [
     { type: 'apply-discount', billId: bill.id, billVersion: bill.version },
-    { type: 'request-discount', billId: bill.id, billVersion: bill.version },
     { type: 'request-adjustment', billId: bill.id, itemId: 'x', reason: 'Khách trả lại món' },
     { type: 'request-void', paymentId: 'x', reason: 'Ghi nhầm' },
     { type: 'pay-manual-transfer', billId: bill.id, billVersion: bill.version },

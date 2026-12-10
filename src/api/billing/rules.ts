@@ -401,6 +401,9 @@ export function applyCashierCommand(
     case 'decide-table-change':
       throw new CashierError('INVALID', 'Ghép/tách bàn chỉ duyệt được qua máy chủ.')
 
+    case 'request-discount':
+      throw new CashierError('INVALID', 'Yêu cầu giảm giá chỉ gửi được qua máy chủ.')
+
     case 'apply-discount-code':
       throw new CashierError('INVALID', 'Mã giảm giá chỉ áp dụng được qua máy chủ.')
 

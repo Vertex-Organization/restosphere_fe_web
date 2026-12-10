@@ -393,6 +393,14 @@ export const cashierService: CashierService = {
         await del(`cashier/bills/${id(command.billId)}/discount?billVersion=${command.billVersion}`)
         summary = 'Đã bỏ giảm giá'
         break
+      case 'request-discount':
+        await post(`cashier/bills/${id(command.billId)}/discount-requests`, {
+          billVersion: command.billVersion,
+          discount: { mode: command.mode, value: command.value, reason: command.reason },
+        })
+        ref = command.billId
+        summary = 'Đã gửi yêu cầu giảm giá cho quản lý'
+        break
       case 'apply-discount-code':
         await post(`cashier/bills/${id(command.billId)}/discount-code`, {
           code: command.code,

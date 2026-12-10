@@ -377,7 +377,120 @@ function DiscountCodeBox({
           {error}
         </p>
       )}
+      <DiscountRequestForm view={view} />
     </form>
+  )
+}
+
+/** The cashier never grants a discount: every amount is a request the manager decides. */
+function DiscountRequestForm({ view }: { view: BillView }) {
+  const { run, isPending } = useCashierSnapshot()
+  const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState<'PERCENT' | 'AMOUNT'>('PERCENT')
+  const [value, setValue] = useState('')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const { bill } = view
+  const busy = isPending(`discount:${bill.id}`)
+  const subtotal = bill.totals.subtotal
+
+  const send = async () => {
+    const amount = Number(value)
+    if (busy) return
+    if (!Number.isFinite(amount) || amount <= 0) return setError('Nhập mức giảm lớn hơn 0.')
+    if (mode === 'PERCENT' && amount > 100) return setError('Phần trăm giảm tối đa là 100.')
+    if (mode === 'AMOUNT' && amount > subtotal) return setError('Số tiền giảm vượt tạm tính.')
+    if (!reason.trim()) return setError('Nhập lý do xin giảm giá.')
+    const outcome = await run(
+      {
+        type: 'request-discount',
+        billId: bill.id,
+        billVersion: bill.version,
+        mode,
+        value: amount,
+        reason: reason.trim(),
+      },
+      [`discount:${bill.id}`],
+    )
+    if (!outcome) return
+    if (outcome.ok) {
+      setOpen(false)
+      setValue('')
+      setReason('')
+      setError('')
+      return
+    }
+    setError(outcome.error)
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="k-btn k-btn--outline" onClick={() => setOpen(true)}>
+        Xin giảm giá
+      </button>
+    )
+  }
+  return (
+    <fieldset className="c-discount-request">
+      <legend className="k-label">Xin quản lý giảm giá</legend>
+      <div className="c-discount-row">
+        <select
+          className="k-input"
+          aria-label="Kiểu giảm"
+          value={mode}
+          disabled={busy}
+          onChange={(e) => setMode(e.target.value === 'AMOUNT' ? 'AMOUNT' : 'PERCENT')}
+        >
+          <option value="PERCENT">Phần trăm (%)</option>
+          <option value="AMOUNT">Số tiền (đ)</option>
+        </select>
+        <input
+          className="k-input"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          aria-label="Mức giảm"
+          value={value}
+          disabled={busy}
+          onChange={(e) => {
+            setValue(e.target.value)
+            setError('')
+          }}
+        />
+      </div>
+      <label className="k-field">
+        <span className="k-label">Lý do</span>
+        <input
+          className="k-input"
+          maxLength={1000}
+          value={reason}
+          disabled={busy}
+          onChange={(e) => {
+            setReason(e.target.value)
+            setError('')
+          }}
+        />
+      </label>
+      {error && (
+        <p className="k-hint" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="c-discount-row">
+        <button type="button" className="k-btn" disabled={busy} onClick={() => setOpen(false)}>
+          Quay lại
+        </button>
+        <button
+          type="button"
+          className="k-btn k-btn--primary"
+          disabled={busy}
+          aria-busy={busy}
+          onClick={() => void send()}
+        >
+          {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}
+        </button>
+      </div>
+    </fieldset>
   )
 }
 

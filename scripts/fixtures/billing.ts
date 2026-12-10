@@ -49,7 +49,6 @@ const CASHIER_ALL: CashierPermission[] = [
   'payments.confirm_transfer',
   'receipts.print',
   'transactions.view',
-  'discounts.apply',
   'discounts.request',
   'requests.create',
   'shifts.view',
@@ -64,7 +63,7 @@ const STAFF: CashierStaff[] = [
     role: 'CASHIER',
     position: 'Thu ngân chính',
     permissions: CASHIER_ALL,
-    discountLimitPercent: 10,
+    discountLimitPercent: 0,
   },
   {
     id: 'NV021',
@@ -72,9 +71,7 @@ const STAFF: CashierStaff[] = [
     username: 'cashier2',
     role: 'CASHIER',
     position: 'Thu ngân',
-    permissions: CASHIER_ALL.filter(
-      (p) => p !== 'discounts.apply' && p !== 'payments.confirm_transfer',
-    ),
+    permissions: CASHIER_ALL.filter((p) => p !== 'payments.confirm_transfer'),
     discountLimitPercent: 0,
   },
   {
