@@ -130,6 +130,7 @@ interface ManagerTableDto {
   sessionId: string | null
   hasActiveReservation: boolean
   floorSlot: number | null
+  plan: RestaurantTable['plan']
 }
 
 interface ReservationDto {
@@ -317,6 +318,7 @@ const toTable = ({
   sessionId,
   hasActiveReservation,
   floorSlot,
+  plan,
 }: ManagerTableDto): RestaurantTable => ({
   id,
   code,
@@ -326,6 +328,7 @@ const toTable = ({
   sessionId: sessionId ?? undefined,
   hasActiveReservation,
   floorSlot,
+  plan: plan ?? null,
 })
 const toCategory = ({ id, name, visible, sortOrder, group }: CategoryDto): MenuCategory => ({
   id,
@@ -481,6 +484,7 @@ export const managerService = {
       approvals,
       notifications,
       orders,
+      floorPlan,
     ] = await Promise.all([
       authenticatedRequest<MeDto>('manager/me'),
       authenticatedRequest<SessionDto[]>('manager/sessions'),
@@ -497,6 +501,7 @@ export const managerService = {
       listApprovals(),
       authenticatedRequest<NotificationDto[]>('manager/notifications'),
       authenticatedRequest<OrderDto[]>('manager/orders'),
+      authenticatedRequest<{ imageUrl: string | null }>('manager/floor-plan'),
     ])
     return {
       schema: 1,
@@ -505,6 +510,7 @@ export const managerService = {
       bills: [],
       outbox: [],
       me: toMe(me),
+      floorPlanUrl: floorPlan.imageUrl,
       sessions: sessions.map(toSession),
       payments: payments.map(toPayment),
       history: history.map(toActivity),
@@ -616,6 +622,25 @@ export const managerService = {
         method: 'PATCH',
         body: JSON.stringify({ areaId, floorSlot }),
       })
+      return managerService.load()
+    }
+    if (command.type === 'floorPlan.save') {
+      await authenticatedRequest<unknown>('manager/floor-plan', {
+        method: 'PUT',
+        body: JSON.stringify(command.plan),
+      })
+      return managerService.load()
+    }
+    if (command.type === 'floorPlan.image.upload') {
+      await authenticatedRequest<unknown>('manager/floor-plan/image', {
+        method: 'POST',
+        body: JSON.stringify({ contentType: command.contentType, data: command.data }),
+        signal: AbortSignal.timeout(60000),
+      })
+      return managerService.load()
+    }
+    if (command.type === 'floorPlan.image.remove') {
+      await authenticatedRequest<unknown>('manager/floor-plan/image', { method: 'DELETE' })
       return managerService.load()
     }
     if (command.type === 'table.update') {

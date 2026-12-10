@@ -23,6 +23,8 @@ export interface Area {
   active: boolean
   sortOrder: number
   floorZone?: number | null
+  /** Region on the floor image in percent; null until the floor plan is saved. */
+  plan?: { x: number; y: number; w: number; h: number } | null
 }
 export type TableStatus = 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'OUT_OF_SERVICE'
 export interface RestaurantTable {
@@ -34,6 +36,23 @@ export interface RestaurantTable {
   sessionId?: string
   hasActiveReservation?: boolean
   floorSlot?: number | null
+  /** Placement on the floor image in percent (center, size); null = legacy slot. */
+  plan?: TablePlacement | null
+}
+export interface TablePlacement {
+  x: number
+  y: number
+  w: number
+  h: number
+  rotation: number
+  shape: 'RECT' | 'ROUND'
+}
+/** Body of PUT /manager/floor-plan. */
+export interface FloorPlanSave {
+  areas: { id: string; name: string; x: number; y: number; w: number; h: number }[]
+  tables: (TablePlacement & { id: string; areaId: string; code: string; seats: number })[]
+  created: (TablePlacement & { areaId: string; code: string; seats: number })[]
+  deleted: string[]
 }
 export interface TableSession {
   id: string
@@ -204,6 +223,8 @@ export interface ManagerData {
   history: AuditEvent[]
   outbox: OutboxMessage[]
   me?: ManagerUser
+  /** Uploaded floor image; null or missing = the built-in one. */
+  floorPlanUrl?: string | null
 }
 export interface ManagerReport {
   from: string
@@ -233,6 +254,9 @@ export type ManagerCommand =
   | { type: 'area.delete'; id: string }
   | { type: 'table.create'; code: string; seats: number; areaId: string }
   | { type: 'table.delete'; id: string }
+  | { type: 'floorPlan.save'; plan: FloorPlanSave }
+  | { type: 'floorPlan.image.upload'; contentType: string; data: string }
+  | { type: 'floorPlan.image.remove' }
   | { type: 'reservation.move'; id: string; tableId: string; reason: string }
   | {
       type: 'table.update'

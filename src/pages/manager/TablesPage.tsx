@@ -23,6 +23,9 @@ import { optionsOf } from '../../api/manager/labels'
 import { ManagerError } from '../../api/manager/rules'
 import { ApiError } from '../../api/client'
 
+// Same cap as AreaServiceImpl.MAX_AREAS.
+const MAX_AREAS = 10
+
 export default function TablesPage({ selectedId }: { selectedId: string }) {
   const { data: d, execute } = useManagerData()
   const user = useManagerUser()!
@@ -48,7 +51,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
   const deleteArea = action === 'delete-area' && canEdit && canDeleteArea
   const editTable = action === 'edit' && canChangeTable
   const deleteTable = action === 'delete' && canChangeTable
-  const createArea = action === 'new-area' && canEdit && d.areas.length < 3
+  const createArea = action === 'new-area' && canEdit && d.areas.length < MAX_AREAS
   const createTable = action === 'new' && canEdit && d.areas.length > 0
   const list = managerPath('tables')
   const close = () => navigate(list, { replace: true })
@@ -65,7 +68,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
                 </Link>
                 {canEdit && (
                   <>
-                    {d.areas.length < 3 && (
+                    {d.areas.length < MAX_AREAS && (
                       <Link className="k-btn" to={managerActionPath('tables', 'new-area')}>
                         Thêm khu vực
                       </Link>
@@ -261,7 +264,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
             } catch (e) {
               throw e instanceof ApiError && e.status === 409
                 ? new Error(
-                    'Không thể cập nhật: khu vực đã đầy, mã bàn trùng, hoặc bàn đang có phiên phục vụ/lịch giữ.',
+                    'Không thể cập nhật: mã bàn trùng, hoặc bàn đang có phiên phục vụ/lịch giữ.',
                   )
                 : e
             }
@@ -315,7 +318,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
               await execute({ type: 'table.create', code, seats, areaId })
             } catch (e) {
               throw e instanceof ApiError && e.status === 409
-                ? new Error('Mã bàn đã tồn tại hoặc khu vực đã đủ số bàn (4/4/12).')
+                ? new Error('Mã bàn đã tồn tại hoặc nhà hàng đã đủ 100 bàn.')
                 : e
             }
           }}
