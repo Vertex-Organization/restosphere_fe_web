@@ -13,6 +13,7 @@ import type {
   Payment,
   RestaurantTable,
   ScheduledShift,
+  SurplusChoice,
   TableSession,
 } from './types'
 import { countUnread } from './unread'
@@ -282,6 +283,17 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
 
 /** Why the discount on this bill cannot be changed (empty when it can). */
 export const needsMemberPhone = (message: string) => /số điện thoại|sđt/i.test(message)
+
+/** Line shown on the bill and the receipt when the deposit was larger than the bill. */
+export function depositRefundText(amount?: number) {
+  return amount && amount > 0 ? `Cọc dư cần hoàn: ${formatVnd(amount)}` : ''
+}
+
+/** Empty when the bill can close; otherwise why the cashier must first settle the surplus. */
+export function surplusChoiceError(refund: number | undefined, choice?: SurplusChoice) {
+  if (!refund || refund <= 0 || choice) return ''
+  return `Chọn cách xử lý phần cọc dư ${formatVnd(refund)} trước khi đóng hóa đơn.`
+}
 
 export function discountBlock(view: BillView, actor: CashierStaff) {
   if (!hasPermission(actor, 'discounts.request'))

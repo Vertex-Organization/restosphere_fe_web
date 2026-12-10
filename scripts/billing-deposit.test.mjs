@@ -52,8 +52,14 @@ const billDto = (extra) => ({
   ...extra,
 })
 let bill = billDto({ deposit: 500000, outstanding: 0 })
-globalThis.fetch = async (url) => {
+const calls = []
+globalThis.fetch = async (url, init = {}) => {
   const route = String(url).replace('http://api.test/', '')
+  calls.push({
+    method: (init.method || 'GET').toUpperCase(),
+    route,
+    body: init.body ? JSON.parse(init.body) : undefined,
+  })
   if (route === 'workspaces/cashier')
     return json(200, { config: { restaurantName: 'R', methods: {} }, staff: [] })
   if (route === 'cashier/config') return json(200, { restaurantName: 'R' })
@@ -134,4 +140,44 @@ test('counter payments exclude the deposit that is already inside the paid total
   assert.equal(view.counterPaid, 100000)
   delete target.deposit
   assert.equal(billView(d, target.id).counterPaid, 600000)
+})
+
+test('a surplus deposit comes through as money to refund and is absent otherwise', async () => {
+  bill = billDto({ deposit: 650000, outstanding: 0, depositRefund: 150000 })
+  const surplus = (await cashierService.execute({ id: 'u1' }, { type: 'read-notifications' })).data
+  assert.equal(surplus.bills[0].depositRefund, 150000)
+  bill = billDto({ deposit: 500000, outstanding: 0, depositRefund: 0 })
+  const exact = (await cashierService.execute({ id: 'u1' }, { type: 'read-notifications' })).data
+  assert.equal(exact.bills[0].depositRefund, undefined)
+})
+
+test('the refund line text names the surplus in dong', async () => {
+  const { depositRefundText } = await import(moduleUrl('src/api/billing/selectors.ts'))
+  assert.equal(depositRefundText(0), '')
+  assert.equal(depositRefundText(undefined), '')
+  assert.match(depositRefundText(150000), /^Cọc dư cần hoàn: 150\.000/)
+})
+
+test('closing a bill sends the way the surplus deposit was settled', async () => {
+  calls.length = 0
+  await cashierService.execute(
+    { id: 'u1' },
+    { type: 'close-zero', billId: 'b1', billVersion: 4, surplus: 'REFUND_CASH' },
+  )
+  assert.deepEqual(calls.find((c) => c.route.endsWith('close-zero')).body, {
+    billVersion: 4,
+    surplus: 'REFUND_CASH',
+  })
+  calls.length = 0
+  await cashierService.execute({ id: 'u1' }, { type: 'close-zero', billId: 'b1', billVersion: 4 })
+  assert.deepEqual(calls.find((c) => c.route.endsWith('close-zero')).body, { billVersion: 4 })
+})
+
+test('a surplus has to be settled before the bill can close', async () => {
+  const { surplusChoiceError } = await import(moduleUrl('src/api/billing/selectors.ts'))
+  assert.equal(surplusChoiceError(0, undefined), '')
+  assert.equal(surplusChoiceError(undefined, undefined), '')
+  assert.match(surplusChoiceError(50000, undefined), /cọc dư 50\.000/)
+  assert.equal(surplusChoiceError(50000, 'REFUND_CASH'), '')
+  assert.equal(surplusChoiceError(50000, 'VOLUNTARY'), '')
 })

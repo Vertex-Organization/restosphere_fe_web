@@ -2694,3 +2694,22 @@
   font-weight: 600;
   line-height: 1.5;
 }
+
+/* Deposit surplus: the cashier settles it before the bill can close. */
+.c-surplus {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-sm);
+}
+.c-surplus-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.c-r-refund {
+  font-weight: 600;
+}

@@ -221,6 +221,12 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
               <dd>-{formatAmount(bill.deposit)}</dd>
             </div>
           )}
+          {!paid && !!bill.depositRefund && (
+            <div className="c-r-refund">
+              <dt>Cọc dư cần hoàn</dt>
+              <dd>{formatAmount(bill.depositRefund)}</dd>
+            </div>
+          )}
         </dl>
 
         {paid ? (
@@ -260,6 +266,16 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
                 <div>
                   <dt>Đã cọc</dt>
                   <dd>{formatAmount(bill.deposit)}</dd>
+                </div>
+              )}
+              {!!bill.depositRefund && (
+                <div className="c-r-refund">
+                  <dt>
+                    {bill.depositSurplusMethod === 'VOLUNTARY'
+                      ? 'Cọc dư, khách tự nguyện để lại'
+                      : 'Cọc dư đã hoàn tiền mặt'}
+                  </dt>
+                  <dd>{formatAmount(bill.depositRefund)}</dd>
                 </div>
               )}
               <div className="c-r-paid-total">

@@ -3,11 +3,13 @@ import { METHOD_LABEL } from '../../../api/billing/labels'
 import { cashSuggestions, formatAmount, formatVnd } from '../../../api/billing/money'
 import {
   billView,
+  depositRefundText,
   discountBlock,
   hasPermission,
   mergedTableTitle,
   needsMemberPhone,
   paymentBlock,
+  surplusChoiceError,
   type BillView,
 } from '../../../api/billing/selectors'
 import type {
@@ -16,6 +18,7 @@ import type {
   CashierStaff,
   Payment,
   PaymentMethod,
+  SurplusChoice,
 } from '../../../api/billing/types'
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon, type IconName } from '../../../components/billing/Icon'
@@ -505,14 +508,23 @@ function ZeroDuePanel({
 }) {
   const { run, isPending } = useCashierSnapshot()
   const [error, setError] = useState('')
+  const [surplus, setSurplus] = useState<SurplusChoice>()
   const busy = isPending(`pay:${view.bill.id}`)
   const block = paymentBlock(data, view, user)
   const blocked = block && block.code !== 'NOTHING_DUE' ? block : null
+  const refund = view.bill.depositRefund
+  const choiceError = surplusChoiceError(refund, surplus)
 
   const close = async () => {
     if (busy || blocked) return
+    if (choiceError) return setError(choiceError)
     const outcome = await run(
-      { type: 'close-zero', billId: view.bill.id, billVersion: view.bill.version },
+      {
+        type: 'close-zero',
+        billId: view.bill.id,
+        billVersion: view.bill.version,
+        ...(refund ? { surplus } : {}),
+      },
       [`pay:${view.bill.id}`],
     )
     if (!outcome) return
@@ -532,6 +544,40 @@ function ZeroDuePanel({
           {blocked.text}
         </Alert>
       )}
+      {!!refund && (
+        <fieldset className="c-surplus">
+          <legend className="k-label">{depositRefundText(refund)}</legend>
+          <label className="c-surplus-option">
+            <input
+              type="radio"
+              name={`surplus-${view.bill.id}`}
+              checked={surplus === 'REFUND_CASH'}
+              disabled={busy}
+              onChange={() => {
+                setSurplus('REFUND_CASH')
+                setError('')
+              }}
+            />
+            Hoàn tiền mặt cho khách ({formatVnd(refund)})
+          </label>
+          <label className="c-surplus-option">
+            <input
+              type="radio"
+              name={`surplus-${view.bill.id}`}
+              checked={surplus === 'VOLUNTARY'}
+              disabled={busy}
+              onChange={() => {
+                setSurplus('VOLUNTARY')
+                setError('')
+              }}
+            />
+            Khách tự nguyện để lại, không hoàn
+          </label>
+          <p className="k-hint">
+            Hoàn tiền mặt sẽ trừ vào két của ca này. Không hoàn qua payOS.
+          </p>
+        </fieldset>
+      )}
       {error && (
         <Alert tone="danger" icon="alert">
           {error}
@@ -540,7 +586,7 @@ function ZeroDuePanel({
       <button
         type="button"
         className="k-btn k-btn--primary c-confirm"
-        disabled={busy || !!blocked}
+        disabled={busy || !!blocked || !!choiceError}
         aria-busy={busy}
         onClick={() => void close()}
       >

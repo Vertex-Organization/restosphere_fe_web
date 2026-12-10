@@ -97,6 +97,8 @@ interface BillDto {
   } | null
   deposit?: number | null
   outstanding?: number | null
+  depositRefund?: number | null
+  depositSurplusMethod?: 'REFUND_CASH' | 'VOLUNTARY' | null
   totals: Bill['totals']
   history?: Bill['history'] | null
 }
@@ -220,6 +222,8 @@ function toBill(dto: BillDto): Bill {
     ...(discount ? { discount } : {}),
     ...(dto.deposit ? { deposit: dto.deposit } : {}),
     ...(dto.outstanding != null ? { outstanding: dto.outstanding } : {}),
+    ...(dto.depositRefund ? { depositRefund: dto.depositRefund } : {}),
+    ...(dto.depositSurplusMethod ? { depositSurplusMethod: dto.depositSurplusMethod } : {}),
     totals: dto.totals,
     history: (dto.history ?? []).map((event) => ({
       ...event,
@@ -452,6 +456,7 @@ export const cashierService: CashierService = {
       case 'close-zero':
         await post(`cashier/bills/${id(command.billId)}/close-zero`, {
           billVersion: command.billVersion,
+          ...(command.surplus ? { surplus: command.surplus } : {}),
         })
         ref = command.billId
         summary = 'Đã đóng hóa đơn 0đ'

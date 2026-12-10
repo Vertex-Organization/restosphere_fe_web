@@ -87,6 +87,8 @@ export interface OrderItem {
 export type BillStatus = 'UNPAID' | 'PAYMENT_REQUESTED' | 'PAID'
 
 export type DiscountMode = 'PERCENT' | 'AMOUNT'
+/** What the cashier did with a deposit bigger than the bill. */
+export type SurplusChoice = 'REFUND_CASH' | 'VOLUNTARY'
 
 export interface BillDiscount {
   mode: DiscountMode
@@ -129,6 +131,10 @@ export interface Bill {
   discount?: BillDiscount
   /** Reservation deposit already counted against this bill, in đồng. */
   deposit?: number
+  /** Deposit paid beyond the bill total: money owed back to the guest (refunded by hand). */
+  depositRefund?: number
+  /** How the surplus was settled once the bill closed; absent when there was none. */
+  depositSurplusMethod?: SurplusChoice
   /** What is still to be collected, as the server computes it. */
   outstanding?: number
   /** Server-computed snapshot, refreshed whenever items or adjustments change. */
@@ -370,7 +376,7 @@ export type CashierCommand =
       idempotencyKey: string
     }
   | { type: 'create-payos-link'; billId: string; billVersion: number }
-  | { type: 'close-zero'; billId: string; billVersion: number }
+  | { type: 'close-zero'; billId: string; billVersion: number; surplus?: SurplusChoice }
   | { type: 'refresh-payment'; paymentId: string }
   | { type: 'cancel-payos-link'; billId: string }
   | { type: 'deposit-cash'; reservationId: string; tendered: number; idempotencyKey: string }
