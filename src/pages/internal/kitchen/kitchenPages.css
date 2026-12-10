@@ -1339,3 +1339,65 @@
     min-width: 900px;
   }
 }
+
+/* Preorder tab: bookings whose dishes the kitchen cooks before the guest arrives. */
+.k-preorder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+.k-preorder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-surface);
+}
+.k-preorder--due {
+  border-color: var(--k-warning, #d99a1b);
+}
+.k-preorder--late {
+  border-color: var(--k-danger, #c0392b);
+}
+.k-preorder-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.k-preorder-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+}
+.k-preorder-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-preorder-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.k-preorder-item--rejected,
+.k-preorder-item--cancelled {
+  opacity: 0.6;
+}
+.k-preorder-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.k-preorder-foot:empty {
+  display: none;
+}

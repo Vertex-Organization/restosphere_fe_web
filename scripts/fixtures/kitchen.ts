@@ -704,6 +704,7 @@ export function createSeedData(now: Date): KitchenData {
     staff: createStaff(now),
     orders,
     items,
+    preorders: [],
     menuCategories: categories,
     menuItems,
     menuRequests: [],

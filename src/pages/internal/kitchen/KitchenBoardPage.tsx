@@ -6,7 +6,9 @@ import {
   filterActiveDishes,
   prioritizeActiveDishes,
 } from '../../../api/kitchen/selectors'
+import { buildPreorderBoard } from '../../../api/kitchen/preorders'
 import type { KitchenOrderItem } from '../../../api/kitchen/types'
+import { KitchenPreorderCard } from '../../../components/kitchen/KitchenPreorderCard'
 import { filterByStation, STATIONS, type StationId } from '../../../api/kitchen/stations'
 import { formatCount, localDayKey } from '../../../components/kitchen/format'
 import { KitchenBoardColumn } from '../../../components/kitchen/KitchenBoardColumn'
@@ -20,12 +22,13 @@ import { useNow } from '../../../hooks/kitchen/useNow'
 
 const refs = (items: KitchenOrderItem[]) => items.map((i) => ({ id: i.id, version: i.version }))
 
-type BoardTab = 'new' | 'preparing' | 'ready'
+type BoardTab = 'new' | 'preparing' | 'ready' | 'preorder'
 
 const TABS: { id: BoardTab; label: string }[] = [
   { id: 'new', label: 'Mới nhận' },
   { id: 'preparing', label: 'Đang chế biến' },
   { id: 'ready', label: 'Đã xong' },
+  { id: 'preorder', label: 'Đặt trước' },
 ]
 
 export default function KitchenBoardPage() {
@@ -51,7 +54,9 @@ export default function KitchenBoardPage() {
     new: null,
     preparing: null,
     ready: null,
+    preorder: null,
   })
+  const preorderBoard = buildPreorderBoard(data.preorders, now)
   const allActive = prioritizeActiveDishes(buildActiveDishQueue(data, now))
   const queue = filterByStation(allActive, data, station)
   const readyToday = filterByStation(buildReadyDishQueue(data, now), data, station).filter(
@@ -65,12 +70,13 @@ export default function KitchenBoardPage() {
     new: { total: tabDishes.new.length },
     preparing: { total: tabDishes.preparing.length },
     ready: { total: readyToday.length },
+    preorder: { total: preorderBoard.length },
   }
   const lateCount = countLateActive(queue)
   const stationCounts = Object.fromEntries(
     STATIONS.map((option) => [option.id, filterByStation(allActive, data, option.id).length]),
   ) as Record<StationId, number>
-  const activeTab = tab === 'ready' ? null : tab
+  const activeTab = tab === 'ready' || tab === 'preorder' ? null : tab
   const visible = activeTab
     ? lateOnly
       ? filterActiveDishes(tabDishes[activeTab], 'late')
@@ -148,7 +154,13 @@ export default function KitchenBoardPage() {
                 className={`k-board-tab${flashNew && t.id === 'new' ? ' k-board-tab--flash' : ''}`}
                 aria-label={`${t.label}, ${total} món`}
                 aria-selected={tab === t.id}
-                aria-controls={t.id === 'ready' ? 'kitchen-ready' : 'kitchen-active'}
+                aria-controls={
+                  t.id === 'ready'
+                    ? 'kitchen-ready'
+                    : t.id === 'preorder'
+                      ? 'kitchen-preorder'
+                      : 'kitchen-active'
+                }
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => selectTab(t.id)}
                 onKeyDown={onTabKeyDown}
@@ -174,7 +186,7 @@ export default function KitchenBoardPage() {
       <KitchenBoardColumn
         id="kitchen-active"
         labelledBy={`kitchen-tab-${activeTab ?? 'new'}`}
-        hidden={tab === 'ready'}
+        hidden={tab === 'ready' || tab === 'preorder'}
         tone="active"
         title="Hàng chờ món"
         layout="full"
@@ -248,6 +260,29 @@ export default function KitchenBoardPage() {
           </div>
           {readyVisible.map((dish) => (
             <KitchenReadyDishRow key={dish.item.id} dish={dish} data={data} />
+          ))}
+        </div>
+      </KitchenBoardColumn>
+
+      <KitchenBoardColumn
+        id="kitchen-preorder"
+        labelledBy="kitchen-tab-preorder"
+        hidden={tab !== 'preorder'}
+        tone="active"
+        title="Món đặt trước"
+        layout="full"
+        hideHeader
+        isEmpty={!preorderBoard.length}
+        empty="Chưa có đơn đặt trước nào trong 3 giờ tới."
+      >
+        <div className="k-preorder-list" role="list" aria-label="Đơn đặt trước theo giờ bắt đầu làm">
+          {preorderBoard.map((booking) => (
+            <KitchenPreorderCard
+              key={booking.id}
+              booking={booking}
+              run={run}
+              isPending={isPending}
+            />
           ))}
         </div>
       </KitchenBoardColumn>
