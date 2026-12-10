@@ -367,6 +367,9 @@ export function applyCashierCommand(
     case 'request-discount':
       throw new CashierError('INVALID', 'Yêu cầu giảm giá chỉ gửi được qua máy chủ.')
 
+    case 'request-void':
+      throw new CashierError('INVALID', 'Yêu cầu hủy giao dịch chỉ gửi được qua máy chủ.')
+
     case 'apply-discount-code':
       throw new CashierError('INVALID', 'Mã giảm giá chỉ áp dụng được qua máy chủ.')
 

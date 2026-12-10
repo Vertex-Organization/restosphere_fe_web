@@ -361,6 +361,7 @@ export type CashierCommand =
       code: string
       phone?: string
     }
+  | { type: 'request-void'; paymentId: string; reason: string }
   | { type: 'withdraw-request'; requestId: string }
   | { type: 'decide-table-change'; requestId: string; approve: boolean; reason: string }
   | {

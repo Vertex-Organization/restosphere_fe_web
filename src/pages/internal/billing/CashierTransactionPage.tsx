@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { METHOD_LABEL, REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
 import {
@@ -5,7 +6,9 @@ import {
   hasPermission,
   mergedTableTitle,
   staffName,
+  voidRequestBlock,
 } from '../../../api/billing/selectors'
+import type { Payment } from '../../../api/billing/types'
 import { Icon } from '../../../components/billing/Icon'
 import { PaymentStatusBadge, RequestStatusBadge } from '../../../components/billing/ui'
 import { formatDate, formatTime } from '../../../components/kitchen/format'
@@ -15,6 +18,83 @@ import { cashierPaths } from '../../../routes/cashierRouter'
 
 const when = (iso?: string) => (iso ? `${formatTime(iso)} · ${formatDate(iso)}` : '—')
 
+/** A cash payment taken by mistake: the cashier asks, the manager decides. */
+function VoidRequestForm({ payment }: { payment: Payment }) {
+  const { data, user, run, isPending } = useCashierSnapshot()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const busy = isPending(`void:${payment.id}`)
+  const block = voidRequestBlock(data, payment, user)
+  if (block)
+    return payment.method === 'CASH' && payment.status === 'SUCCEEDED' ? (
+      <p className="k-hint">{block}</p>
+    ) : null
+
+  const send = async () => {
+    if (busy) return
+    if (reason.trim().length < 5) return setError('Nhập lý do hủy, ít nhất 5 ký tự.')
+    const outcome = await run(
+      { type: 'request-void', paymentId: payment.id, reason: reason.trim() },
+      [`void:${payment.id}`],
+    )
+    if (!outcome) return
+    if (outcome.ok) {
+      setOpen(false)
+      setReason('')
+      setError('')
+      return
+    }
+    setError(outcome.error)
+  }
+
+  if (!open)
+    return (
+      <button type="button" className="k-btn k-btn--outline" onClick={() => setOpen(true)}>
+        Xin hủy giao dịch
+      </button>
+    )
+  return (
+    <fieldset className="c-discount-request">
+      <legend className="k-label">Xin quản lý hủy giao dịch</legend>
+      <p className="k-hint">
+        Chỉ hủy được khi bàn chưa dọn và ca còn mở. Quản lý duyệt thì hóa đơn mở lại để thu lại.
+      </p>
+      <label className="k-field">
+        <span className="k-label">Lý do</span>
+        <input
+          className="k-input"
+          maxLength={1000}
+          value={reason}
+          disabled={busy}
+          onChange={(e) => {
+            setReason(e.target.value)
+            setError('')
+          }}
+        />
+      </label>
+      {error && (
+        <p className="k-hint" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="c-discount-row">
+        <button type="button" className="k-btn" disabled={busy} onClick={() => setOpen(false)}>
+          Quay lại
+        </button>
+        <button
+          type="button"
+          className="k-btn k-btn--primary"
+          disabled={busy}
+          aria-busy={busy}
+          onClick={() => void send()}
+        >
+          {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}
+        </button>
+      </div>
+    </fieldset>
+  )
+}
 export default function CashierTransactionPage({ id }: { id: string }) {
   const { data, user } = useCashierSnapshot()
   const payment = data.payments.find((p) => p.id === id)
@@ -130,6 +210,8 @@ export default function CashierTransactionPage({ id }: { id: string }) {
           )}
         </dl>
       </section>
+
+      <VoidRequestForm payment={payment} />
 
       {requests.length > 0 && (
         <section className="k-panel">

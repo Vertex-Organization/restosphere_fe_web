@@ -414,6 +414,13 @@ export const cashierService: CashierService = {
         ref = command.billId
         summary = `Đã áp mã ${command.code}`
         break
+      case 'request-void':
+        await post(`cashier/payments/${id(command.paymentId)}/void-requests`, {
+          reason: command.reason,
+        })
+        ref = command.paymentId
+        summary = 'Đã gửi yêu cầu hủy giao dịch cho quản lý'
+        break
       case 'withdraw-request':
         await post(`cashier/requests/${id(command.requestId)}/withdraw`)
         ref = command.requestId

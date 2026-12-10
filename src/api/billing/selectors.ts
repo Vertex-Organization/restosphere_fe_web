@@ -295,6 +295,23 @@ export function surplusChoiceError(refund: number | undefined, choice?: SurplusC
   return `Chọn cách xử lý phần cọc dư ${formatVnd(refund)} trước khi đóng hóa đơn.`
 }
 
+/** Why this transaction cannot be sent to the manager for cancelling; null when it can. */
+export function voidRequestBlock(
+  data: CashierData,
+  payment: Payment,
+  actor: CashierStaff,
+): string | null {
+  if (!hasPermission(actor, 'requests.create')) return 'Tài khoản không có quyền xin hủy giao dịch.'
+  if (payment.method !== 'CASH') return 'Chỉ hủy được giao dịch tiền mặt.'
+  if (payment.status !== 'SUCCEEDED' || payment.reservationId)
+    return 'Chỉ hủy được giao dịch thu hóa đơn đã thành công.'
+  if (data.shifts.find((s) => s.id === payment.shiftId)?.status !== 'OPEN')
+    return 'Ca của giao dịch đã đóng, không hủy được.'
+  if (data.requests.some((r) => r.paymentId === payment.id && r.status === 'PENDING'))
+    return 'Đã có yêu cầu hủy đang chờ quản lý duyệt.'
+  return null
+}
+
 export function discountBlock(view: BillView, actor: CashierStaff) {
   if (!hasPermission(actor, 'discounts.request')) return 'Tài khoản không có quyền giảm giá.'
   if (view.bill.status === 'PAID') return 'Hóa đơn đã thanh toán.'

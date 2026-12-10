@@ -75,11 +75,15 @@ test('commands for direct discounts, adjustments, voids and manual transfers are
   const commands = [
     { type: 'apply-discount', billId: bill.id, billVersion: bill.version },
     { type: 'request-adjustment', billId: bill.id, itemId: 'x', reason: 'Khách trả lại món' },
-    { type: 'request-void', paymentId: 'x', reason: 'Ghi nhầm' },
     { type: 'pay-manual-transfer', billId: bill.id, billVersion: bill.version },
     { type: 'deposit-manual-transfer', reservationId: 'x' },
   ]
   for (const command of commands) assert.throws(() => run(d, command), /không thuộc quyền/)
+  // Voiding goes through the server only: it needs the manager's decision.
+  assert.throws(
+    () => run(d, { type: 'request-void', paymentId: 'x', reason: 'Ghi nhầm' }),
+    /chỉ gửi được qua máy chủ/,
+  )
 })
 
 test('removing a discount recomputes the bill and writes history', async () => {
