@@ -1,7 +1,7 @@
 import { authenticatedRequest } from '../auth'
 import { withoutTechnicalIds } from '../client'
 import { list as listTableChanges } from '../tableChanges'
-import { decideItemCancel, listItemCancels } from './itemCancels'
+import { decideApproval, listApprovals } from './approvals'
 import { managerPath, type ManagerPage } from '../../routes/managerRouter'
 import { businessDay } from './dates'
 import type {
@@ -478,7 +478,7 @@ export const managerService = {
       employees,
       shifts,
       tableChanges,
-      itemCancels,
+      approvals,
       notifications,
       orders,
     ] = await Promise.all([
@@ -494,7 +494,7 @@ export const managerService = {
       authenticatedRequest<EmployeeDto[]>('manager/employees'),
       authenticatedRequest<Shift[]>('manager/shifts'),
       listTableChanges(),
-      listItemCancels(),
+      listApprovals(),
       authenticatedRequest<NotificationDto[]>('manager/notifications'),
       authenticatedRequest<OrderDto[]>('manager/orders'),
     ])
@@ -516,7 +516,7 @@ export const managerService = {
       employees: employees.map(toEmployee),
       shifts,
       tableChanges,
-      itemCancels,
+      approvals,
       notifications: notifications.map(toNotification),
       orders: orders.map(toOrder),
     }
@@ -626,8 +626,8 @@ export const managerService = {
       })
       return managerService.load()
     }
-    if (command.type === 'itemCancel.decide') {
-      await decideItemCancel(command.id, command.approve, command.reason)
+    if (command.type === 'approval.decide') {
+      await decideApproval(command.id, command.approve, command.reason)
       return managerService.load()
     }
     if (command.type === 'notification.read') {

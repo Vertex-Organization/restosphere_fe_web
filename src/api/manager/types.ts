@@ -1,5 +1,5 @@
 import type { TableChangeRequest } from '../tableChanges'
-import type { ItemCancelRequest } from './itemCancels'
+import type { ApprovalRequest } from './approvals'
 
 export type Permission =
   | 'tables.edit'
@@ -197,7 +197,7 @@ export interface ManagerData {
   categories: MenuCategory[]
   menu: MenuItem[]
   tableChanges: TableChangeRequest[]
-  itemCancels: ItemCancelRequest[]
+  approvals: ApprovalRequest[]
   notifications: ManagerNotification[]
   bills: Bill[]
   payments: Payment[]
@@ -248,5 +248,5 @@ export type ManagerCommand =
   | { type: 'menu.delete'; id: string }
   | { type: 'category.save'; category: MenuCategory; creating: boolean }
   | { type: 'category.delete'; id: string }
-  | { type: 'itemCancel.decide'; id: string; approve: boolean; reason: string }
+  | { type: 'approval.decide'; id: string; approve: boolean; reason: string }
   | { type: 'notification.read'; id?: string }

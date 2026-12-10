@@ -28,7 +28,7 @@ const permissions: Record<ManagerCommand['type'], Permission | null> = {
   'menu.delete': 'menu.manage',
   'category.save': 'menu.manage',
   'category.delete': 'menu.manage',
-  'itemCancel.decide': null, // decided on the server, which enforces the manager role
+  'approval.decide': null, // decided on the server, which enforces the manager role
   'notification.read': null,
 }
 // Same default as the staff app's reservation settings (Admin `bufferMinutes`); copied, not imported across apps.

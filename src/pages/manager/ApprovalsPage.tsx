@@ -1,35 +1,35 @@
 import { ApiError } from '../../api/client'
 import { decide, describeTableChange, validateDecision } from '../../api/tableChanges'
-import { validateItemCancelDecision } from '../../api/manager/itemCancels'
+import { APPROVAL_TYPE_LABEL, validateApprovalDecision } from '../../api/manager/approvals'
 import { employeeName } from '../../api/manager/selectors'
 import { ManagerError } from '../../api/manager/rules'
 import { FormPage, Link, PageHeading } from '../../components/manager/ui'
-import { ItemCancelRequests } from '../../components/manager/ItemCancelRequests'
+import { ApprovalRequests } from '../../components/manager/ApprovalRequests'
 import { TableChangeRequests } from '../../components/shared/TableChangeRequests'
 import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { managerActionPath } from '../../routes/managerActions'
 import { managerPath, navigate, useManagerUrl } from '../../routes/managerRouter'
 
-type Tab = 'items' | 'tables'
+type Tab = 'requests' | 'tables'
 
 export default function ApprovalsPage() {
   const { data, error, refresh, execute } = useManagerData()
   const { params } = useManagerUrl()
-  const tab: Tab = params.get('tab') === 'tables' ? 'tables' : 'items'
+  const tab: Tab = params.get('tab') === 'tables' ? 'tables' : 'requests'
   const action = params.get('action')
   const id = params.get('id')
   const home = managerPath('approvals')
   const tableTab = `${home}?tab=tables`
   if (action) {
-    const itemAction = action === 'approve-item' || action === 'reject-item'
+    const itemAction = action === 'approve-request' || action === 'reject-request'
     const item = itemAction
-      ? data?.itemCancels.find((request) => request.id === id && request.status === 'PENDING')
+      ? data?.approvals.find((request) => request.id === id && request.status === 'PENDING')
       : undefined
     const table =
       action === 'reject-table'
         ? data?.tableChanges.find((request) => request.id === id && request.status === 'PENDING')
         : undefined
-    const approve = action === 'approve-item'
+    const approve = action === 'approve-request'
     const back = action === 'reject-table' ? tableTab : home
     if (!item && !table)
       return (
@@ -43,7 +43,12 @@ export default function ApprovalsPage() {
         />
       )
 
-    const title = item ? (approve ? 'Duyệt hủy món' : 'Từ chối hủy món') : 'Từ chối gộp/tách bàn'
+    const kind = item ? APPROVAL_TYPE_LABEL[item.type].toLowerCase() : ''
+    const title = item
+      ? approve
+        ? `Duyệt ${kind}`
+        : `Từ chối ${kind}`
+      : 'Từ chối gộp/tách bàn'
     return (
       <FormPage
         key={`${action}:${id}`}
@@ -51,15 +56,15 @@ export default function ApprovalsPage() {
         description={item?.targetLabel ?? (table && describeTableChange(table))}
         initial={{ reason: '' }}
         fields={[{ key: 'reason', label: 'Lý do', type: 'textarea', maxLength: item ? 1000 : 500 }]}
-        submitLabel={approve ? 'Duyệt hủy' : 'Từ chối'}
+        submitLabel={approve ? 'Duyệt' : 'Từ chối'}
         onClose={() => navigate(back, { replace: true })}
         onSubmit={async ({ reason }) => {
           const note = String(reason).trim()
-          const invalid = item ? validateItemCancelDecision(note) : validateDecision(false, note)
+          const invalid = item ? validateApprovalDecision(note) : validateDecision(false, note)
           if (invalid) throw new ManagerError(invalid, 'reason')
           try {
             if (item)
-              await execute({ type: 'itemCancel.decide', id: item.id, approve, reason: note })
+              await execute({ type: 'approval.decide', id: item.id, approve, reason: note })
             if (table) {
               await decide(table.id, false, note)
               await refresh()
@@ -74,14 +79,14 @@ export default function ApprovalsPage() {
   const countOf = (list: { status: string }[] | undefined) =>
     list?.filter((r) => r.status === 'PENDING').length ?? 0
   const tabs: { id: Tab; label: string; count: number }[] = [
-    { id: 'items', label: 'Hủy món', count: countOf(data?.itemCancels) },
+    { id: 'requests', label: 'Yêu cầu', count: countOf(data?.approvals) },
     { id: 'tables', label: 'Gộp/tách bàn', count: countOf(data?.tableChanges) },
   ]
   return (
     <>
       <PageHeading
         title="Chờ duyệt"
-        description="Xem xét yêu cầu hủy món đang nấu hoặc đã xong, và yêu cầu gộp/tách bàn."
+        description="Xem xét yêu cầu đổi trạng thái món, giảm giá, hủy giao dịch và gộp/tách bàn."
       />
       <div className="m-tabs" role="tablist" aria-label="Loại yêu cầu">
         {tabs.map((t) => (
@@ -98,12 +103,12 @@ export default function ApprovalsPage() {
           </button>
         ))}
       </div>
-      {tab === 'items' ? (
-        <ItemCancelRequests
-          requests={data?.itemCancels ?? []}
+      {tab === 'requests' ? (
+        <ApprovalRequests
+          requests={data?.approvals ?? []}
           nameOf={(id) => (data && id ? employeeName(data, id) : 'Nhân viên')}
           decisionPath={(id, approve) =>
-            managerActionPath('approvals', approve ? 'approve-item' : 'reject-item', id)
+            managerActionPath('approvals', approve ? 'approve-request' : 'reject-request', id)
           }
         />
       ) : (

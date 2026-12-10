@@ -69,7 +69,7 @@ export function ManagerLayout({
   const user = useManagerUser()!
   const pending =
     (data?.tableChanges.filter((a) => a.status === 'PENDING').length ?? 0) +
-    (data?.itemCancels.filter((a) => a.status === 'PENDING').length ?? 0)
+    (data?.approvals.filter((a) => a.status === 'PENDING').length ?? 0)
   const unread = data?.notifications.filter((n) => !n.readBy.includes(user.id)).length ?? 0
   const nav = NAV.map(({ children, ...item }) => ({
     ...item,

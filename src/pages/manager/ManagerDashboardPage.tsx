@@ -1,3 +1,4 @@
+import { APPROVAL_TYPE_LABEL } from '../../api/manager/approvals'
 import { businessDay, dateLabel, minutes, money, time } from '../../api/manager/dates'
 import {
   dashboard,
@@ -38,11 +39,11 @@ export default function ManagerDashboardPage() {
 
   // Một danh sách duy nhất: mọi việc cần quản lý xử lý, việc gấp xếp trước.
   const attention: Attention[] = [
-    ...d.itemCancels
+    ...d.approvals
       .filter((c) => c.status === 'PENDING')
       .map((c) => ({
-        id: `cancel-${c.id}`,
-        kind: 'Hủy món',
+        id: `approval-${c.id}`,
+        kind: APPROVAL_TYPE_LABEL[c.type],
         title: c.targetLabel,
         detail: `${employeeName(d, c.requestedBy)} · ${time(c.requestedAt)}${c.reason ? ` · ${c.reason}` : ''}`,
         path: managerPath('approvals', c.id),
