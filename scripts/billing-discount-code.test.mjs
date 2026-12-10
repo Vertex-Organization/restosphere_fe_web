@@ -65,7 +65,7 @@ globalThis.fetch = async (url, init = {}) => {
         id: 'b1',
         code: 'HD1',
         sessionId: 's1',
-        status: 'PAYMENT_REQUESTED',
+        status: 'UNPAID',
         version: 4,
         createdAt: '2026-11-12T10:00:00+07:00',
         discount: { mode: 'PERCENT', value: 10, code: 'GIAM10', reason: 'Mã GIAM10' },
@@ -155,7 +155,7 @@ test('removing a code uses the existing discount delete endpoint', async () => {
 
 test('only the server applies codes, the local rules refuse', () => {
   const d = createSeedData(new Date('2026-11-12T12:00:00+07:00'))
-  const bill = d.bills.find((b) => b.status === 'PAYMENT_REQUESTED')
+  const bill = d.bills.find((b) => b.status === 'UNPAID')
   assert.throws(
     () =>
       applyCashierCommand(
@@ -195,7 +195,7 @@ test('asking for a discount posts the mode, value and reason to the request endp
 
 test('the local rules leave discount requests to the server', () => {
   const d = createSeedData(new Date('2026-11-12T12:00:00+07:00'))
-  const bill = d.bills.find((b) => b.status === 'PAYMENT_REQUESTED')
+  const bill = d.bills.find((b) => b.status === 'UNPAID')
   assert.throws(
     () =>
       applyCashierCommand(

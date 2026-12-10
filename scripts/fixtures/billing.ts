@@ -1,4 +1,4 @@
-import { computeTotals, discountAmount, formatVnd, isBillable } from '../../src/api/billing/money'
+import { computeTotals, discountAmount, formatVnd } from '../../src/api/billing/money'
 import type {
   Bill,
   BillEvent,
@@ -794,12 +794,6 @@ export function createSeedData(now: Date): CashierData {
       )
     })
 
-    if (spec.requested !== undefined) {
-      bill.status = 'PAYMENT_REQUESTED'
-      bill.requestedAt = ago(spec.requested)
-      bill.requestedBy = spec.waiter
-      log(bill.id, spec.requested, spec.waiter, 'Phục vụ gửi yêu cầu thanh toán')
-    }
     if (spec.discount) {
       const d = spec.discount
       bill.discount = {
@@ -1017,28 +1011,12 @@ export function createSeedData(now: Date): CashierData {
   const billOf = (n: number) => bills.find((b) => b.code === `HD${pad(n, 4)}`)!
   const tableOf = (bill: Bill) =>
     tables.find((t) => t.id === sessions.find((s) => s.id === bill.sessionId)?.tableId)!.code
-  const dishes = (bill: Bill) =>
-    items
-      .filter(
-        (i) =>
-          isBillable(i) && orders.some((o) => o.id === i.orderId && o.sessionId === bill.sessionId),
-      )
-      .reduce((sum, i) => sum + i.quantity, 0)
   const notification = (
     id: number,
     at: number,
     read: boolean,
     n: Omit<CashierNotification, 'id' | 'at' | 'readBy'>,
   ): CashierNotification => ({ id: `n${id}`, at: ago(at), readBy: read ? [CASHIER] : [], ...n })
-  const paymentRequest = (id: number, billNo: number, at: number, read: boolean) => {
-    const bill = billOf(billNo)
-    return notification(id, at, read, {
-      kind: 'PAYMENT_REQUEST',
-      billId: bill.id,
-      title: `Bàn ${tableOf(bill)} yêu cầu thanh toán`,
-      body: `${bill.code} · ${dishes(bill)} món · ${formatVnd(bill.totals.total)}`,
-    })
-  }
   const paymentOf = (billNo: number) => paymentsBySession.get(billNo)!.at(-1)!
   const decided = (id: number, n: number, at: number) => {
     const r = requests.find((x) => x.id === `req_${pad(n, 3)}`)!
@@ -1053,9 +1031,6 @@ export function createSeedData(now: Date): CashierData {
   }
 
   const notifications: CashierNotification[] = [
-    paymentRequest(11, 112, 4, false),
-    paymentRequest(10, 109, 5, false),
-    paymentRequest(9, 105, 7, false),
     notification(8, 10, false, {
       kind: 'TRANSFER_FAILED',
       billId: billOf(110).id,
@@ -1063,9 +1038,6 @@ export function createSeedData(now: Date): CashierData {
       title: 'Chuyển khoản lỗi · Bàn A05',
       body: `${paymentOf(110).code} · ${paymentOf(110).failureReason}`,
     }),
-    paymentRequest(7, 111, 12, true),
-    paymentRequest(6, 107, 14, true),
-    paymentRequest(5, 110, 16, true),
     notification(4, 22, true, {
       kind: 'TRANSFER_RECEIVED',
       billId: billOf(108).id,
@@ -1160,7 +1132,6 @@ export function isValidCashierData(value: unknown): value is CashierData {
         [
           'BILL_UPDATED',
           'PAYMENT',
-          'PAYMENT_RETURNED',
           'PAYMENT_VOIDED',
           'APPROVAL',
           'REQUEST_WITHDRAWN',

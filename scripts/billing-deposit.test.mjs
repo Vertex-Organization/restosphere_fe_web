@@ -45,7 +45,7 @@ const billDto = (extra) => ({
   id: 'b1',
   code: 'HD1',
   sessionId: 's1',
-  status: 'PAYMENT_REQUESTED',
+  status: 'UNPAID',
   version: 2,
   createdAt: '2026-11-12T10:00:00+07:00',
   totals: { subtotal: 500000, discount: 0, serviceCharge: 0, tax: 0, total: 500000 },
@@ -93,7 +93,7 @@ test('deposit and outstanding come through from the bill response', async () => 
 
 test('the amount to collect follows outstanding and falls back to total minus paid', () => {
   const d = createSeedData(now)
-  const target = d.bills.find((b) => b.status === 'PAYMENT_REQUESTED')
+  const target = d.bills.find((b) => b.status === 'UNPAID')
   const before = billView(d, target.id)
   assert.equal(before.remaining, Math.max(0, target.totals.total - before.paid))
   target.deposit = 100000
@@ -105,7 +105,7 @@ test('the amount to collect follows outstanding and falls back to total minus pa
 
 test('the counter list flags bills that carry a deposit', () => {
   const d = createSeedData(now)
-  const target = d.bills.find((b) => b.status === 'PAYMENT_REQUESTED')
+  const target = d.bills.find((b) => b.status === 'UNPAID')
   assert.equal(posRows(d, now.getTime()).find((r) => r.billId === target.id).hasDeposit, false)
   target.deposit = 200000
   assert.equal(posRows(d, now.getTime()).find((r) => r.billId === target.id).hasDeposit, true)
@@ -115,7 +115,7 @@ test('counter payments exclude the deposit that is already inside the paid total
   const d = createSeedData(now)
   const target = d.bills.find(
     (b) =>
-      b.status === 'PAYMENT_REQUESTED' &&
+      b.status === 'UNPAID' &&
       !d.payments.some((p) => p.billId === b.id && p.status === 'SUCCEEDED'),
   )
   const payment = (id, amount) => ({

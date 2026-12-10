@@ -33,8 +33,6 @@ export type DevEvent =
   | { type: 'walk-in'; tableId: string; guests: number; waiterId: string; lines: RoundLine[] }
   | { type: 'add-round'; sessionId: string; lines: RoundLine[] }
   | { type: 'serve-remaining'; sessionId: string }
-  | { type: 'waiter-request-payment'; sessionId: string }
-  | { type: 'waiter-withdraw-payment'; sessionId: string }
   | { type: 'bank-confirm'; paymentId: string }
   | { type: 'bank-fail'; paymentId: string; reason: string }
   | { type: 'manager-decide'; requestId: string; approve: boolean; note: string }
@@ -136,7 +134,7 @@ export function applyDevEvent(current: CashierData, event: DevEvent, now: Date):
         history: [{ at, by: event.waiterId, text: 'Mở bàn, tạo hóa đơn' }],
       }
       data.bills.push(bill)
-      recompute(data, bill, at)
+      recompute(data, bill)
       table.status = 'OCCUPIED'
       summary = `Phục vụ mở Bàn ${table.code} · ${bill.code} · gửi #${order.code}`
       break
@@ -147,7 +145,7 @@ export function applyDevEvent(current: CashierData, event: DevEvent, now: Date):
       if (bill.status !== 'UNPAID')
         throw new CashierError('INVALID', 'Bàn đã yêu cầu thanh toán, không nhận thêm món.')
       const order = addOrder(data, session.id, session.waiterId, event.lines, at)
-      recompute(data, bill, at)
+      recompute(data, bill)
       touch(bill, at, session.waiterId, `Gọi thêm lượt ${order.sequence} (#${order.code})`)
       summary = `Bàn ${table.code} gọi thêm · lượt ${order.sequence} · #${order.code}`
       break
@@ -168,54 +166,6 @@ export function applyDevEvent(current: CashierData, event: DevEvent, now: Date):
       }
       bill.version += 1
       summary = `Bếp & phục vụ đã ra ${open.length} món cho Bàn ${table.code}`
-      break
-    }
-
-    case 'waiter-request-payment': {
-      const { session, bill, table } = activeSession(data, event.sessionId)
-      if (bill.status !== 'UNPAID') throw new CashierError('INVALID', 'Bàn đã yêu cầu thanh toán.')
-      const view = billView(data, bill.id)!
-      if (!view.dishCount) throw new CashierError('INVALID', 'Chưa có món hợp lệ để thanh toán.')
-      // Same rule as the staff app: everything must be served before asking.
-      if (view.unserved.length)
-        throw new CashierError('INVALID', 'Cần phục vụ hết món trước khi yêu cầu thanh toán.')
-      bill.status = 'PAYMENT_REQUESTED'
-      bill.requestedAt = at
-      bill.requestedBy = session.waiterId
-      recompute(data, bill, at)
-      touch(bill, at, session.waiterId, 'Phục vụ gửi yêu cầu thanh toán')
-      notifyCashiers(data, at, {
-        kind: 'PAYMENT_REQUEST',
-        billId: bill.id,
-        title: `Bàn ${table.code} yêu cầu thanh toán`,
-        body: `${bill.code} · ${view.dishCount} món · ${formatVnd(bill.totals.total)}`,
-      })
-      summary = `Phục vụ gửi yêu cầu thanh toán Bàn ${table.code}`
-      break
-    }
-
-    case 'waiter-withdraw-payment': {
-      const { session, bill, table } = activeSession(data, event.sessionId)
-      if (bill.status !== 'PAYMENT_REQUESTED')
-        throw new CashierError('INVALID', 'Bàn chưa có yêu cầu thanh toán để rút.')
-      if (
-        data.payments.some(
-          (p) => p.billId === bill.id && (p.status === 'PENDING' || p.status === 'SUCCEEDED'),
-        )
-      ) {
-        throw new CashierError('CONFLICT', 'Hóa đơn có giao dịch đang xử lý hoặc đã thu tiền.')
-      }
-      bill.status = 'UNPAID'
-      delete bill.requestedAt
-      delete bill.requestedBy
-      touch(bill, at, session.waiterId, 'Phục vụ rút yêu cầu thanh toán')
-      notifyCashiers(data, at, {
-        kind: 'PAYMENT_REQUEST_WITHDRAWN',
-        billId: bill.id,
-        title: `Bàn ${table.code} rút yêu cầu thanh toán`,
-        body: `${bill.code} · phục vụ tiếp tục gọi món`,
-      })
-      summary = `Phục vụ rút yêu cầu thanh toán Bàn ${table.code}`
       break
     }
 
@@ -281,7 +231,7 @@ export function applyDevEvent(current: CashierData, event: DevEvent, now: Date):
             requestId: request.id,
             approvedBy: manager,
           }
-          recompute(data, bill, at)
+          recompute(data, bill)
         } else if (request.type === 'BILL_ADJUSTMENT') {
           const item = data.items.find((i) => i.id === request.itemId)
           if (!item || !isBillable(item) || bill.status === 'PAID' || started) {
@@ -290,7 +240,7 @@ export function applyDevEvent(current: CashierData, event: DevEvent, now: Date):
           item.status = 'VOIDED'
           item.cancelledAt = at
           item.cancellationReason = `Điều chỉnh ${request.code}: ${request.reason}`
-          recompute(data, bill, at)
+          recompute(data, bill)
         } else if (request.type === 'PAYMENT_VOID') {
           const payment = data.payments.find((p) => p.id === request.paymentId)
           if (!payment || payment.status !== 'SUCCEEDED')
@@ -300,7 +250,7 @@ export function applyDevEvent(current: CashierData, event: DevEvent, now: Date):
           payment.voidedBy = manager
           payment.voidRequestId = request.id
           if (bill.status === 'PAID') {
-            bill.status = 'PAYMENT_REQUESTED'
+            bill.status = 'UNPAID'
             delete bill.paidAt
           }
           const session = data.sessions.find((s) => s.id === bill.sessionId)

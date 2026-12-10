@@ -84,7 +84,7 @@ export interface OrderItem {
 }
 
 /** Same values as the staff app's PaymentStatus for a bill. */
-export type BillStatus = 'UNPAID' | 'PAYMENT_REQUESTED' | 'PAID'
+export type BillStatus = 'UNPAID' | 'PAID'
 
 export type DiscountMode = 'PERCENT' | 'AMOUNT'
 /** What the cashier did with a deposit bigger than the bill. */
@@ -243,8 +243,6 @@ export interface ScheduledShift {
 }
 
 export type CashierNotificationKind =
-  | 'PAYMENT_REQUEST'
-  | 'PAYMENT_REQUEST_WITHDRAWN'
   | 'TRANSFER_RECEIVED'
   | 'TRANSFER_FAILED'
   | 'REQUEST_DECIDED'
@@ -268,7 +266,6 @@ export interface CashierNotification {
 export type OutboxKind =
   | 'BILL_UPDATED'
   | 'PAYMENT'
-  | 'PAYMENT_RETURNED'
   | 'PAYMENT_VOIDED'
   | 'APPROVAL'
   | 'REQUEST_WITHDRAWN'
@@ -366,7 +363,6 @@ export type CashierCommand =
     }
   | { type: 'withdraw-request'; requestId: string }
   | { type: 'decide-table-change'; requestId: string; approve: boolean; reason: string }
-  | { type: 'return-payment-request'; billId: string; billVersion: number; reason: string }
   | {
       type: 'pay-cash'
       billId: string

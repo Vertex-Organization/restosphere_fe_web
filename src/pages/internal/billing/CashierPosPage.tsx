@@ -21,9 +21,8 @@ import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { ShiftOverdueBanner } from '../../../components/billing/ShiftOverdueBanner'
 import { shortDuration } from '../../../components/billing/format'
 import { Icon, type IconName } from '../../../components/billing/Icon'
-import { Alert, BillStatusBadge, Dialog } from '../../../components/billing/ui'
+import { Alert, BillStatusBadge } from '../../../components/billing/ui'
 import { formatTime, searchable } from '../../../components/kitchen/format'
-import { ReasonHint } from '../../../components/kitchen/ReasonHint'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
 import { useNow } from '../../../hooks/kitchen/useNow'
@@ -31,13 +30,9 @@ import { cashierPaths, navigate } from '../../../routes/cashierRouter'
 
 // The search box looks across every status, so "Tất cả" is not needed as a tab.
 const TABS: { id: PosFilter; label: string }[] = [
-  { id: 'due', label: 'Chờ thanh toán' },
   { id: 'serving', label: 'Đang phục vụ' },
   { id: 'paid', label: 'Đã thanh toán' },
 ]
-
-/** Minutes a payment request may wait before its tile turns red. */
-const WAIT_LATE = 10
 
 type Tone = 'warning' | 'danger' | 'info' | 'success' | 'muted'
 
@@ -67,28 +62,16 @@ function tileLook(row: PosRow, now: number): TileLook {
           timeTone: 'muted',
         }
   }
-  if (row.status === 'UNPAID') {
-    const open = shortDuration(minutesBetween(row.openedAt, now))
-    return row.unserved
-      ? {
-          tone: 'info',
-          icon: 'clock',
-          text: `${row.unserved} món chưa ra`,
-          time: open,
-          timeTone: 'muted',
-        }
-      : { tone: 'info', icon: 'utensils', text: 'Đang phục vụ', time: open, timeTone: 'muted' }
-  }
-  const waited = minutesBetween(row.requestedAt, now)
-  const time = shortDuration(waited)
-  const timeTone: Tone = waited >= WAIT_LATE ? 'danger' : 'warning'
-  if (row.transferFailed)
-    return { tone: 'danger', icon: 'xCircle', text: 'Chuyển khoản lỗi', time, timeTone }
-  if (row.requestPending)
-    return { tone: 'warning', icon: 'hourglass', text: 'Chờ QL duyệt', time, timeTone }
-  if (row.transferPending)
-    return { tone: 'info', icon: 'bank', text: 'Chờ tiền CK', time, timeTone }
-  return { tone: 'warning', icon: 'receipt', text: 'Chờ thanh toán', time, timeTone }
+  const open = shortDuration(minutesBetween(row.openedAt, now))
+  return row.unserved
+    ? {
+        tone: 'info',
+        icon: 'clock',
+        text: `${row.unserved} món chưa ra`,
+        time: open,
+        timeTone: 'muted',
+      }
+    : { tone: 'info', icon: 'utensils', text: 'Đang phục vụ', time: open, timeTone: 'muted' }
 }
 
 export default function CashierPosPage({ selectedId }: { selectedId: string }) {
@@ -262,19 +245,6 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
               <Icon name={needle ? 'search' : 'checkCircle'} size={22} />
               {needle ? (
                 <p>Không có bàn hoặc hóa đơn khớp “{query.trim()}”.</p>
-              ) : tab === 'due' ? (
-                <>
-                  <p>Không có bàn chờ thanh toán.</p>
-                  {counts.serving > 0 && (
-                    <button
-                      type="button"
-                      className="k-btn k-btn--ghost"
-                      onClick={() => setTab('serving')}
-                    >
-                      Xem {counts.serving} bàn đang phục vụ
-                    </button>
-                  )}
-                </>
               ) : (
                 <p>Không có bàn nào.</p>
               )}
@@ -300,8 +270,6 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
 function BillPanel({ billId }: { billId: string }) {
   const { data, user, run, isPending } = useCashierSnapshot()
   const now = useNow()
-  const [returnReason, setReturnReason] = useState('')
-  const [returnOpen, setReturnOpen] = useState(false)
   const view = billView(data, billId)
   if (!view) {
     return (
@@ -446,18 +414,6 @@ function BillPanel({ billId }: { billId: string }) {
           </div>
           {!paid && (
             <div className="c-side-tools">
-              {bill.status === 'PAYMENT_REQUESTED' &&
-                hasPermission(user, 'bills.prepare') &&
-                !view.payments.some((p) => p.status === 'PENDING' || p.status === 'SUCCEEDED') && (
-                  <button
-                    type="button"
-                    className="k-btn k-btn--danger"
-                    onClick={() => setReturnOpen(true)}
-                    disabled={busy}
-                  >
-                    Trả lại cho phục vụ
-                  </button>
-                )}
               {canPrint && (
                 <Link to={cashierPaths.receipt(bill.id)} className="k-btn">
                   <Icon name="printer" />
@@ -468,69 +424,6 @@ function BillPanel({ billId }: { billId: string }) {
           )}
         </aside>
       </div>
-
-      {returnOpen && (
-        <Dialog
-          title="Trả lại yêu cầu thanh toán"
-          subtitle={`Bàn ${tableCodes} · ${bill.code}`}
-          onClose={() => {
-            setReturnOpen(false)
-            setReturnReason('')
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="k-btn"
-                onClick={() => {
-                  setReturnOpen(false)
-                  setReturnReason('')
-                }}
-              >
-                Quay lại
-              </button>
-              <button
-                type="submit"
-                className="k-btn k-btn--danger"
-                disabled={returnReason.trim().length < 5}
-              >
-                Trả lại
-              </button>
-            </>
-          }
-          onSubmit={() => {
-            void run(
-              {
-                type: 'return-payment-request',
-                billId: bill.id,
-                billVersion: bill.version,
-                reason: returnReason,
-              },
-              [`bill:${bill.id}`],
-            ).then((ok) => {
-              if (ok) {
-                setReturnOpen(false)
-                setReturnReason('')
-              }
-            })
-          }}
-        >
-          <label className="k-field">
-            <span className="k-label">Lý do trả lại cho phục vụ</span>
-            <textarea
-              className="k-input"
-              required
-              minLength={5}
-              maxLength={200}
-              value={returnReason}
-              onChange={(e) => setReturnReason(e.target.value)}
-              placeholder="Ví dụ: Bàn muốn gọi thêm món, cần kiểm tra lại món..."
-              aria-describedby="return-reason-hint"
-            />
-            <ReasonHint id="return-reason-hint" value={returnReason} />
-          </label>
-        </Dialog>
-      )}
     </section>
   )
 }

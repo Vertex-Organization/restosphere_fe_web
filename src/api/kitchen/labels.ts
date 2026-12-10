@@ -73,8 +73,6 @@ const NOTIFICATION_TITLES: Record<string, string> = {
   MENU_REQUEST: 'Kết quả yêu cầu thực đơn',
   READY: 'Món đã xong',
   ITEM_REJECTED: 'Bếp từ chối món',
-  PAYMENT_REQUEST: 'Yêu cầu thanh toán',
-  PAYMENT_REQUEST_WITHDRAWN: 'Phục vụ rút yêu cầu thanh toán',
   TRANSFER_RECEIVED: 'Đã nhận chuyển khoản',
   TRANSFER_FAILED: 'Chuyển khoản lỗi',
   REQUEST_DECIDED: 'Kết quả yêu cầu',

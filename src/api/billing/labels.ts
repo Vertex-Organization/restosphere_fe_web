@@ -34,13 +34,11 @@ export const ITEM_STATUS_TONE: Record<SentItemStatus, Tone> = {
 
 export const BILL_STATUS_LABEL: Record<BillStatus, string> = {
   UNPAID: 'Đang phục vụ',
-  PAYMENT_REQUESTED: 'Chờ thanh toán',
   PAID: 'Đã thanh toán',
 }
 
 export const BILL_STATUS_TONE: Record<BillStatus, Tone> = {
   UNPAID: 'info',
-  PAYMENT_REQUESTED: 'warning',
   PAID: 'success',
 }
 
@@ -96,8 +94,6 @@ export const REQUEST_STATUS_TONE: Record<RequestStatus, Tone> = {
 }
 
 export const NOTIFICATION_KIND_LABEL: Record<CashierNotificationKind, string> = {
-  PAYMENT_REQUEST: 'Yêu cầu thanh toán',
-  PAYMENT_REQUEST_WITHDRAWN: 'Phục vụ rút yêu cầu',
   TRANSFER_RECEIVED: 'Đã nhận chuyển khoản',
   TRANSFER_FAILED: 'Chuyển khoản lỗi',
   REQUEST_DECIDED: 'Kết quả yêu cầu',

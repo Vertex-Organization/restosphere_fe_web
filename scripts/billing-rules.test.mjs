@@ -71,7 +71,7 @@ test('a pending request can be withdrawn only by its sender and becomes WITHDRAW
 
 test('commands for direct discounts, adjustments, voids and manual transfers are no longer accepted', () => {
   const d = seed()
-  const bill = d.bills.find((b) => b.status === 'PAYMENT_REQUESTED')
+  const bill = d.bills.find((b) => b.status === 'UNPAID')
   const commands = [
     { type: 'apply-discount', billId: bill.id, billVersion: bill.version },
     { type: 'request-adjustment', billId: bill.id, itemId: 'x', reason: 'Khách trả lại món' },
@@ -88,9 +88,10 @@ test('removing a discount recomputes the bill and writes history', async () => {
   const d = seed()
   const bill = d.bills.find(
     (b) =>
-      b.status === 'PAYMENT_REQUESTED' &&
+      b.status === 'UNPAID' &&
       !d.requests.some((r) => r.billId === b.id && r.status === 'PENDING') &&
-      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)),
+      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)) &&
+      billView(d, b.id).unserved.length === 0,
   )
   const full = bill.totals.total
   bill.discount = {
@@ -114,9 +115,10 @@ test('cash is the only payment method the cashier can record', () => {
   const d = seed()
   const bill = d.bills.find(
     (b) =>
-      b.status === 'PAYMENT_REQUESTED' &&
+      b.status === 'UNPAID' &&
       !d.requests.some((r) => r.billId === b.id && r.status === 'PENDING') &&
-      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)),
+      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)) &&
+      billView(d, b.id).unserved.length === 0,
   )
   assert.equal(d.config.methods.MANUAL_TRANSFER, false)
   assert.equal(d.config.bank, undefined)
@@ -131,30 +133,6 @@ test('cash is the only payment method the cashier can record', () => {
   const payment = next.payments.find((p) => p.billId === bill.id && p.method === 'CASH')
   assert.equal(payment.status, 'SUCCEEDED')
   assert.equal(payment.change, 10000)
-})
-
-test('cashier can return payment request with reason and emit PAYMENT_RETURNED outbox', () => {
-  const d = seed()
-  const bill = d.bills.find((b) => b.status === 'PAYMENT_REQUESTED')
-  assert.throws(
-    () =>
-      run(d, {
-        type: 'return-payment-request',
-        billId: bill.id,
-        billVersion: bill.version,
-        reason: 'ít',
-      }),
-    /5 ký tự/,
-  )
-  const next = run(d, {
-    type: 'return-payment-request',
-    billId: bill.id,
-    billVersion: bill.version,
-    reason: 'Khách yêu cầu gọi thêm món',
-  })
-  const updatedBill = next.bills.find((b) => b.id === bill.id)
-  assert.equal(updatedBill.status, 'UNPAID')
-  assert.ok(next.outbox.some((m) => m.kind === 'PAYMENT_RETURNED' && m.audience === 'WAITER'))
 })
 
 test('manager decision applies the request and keeps the vocabulary', () => {
@@ -180,31 +158,15 @@ test('manager decision applies the request and keeps the vocabulary', () => {
   )
 })
 
-test('waiter withdrawal reopens the bill and notifies cashiers; manager outbox kinds are explicit', () => {
+test('every outbox message of the cashier side has an explicit kind', () => {
   const d = seed()
-  const bill = d.bills.find(
-    (b) =>
-      b.status === 'PAYMENT_REQUESTED' &&
-      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)),
-  )
-  const next = applyDevEvent(
-    d,
-    { type: 'waiter-withdraw-payment', sessionId: bill.sessionId },
-    now,
-  ).data
-  assert.equal(next.bills.find((b) => b.id === bill.id).status, 'UNPAID')
-  assert.ok(
-    next.notifications.some((n) => n.kind === 'PAYMENT_REQUEST_WITHDRAWN' && n.billId === bill.id),
-  )
-  assert.throws(() =>
-    applyDevEvent(next, { type: 'waiter-withdraw-payment', sessionId: bill.sessionId }, now),
-  )
-  const shiftClosed = run(d, {
+  const out = run(d, {
     type: 'withdraw-request',
     requestId: d.requests.find((r) => r.status === 'PENDING').id,
   })
-  assert.ok(shiftClosed.outbox.every((m) => m.kind))
+  assert.ok(out.outbox.every((m) => m.kind))
 })
+
 test('cashier opens a shift picked from the manager schedule and cannot use another cashier shift', () => {
   const d = seed()
   d.shifts = d.shifts.filter((s) => s.status === 'CLOSED')
@@ -320,8 +282,15 @@ test('cashier notification rows show table, amount and a short kind label', asyn
   const d = seed()
   assert.equal(cashierKindShort('TRANSFER_FAILED'), 'CK lỗi')
   assert.equal(cashierKindShort('SOMETHING_NEW'), 'Thông báo')
+  const payment = d.payments[0]
   const withBill = cashierNotificationParts(
-    { kind: 'PAYMENT_REQUEST', title: 't', body: 'b', billId: d.bills[0].id },
+    {
+      kind: 'TRANSFER_RECEIVED',
+      title: 't',
+      body: 'b',
+      billId: payment.billId,
+      paymentId: payment.id,
+    },
     d,
   )
   assert.match(withBill.table, /^Bàn /)
@@ -334,10 +303,21 @@ test('cashier notification rows show table, amount and a short kind label', asyn
 test('bill links pick the counter tab that lists the bill', async () => {
   const { tabForRow } = await import(moduleUrl('src/api/billing/selectors.ts'))
   const paidAt = '2026-11-12T10:00:00+07:00'
-  assert.equal(tabForRow({ status: 'PAYMENT_REQUESTED' }), 'due')
   assert.equal(tabForRow({ status: 'UNPAID' }), 'serving')
   assert.equal(tabForRow({ status: 'PAID', paidAt }, Date.parse(paidAt) - 1), 'paid')
   assert.equal(tabForRow({ status: 'PAID', paidAt }, Date.parse(paidAt) + 1), null)
+})
+
+test('waiters no longer request payment, so the counter has no payment-request state', () => {
+  const d = seed()
+  assert.equal(
+    d.bills.some((b) => b.status === 'PAYMENT_REQUESTED'),
+    false,
+  )
+  assert.throws(
+    () => run(d, { type: 'return-payment-request', billId: d.bills[0].id, billVersion: 1 }),
+    /không thuộc quyền/,
+  )
 })
 
 test('pending requests turn stale after 30 minutes; done tab keeps today only', async () => {
@@ -357,20 +337,6 @@ test('pending requests turn stale after 30 minutes; done tab keeps today only', 
     false,
   )
   assert.equal(isHandledToday({ status: 'WITHDRAWN', requestedAt: ago(60 * 30) }, at), false)
-})
-
-test('payment request sound fires only when the due count grows, never on first load', async () => {
-  const { paymentRequestArrived, dueTableCount } = await import(
-    moduleUrl('src/api/billing/alerts.ts')
-  )
-  assert.equal(paymentRequestArrived(null, 3), false)
-  assert.equal(paymentRequestArrived(2, 2), false)
-  assert.equal(paymentRequestArrived(3, 2), false)
-  assert.equal(paymentRequestArrived(2, 3), true)
-  assert.equal(paymentRequestArrived(0, 1), true)
-  const d = seed()
-  const due = d.bills.filter((b) => b.status === 'PAYMENT_REQUESTED').length
-  assert.equal(dueTableCount(d, now.getTime()) <= due, true)
 })
 
 test('shortCode keeps the prefix and shows the last 8 characters without dashes', async () => {
@@ -398,7 +364,6 @@ test('rejection details and notification titles are shown in Vietnamese', async 
   assert.equal(describeRejection('Item changed; refresh', 'x'), 'Món vừa thay đổi, tải lại trang')
   assert.equal(describeRejection('Something else', 'x'), 'Something else')
   assert.equal(describeRejection(undefined, 'fallback'), 'fallback')
-  assert.equal(notificationTitle('PAYMENT_REQUEST', 'Payment requested'), 'Yêu cầu thanh toán')
   assert.equal(notificationTitle('READY', 'Dish ready'), 'Món đã xong')
   assert.equal(notificationTitle('NEW_ORDER', 'New order'), 'Đơn mới')
   assert.equal(notificationTitle('UNKNOWN_KIND', 'Original'), 'Original')
@@ -455,9 +420,10 @@ test('a 0đ bill is closed with close-zero and a bill that still has money due i
   const d = seed()
   const bill = d.bills.find(
     (b) =>
-      b.status === 'PAYMENT_REQUESTED' &&
+      b.status === 'UNPAID' &&
       !d.requests.some((r) => r.billId === b.id && r.status === 'PENDING') &&
-      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)),
+      !d.payments.some((p) => p.billId === b.id && ['PENDING', 'SUCCEEDED'].includes(p.status)) &&
+      billView(d, b.id).unserved.length === 0,
   )
   assert.throws(
     () => run(d, { type: 'close-zero', billId: bill.id, billVersion: bill.version }),
@@ -556,7 +522,7 @@ for (const count of [1, 2, 3]) {
     const row = posRows(d, now.getTime()).find((r) => r.billId === bill.id)
     assert.equal(row.tableCode, codes.join(' + '))
     const parts = cashierNotificationParts(
-      { kind: 'PAYMENT_REQUEST', title: '', body: '', billId: bill.id },
+      { kind: 'TRANSFER_RECEIVED', title: '', body: '', billId: bill.id },
       d,
     )
     assert.equal(parts.table, `Bàn ${codes.join(' + ')}`)

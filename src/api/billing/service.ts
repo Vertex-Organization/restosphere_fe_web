@@ -194,7 +194,7 @@ const REQUEST_TYPES: RequestType[] = [
 const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'VOIDED']
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'PAYOS', 'MANUAL_TRANSFER']
 const REQUEST_STATUSES: RequestStatus[] = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN']
-const BILL_STATUSES: BillStatus[] = ['UNPAID', 'PAYMENT_REQUESTED', 'PAID']
+const BILL_STATUSES: BillStatus[] = ['UNPAID', 'PAID']
 
 const mode = (value: string): DiscountMode => (value === 'AMOUNT' ? 'AMOUNT' : 'PERCENT')
 
@@ -426,13 +426,6 @@ export const cashierService: CashierService = {
         })
         ref = command.requestId
         summary = command.approve ? 'Đã duyệt yêu cầu' : 'Đã từ chối yêu cầu'
-        break
-      case 'return-payment-request':
-        await post(`cashier/bills/${id(command.billId)}/return-payment-request`, {
-          billVersion: command.billVersion,
-          reason: command.reason,
-        })
-        summary = 'Đã trả yêu cầu thanh toán về cho phục vụ'
         break
       case 'pay-cash':
         ref = (

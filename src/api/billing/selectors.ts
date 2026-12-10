@@ -296,8 +296,7 @@ export function surplusChoiceError(refund: number | undefined, choice?: SurplusC
 }
 
 export function discountBlock(view: BillView, actor: CashierStaff) {
-  if (!hasPermission(actor, 'discounts.request'))
-    return 'Tài khoản không có quyền giảm giá.'
+  if (!hasPermission(actor, 'discounts.request')) return 'Tài khoản không có quyền giảm giá.'
   if (view.bill.status === 'PAID') return 'Hóa đơn đã thanh toán.'
   if (view.payments.some((p) => p.status === 'SUCCEEDED' || p.status === 'PENDING'))
     return 'Hóa đơn đã có giao dịch, không thể đổi giảm giá.'
@@ -308,7 +307,7 @@ export function discountBlock(view: BillView, actor: CashierStaff) {
 
 // ── Counter list ──────────────────────────────────────────────────────────
 
-export type PosFilter = 'due' | 'serving' | 'paid' | 'all'
+export type PosFilter = 'serving' | 'paid' | 'all'
 
 export interface PosRow {
   billId: string
@@ -319,7 +318,6 @@ export interface PosRow {
   guests: number
   status: BillStatus
   openedAt: string
-  requestedAt?: string
   paidAt?: string
   dishCount: number
   total: number
@@ -365,7 +363,6 @@ export function posRows(data: CashierData, now: number): PosRow[] {
       guests: view.guests,
       status: bill.status,
       openedAt: session.openedAt,
-      requestedAt: bill.requestedAt,
       paidAt: bill.paidAt,
       dishCount: view.dishCount,
       total: bill.totals.total,
@@ -380,14 +377,11 @@ export function posRows(data: CashierData, now: number): PosRow[] {
       search: `${view.tables.map((t) => t.code).join(' ')} ${bill.code} ${view.table.area} ${BILL_STATUS_LABEL[bill.status]}`,
     })
   }
-  const rank: Record<BillStatus, number> = { PAYMENT_REQUESTED: 0, UNPAID: 1, PAID: 2 }
+  const rank: Record<BillStatus, number> = { UNPAID: 0, PAID: 1 }
   return rows.sort(
     (a, b) =>
       rank[a.status] - rank[b.status] ||
-      // Longest-waiting payment request first; newest payment last-in-first.
-      (a.status === 'PAYMENT_REQUESTED'
-        ? (a.requestedAt ?? '').localeCompare(b.requestedAt ?? '')
-        : 0) ||
+      // Newest payment first.
       (a.status === 'PAID' ? (b.paidAt ?? '').localeCompare(a.paidAt ?? '') : 0) ||
       a.openedAt.localeCompare(b.openedAt),
   )
@@ -404,8 +398,6 @@ export function paidSinceOf(data: CashierData, staffId: string, now: number) {
 
 export function matchesFilter(row: PosRow, filter: PosFilter, paidSince = 0) {
   switch (filter) {
-    case 'due':
-      return row.status === 'PAYMENT_REQUESTED'
     case 'serving':
       return row.status === 'UNPAID'
     case 'paid':
@@ -415,7 +407,7 @@ export function matchesFilter(row: PosRow, filter: PosFilter, paidSince = 0) {
   }
 }
 
-const POS_TABS: Exclude<PosFilter, 'all'>[] = ['due', 'serving', 'paid']
+const POS_TABS: Exclude<PosFilter, 'all'>[] = ['serving', 'paid']
 
 /** The counter tab a bill belongs to, or null when no tab lists it (e.g. paid before the open shift). */
 export function tabForRow(row: PosRow, paidSince = 0) {

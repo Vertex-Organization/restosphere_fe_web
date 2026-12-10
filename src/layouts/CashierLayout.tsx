@@ -4,15 +4,12 @@ import {
   isShiftOverdue,
   openShiftOf,
   pendingRequestCount,
-  posRows,
   unreadCount,
 } from '../api/billing/selectors'
 import { Icon, type IconName } from '../components/billing/Icon'
 import { formatShiftOpened } from '../components/billing/format'
 import { formatTime } from '../components/kitchen/format'
 import { KitchenLink as Link } from '../components/kitchen/KitchenLink'
-import { CASHIER_PREVIEWS } from '../components/kitchen/notifyPreviews'
-import { NotifyModeMenu } from '../components/kitchen/NotifyModeMenu'
 import { useCashierData } from '../hooks/billing/cashierDataContext'
 import { leaveCashier as signOut } from '../hooks/billing/useCashierAuth'
 import { useNow } from '../hooks/kitchen/useNow'
@@ -107,24 +104,13 @@ interface Props {
 }
 
 export function CashierLayout({ route, title, fill, children }: Props) {
-  const {
-    user,
-    data,
-    loadError,
-    refresh,
-    notifyMode,
-    setNotifyMode,
-    notifyVolume,
-    setNotifyVolume,
-    previewSound,
-  } = useCashierData()
+  const { user, data, loadError, refresh } = useCashierData()
   const now = useNow()
   const unread = data ? unreadCount(data, user.id) : 0
   const requests = data ? pendingRequestCount(data) : 0
   const deposits = data ? data.pendingDeposits.length : 0
   const shift = data ? openShiftOf(data, user.id) : undefined
   const overdue = data && shift ? isShiftOverdue(data, shift, new Date(now)) : false
-  const due = data ? posRows(data, now).filter((r) => r.status === 'PAYMENT_REQUESTED').length : 0
 
   const routeKey =
     'id' in route
@@ -202,9 +188,6 @@ export function CashierLayout({ route, title, fill, children }: Props) {
                   Chưa mở ca
                 </Link>
               )}
-              <span className="k-hcount c-hcount--due">
-                <b>{due}</b> bàn chờ thanh toán
-              </span>
             </div>
           )}
           <FeedbackSlot />
@@ -224,14 +207,6 @@ export function CashierLayout({ route, title, fill, children }: Props) {
               Mất kết nối · Thử lại
             </button>
           )}
-          <NotifyModeMenu
-            notifyMode={notifyMode}
-            setNotifyMode={setNotifyMode}
-            notifyVolume={notifyVolume}
-            setNotifyVolume={setNotifyVolume}
-            previewSound={previewSound}
-            previews={CASHIER_PREVIEWS}
-          />
         </>
       }
     >

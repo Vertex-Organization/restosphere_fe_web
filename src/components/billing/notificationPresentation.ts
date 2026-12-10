@@ -8,12 +8,6 @@ export interface CashierNotificationPresentation {
 }
 
 const PRESENTATION: Record<CashierNotificationKind, CashierNotificationPresentation> = {
-  PAYMENT_REQUEST: { icon: 'receipt', tone: 'primary', label: 'Yêu cầu thanh toán' },
-  PAYMENT_REQUEST_WITHDRAWN: {
-    icon: 'xCircle',
-    tone: 'warning',
-    label: 'Phục vụ rút yêu cầu',
-  },
   TRANSFER_RECEIVED: { icon: 'bank', tone: 'success', label: 'Đã nhận chuyển khoản' },
   TRANSFER_FAILED: { icon: 'xCircle', tone: 'danger', label: 'Chuyển khoản lỗi' },
   REQUEST_DECIDED: { icon: 'clipboard', tone: 'warning', label: 'Kết quả yêu cầu' },
