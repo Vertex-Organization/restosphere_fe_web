@@ -9,7 +9,7 @@ export const COPY = {
     eyebrow: "THE SEA'S CROWN · FINE SEAFOOD",
     title: 'Thực đơn hải sản',
     intro:
-      'Hải sản tươi sống và thức uống tinh tuyển. Chạm vào một món để xem cách chế biến, khẩu phần và thành phần gây dị ứng.',
+      'Hải sản tươi sống và thức uống tinh tuyển. Chạm vào một món để xem mô tả, giá và lưu ý dị ứng.',
     search: 'Tìm món',
     searchPlaceholder: 'Tìm cua, tôm, lẩu, trà…',
     food: 'Món ăn',
@@ -57,7 +57,7 @@ export const COPY = {
     eyebrow: "THE SEA'S CROWN · FINE SEAFOOD",
     title: 'Our Seafood Menu',
     intro:
-      'Live seafood and signature drinks. Select a dish to see cooking styles, portions and allergens.',
+      'Live seafood and signature drinks. Select a dish to see its description, price and allergy notes.',
     search: 'Search dishes',
     searchPlaceholder: 'Search crab, prawns, hotpot, tea…',
     food: 'Food',
