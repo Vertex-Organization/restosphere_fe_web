@@ -387,6 +387,7 @@ export default function MenuPage({ language }: MenuPageProps) {
         dish={openDish}
         dishes={data?.dishes ?? []}
         isDrink={isDrink}
+        categoryOf={(dish) => categories.get(dish.categoryId)?.name[language]}
         language={language}
         onSelect={setOpenId}
         onClose={() => setOpenId(null)}

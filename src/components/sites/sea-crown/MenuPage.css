@@ -1023,7 +1023,7 @@
   text-underline-offset: 3px;
 }
 
-/* 6. Dish Dialog */
+/* 6. Dish Dialog: same look as the signature-table dialog on the home page. */
 
 html:has(.menu-dialog[open]) {
   overflow: hidden;
@@ -1038,8 +1038,9 @@ html:has(.menu-dialog[open]) {
   overflow: hidden;
   border: 0;
   border-radius: 24px 24px 0 0;
-  background: var(--color-cream, #fff);
-  color: var(--color-plum, #b40000);
+  background: #f6f1e8;
+  color: var(--color-plum, #2f2925);
+  box-shadow: 0 40px 100px rgb(0 0 0 / 45%);
 }
 
 .menu-dialog::backdrop {
@@ -1048,7 +1049,7 @@ html:has(.menu-dialog[open]) {
 }
 
 .menu-dialog[open] {
-  animation: menu-sheet-in 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+  animation: menu-sheet-in 0.45s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .menu-dialog[open]::backdrop {
@@ -1070,51 +1071,80 @@ html:has(.menu-dialog[open]) {
 
 .menu-dialog-panel {
   position: relative;
+  display: flex;
+  flex-direction: column;
   max-height: 92dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .menu-dialog-close {
-  position: sticky;
-  top: 12px;
-  z-index: 1;
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 3;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
-  margin: 12px 12px -52px auto;
-  border: 0;
+  border: 1px solid rgb(255 255 255 / 60%);
   border-radius: 50%;
-  background: rgb(255 255 255 / 92%);
-  color: var(--color-dark, #870000);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+  background: rgb(246 241 232 / 92%);
+  color: var(--color-plum, #2f2925);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 18%);
+  cursor: pointer;
+  transition:
+    background 0.25s ease,
+    transform 0.25s ease;
+}
+
+.menu-dialog-close:hover {
+  background: var(--color-gold, #c9a56b);
+  transform: rotate(90deg);
+}
+
+/* Photo in a mat, like the cards. */
+.menu-dialog-media {
+  flex: none;
+  margin: 10px 10px 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #ebe6de;
 }
 
 .menu-dialog-image {
+  display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 240px;
   object-fit: cover;
+  animation: menu-photo-in 0.9s cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
-/* Drink photos are square on white: show the whole glass. */
-.menu-dialog-image--drink {
-  object-fit: contain;
-  background: #fff;
+@keyframes menu-photo-in {
+  from {
+    transform: scale(1.08);
+  }
 }
 
 .menu-dialog-image--empty {
   display: grid;
   place-items: center;
-  aspect-ratio: 3 / 1;
-  background: var(--menu-soft);
-  color: color-mix(in srgb, var(--color-dark) 50%, transparent);
+  background: #ebe6de;
+}
+
+.menu-dialog-image--empty img {
+  width: 30%;
+  max-width: 120px;
+  filter: grayscale(1) brightness(1.15);
+  opacity: 0.3;
 }
 
 .menu-dialog-content {
   display: grid;
-  gap: 12px;
-  padding: 20px 20px 28px;
+  gap: 14px;
+  padding: 22px 22px 18px;
 }
 
 .menu-dialog-head {
@@ -1122,48 +1152,67 @@ html:has(.menu-dialog[open]) {
   gap: 6px;
 }
 
-.menu-dialog-content h2 {
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.2;
+.menu-dialog-eyebrow {
+  color: #9a7a45;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
 }
 
-.menu-dialog-price {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
-  font-size: 18px;
+.menu-dialog-content h2 {
+  margin: 0;
+  font-size: clamp(24px, 2.6vw, 32px);
   font-weight: 700;
-  color: var(--color-dark, #870000);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.menu-dialog-content h2::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 2px;
+  margin-top: 14px;
+  border-radius: 2px;
+  background: var(--color-gold, #c9a56b);
 }
 
 .menu-dialog-alert {
+  margin: 0;
   padding: 10px 14px;
-  border-left: 4px solid var(--color-dark, #870000);
+  border-left: 3px solid var(--color-gold, #c9a56b);
   border-radius: 8px;
-  background: var(--menu-soft);
+  background: #ece4d6;
   font-size: 14px;
-  color: var(--color-dark, #870000);
 }
 
 .menu-dialog-desc {
-  color: var(--color-muted, #6b4545);
+  margin: 0;
+  color: var(--color-muted, #6e655e);
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 .menu-dialog-section {
   display: grid;
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--menu-line);
+  padding-top: 14px;
+  border-top: 1px solid rgb(47 41 37 / 10%);
 }
 
 .menu-dialog-section h3 {
+  margin: 0;
+  color: var(--color-plum, #2f2925);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 1px;
+  letter-spacing: 1.2px;
   text-transform: uppercase;
-  color: var(--color-muted, #6b4545);
+}
+
+.menu-dialog-section .menu-muted {
+  margin: 0;
+  font-size: 14px;
 }
 
 .menu-dialog-list {
@@ -1182,7 +1231,7 @@ html:has(.menu-dialog[open]) {
 }
 
 .menu-spice .is-on {
-  color: var(--color-plum, #b40000);
+  color: #b5482f;
 }
 
 .menu-pairs {
@@ -1199,18 +1248,18 @@ html:has(.menu-dialog[open]) {
   gap: 12px;
   width: 100%;
   padding: 8px;
-  border: 1px solid var(--menu-line);
+  border: 1px solid rgb(47 41 37 / 12%);
   border-radius: 14px;
-  background: none;
+  background: #faf7f1;
   text-align: left;
+  cursor: pointer;
   transition:
     border-color 0.2s,
     background 0.2s;
 }
 
 .menu-pairs button:hover {
-  border-color: var(--color-plum, #b40000);
-  background: var(--menu-soft);
+  border-color: var(--color-gold, #c9a56b);
 }
 
 .menu-pairs img,
@@ -1225,7 +1274,14 @@ html:has(.menu-dialog[open]) {
 .menu-pairs-icon {
   display: grid;
   place-items: center;
-  background: var(--menu-soft);
+  background: #ebe6de;
+}
+
+.menu-pairs-icon img {
+  width: 60%;
+  height: auto;
+  filter: grayscale(1) brightness(1.15);
+  opacity: 0.3;
 }
 
 .menu-pairs button > span:last-child {
@@ -1238,8 +1294,70 @@ html:has(.menu-dialog[open]) {
 }
 
 .menu-dialog-note {
-  font-size: 13px;
-  color: var(--color-muted, #6b4545);
+  margin: 0;
+  color: var(--color-muted, #6e655e);
+  font-size: 12.5px;
+}
+
+/* Price + booking stay at the bottom while the details scroll. */
+.menu-dialog-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: auto;
+  padding: 14px 22px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(47 41 37 / 10%);
+  background: #f6f1e8;
+}
+
+.menu-dialog-foot dl {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+}
+
+.menu-dialog-foot dt {
+  color: var(--color-muted, #6e655e);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.menu-dialog-foot dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.menu-dialog-foot .menu-dialog-price {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-dialog-book {
+  display: inline-flex;
+  flex: none;
+  min-height: 46px;
+  align-items: center;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: #6b4f2a;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.25s ease;
+}
+
+.menu-dialog-book:hover,
+.menu-dialog-book:focus-visible {
+  background: var(--color-ink, #111214);
 }
 
 @media (min-width: 768px) {
@@ -1248,7 +1366,7 @@ html:has(.menu-dialog[open]) {
   }
 
   .menu-dialog {
-    width: min(640px, calc(100% - 48px));
+    width: min(920px, calc(100% - 48px));
     margin: auto;
     border-radius: 24px;
   }
@@ -1257,12 +1375,36 @@ html:has(.menu-dialog[open]) {
     animation-name: menu-pop-in;
   }
 
-  .menu-dialog-image--drink {
-    aspect-ratio: 16 / 10;
+  /* Two columns: photo on the left, details (scrolling) and foot on the right. */
+  .menu-dialog-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    max-height: min(86dvh, 680px);
+    overflow: hidden;
+  }
+
+  .menu-dialog-media {
+    grid-row: 1 / 3;
+    margin: 12px 0 12px 12px;
+  }
+
+  .menu-dialog-image {
+    max-height: none;
+    aspect-ratio: auto;
+    min-height: 420px;
   }
 
   .menu-dialog-content {
-    padding: 24px 32px 32px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 34px 32px 20px;
+    overscroll-behavior: contain;
+  }
+
+  .menu-dialog-foot {
+    position: static;
+    padding: 16px 32px 20px;
   }
 
   @keyframes menu-pop-in {
