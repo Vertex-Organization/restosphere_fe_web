@@ -12,7 +12,7 @@
 }
 
 /* Full-width page: sections span the screen with a side gutter. */
-.menu-page > :not(dialog):not(.menu-heading) {
+.menu-page > :not(dialog):not(.menu-heading):not(.menu-tabbar) {
   width: 100%;
   max-width: 1440px;
   margin-inline: auto;
@@ -37,7 +37,7 @@
 .menu-heading {
   position: relative;
   width: 100%;
-  padding: 132px var(--menu-gutter) 56px;
+  padding: 116px var(--menu-gutter) 32px;
   background: linear-gradient(
     180deg,
     var(--color-dark, #870000) 0%,
@@ -45,7 +45,6 @@
   );
   color: var(--color-cream, #fff);
   text-align: center;
-  border-bottom: 3px solid var(--color-gold, #ffc400);
 }
 
 .menu-heading-inner {
@@ -64,7 +63,7 @@
 }
 
 .menu-heading h1 {
-  font-size: clamp(34px, 4.5vw, 52px);
+  font-size: clamp(30px, 3.6vw, 44px);
   font-weight: 700;
   line-height: 1.1;
   color: var(--color-cream, #fff);
@@ -72,51 +71,370 @@
 
 .menu-heading-inner > p {
   max-width: 580px;
-  margin: 14px auto 0;
-  color: rgb(255 255 255 / 86%);
-  font-size: 15px;
+  margin: 10px auto 0;
+  color: rgb(255 255 255 / 72%);
+  font-size: 14px;
   line-height: 1.65;
 }
 
 .menu-search {
-  margin: 28px auto 0;
+  margin: 20px auto 0;
 }
 
-/* Quick links to the two rails, with live result counts. */
-.menu-jump {
+/* Sticky category tabs. The site header floats above the page, so the bar
+   sticks just under it and, once stuck, paints a dark strip behind the
+   header (::before) so the header never floats over the dish cards. */
+.menu-tabbar {
+  --menu-tabbar-top: 96px;
+
+  position: sticky;
+  top: var(--menu-tabbar-top);
+  z-index: 40;
+  width: 100%;
+  background: var(--color-plum, #2f2925);
+  border-bottom: 1px solid rgb(201 165 107 / 45%);
+  box-shadow: 0 10px 24px -18px rgb(0 0 0 / 60%);
+}
+
+.menu-tabbar::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--menu-tabbar-top);
+  background: var(--color-plum, #2f2925);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.menu-tabbar.is-stuck::before {
+  opacity: 1;
+}
+
+.menu-tabbar-inner {
   display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 18px;
+  align-items: center;
+  gap: 12px;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 10px var(--menu-gutter);
 }
 
-.menu-jump a {
+.menu-tabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  padding: 5px;
+  overflow-x: auto;
+  border: 1px solid rgb(238 231 219 / 14%);
+  border-radius: 999px;
+  background: rgb(10 10 12 / 38%);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 35%);
+  scrollbar-width: none;
+}
+
+.menu-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.menu-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 7px 0 13px;
+  border: 1px solid rgb(238 231 219 / 16%);
+  border-radius: 999px;
+  background: rgb(238 231 219 / 8%);
+  color: rgb(238 231 219 / 92%);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.menu-tab span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgb(238 231 219 / 14%);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-tab:hover {
+  border-color: rgb(201 165 107 / 70%);
+  background: rgb(238 231 219 / 14%);
+  color: var(--color-cream, #fff);
+}
+
+.menu-tab[aria-pressed='true'] {
+  border-color: var(--color-gold, #c9a56b);
+  background: var(--color-gold, #c9a56b);
+  color: var(--color-ink, #111214);
+  font-weight: 600;
+  box-shadow: 0 4px 14px -6px rgb(201 165 107 / 70%);
+}
+
+.menu-tab[aria-pressed='true'] span {
+  background: rgb(17 18 20 / 16%);
+}
+
+.menu-tabbar .menu-filter-toggle {
+  flex: none;
+  border-color: rgb(238 231 219 / 30%);
+  background: transparent;
+  color: var(--color-cream, #fff);
+}
+
+.menu-tabbar .menu-filter-toggle:hover,
+.menu-tabbar .menu-filter-toggle[aria-expanded='true'] {
+  border-color: var(--color-gold, #c9a56b);
+}
+
+/* The open filter panel drops down from the bar. */
+.menu-tabbar .menu-filter-panel,
+.menu-tabbar .menu-active-filters {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-inline: var(--menu-gutter);
+}
+
+.menu-tabbar .menu-filter-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: var(--menu-gutter);
+  width: min(420px, calc(100% - 2 * var(--menu-gutter)));
+  padding: 18px 20px;
+  box-shadow: 0 18px 40px -20px rgb(0 0 0 / 45%);
+}
+
+.menu-tabbar .menu-active-filters {
+  margin-top: -2px;
+  padding-bottom: 10px;
+}
+
+.menu-tabbar .menu-active-chip {
+  border-color: var(--color-gold, #c9a56b);
+  background: transparent;
+  color: var(--color-cream, #fff);
+}
+
+.menu-tabbar .menu-link {
+  color: var(--color-gold, #c9a56b);
+}
+
+/* Food / drinks switch at the start of the bar. */
+.menu-groups {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--color-cream, #eee7db);
+}
+
+.menu-group {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
-  padding: 6px 16px;
-  border: 1px solid rgb(255 255 255 / 32%);
+  min-height: 38px;
+  padding: 0 8px 0 16px;
+  border: 0;
   border-radius: 999px;
-  color: var(--color-cream, #fff);
+  background: transparent;
+  color: var(--color-plum, #2f2925);
+  font: inherit;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
   transition:
     background 0.2s ease,
-    border-color 0.2s ease,
     color 0.2s ease;
 }
 
-.menu-jump a:hover {
-  border-color: var(--color-gold, #ffc400);
-  background: var(--color-gold, #ffc400);
-  color: var(--color-dark, #870000);
+.menu-group span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(47 41 37 / 10%);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
-.menu-jump span {
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.8;
+.menu-group[aria-selected='true'] {
+  background: var(--color-plum, #2f2925);
+  color: var(--color-cream, #eee7db);
+}
+
+.menu-group[aria-selected='true'] span {
+  background: var(--color-gold, #c9a56b);
+  color: var(--color-ink, #111214);
+}
+
+/* Every dish of the tab in one grid (category chips narrow it). */
+.menu-results {
+  padding-top: 36px;
+}
+
+.menu-results-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.menu-results-head h2 {
+  margin: 0;
+  color: var(--color-plum, #2f2925);
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.menu-results-head span {
+  color: var(--color-muted, #6e655e);
+  font-size: 14px;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-card {
+  min-width: 0;
+  animation: menu-rise 0.5s cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+@keyframes menu-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@media (min-width: 768px) {
+  .menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .menu-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+}
+
+@media (max-width: 767px) {
+  .menu-grid .menu-card-media {
+    margin: 6px 6px 0;
+    border-radius: 10px;
+  }
+
+  .menu-grid .menu-card-price {
+    bottom: 6px;
+    left: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .menu-grid .menu-card-body {
+    gap: 6px;
+    padding: 12px 12px 14px;
+  }
+
+  .menu-grid .menu-card-desc {
+    padding-right: 0;
+  }
+
+  .menu-grid .menu-card-go {
+    display: none;
+  }
+
+  .menu-grid .menu-card-name {
+    font-size: 15px;
+  }
+
+  .menu-grid .menu-card-desc {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 767px) {
+  .menu-tabbar {
+    --menu-tabbar-top: 76px;
+  }
+
+  .menu-heading {
+    padding-top: 96px;
+  }
+
+  .menu-heading-inner > p {
+    display: none;
+  }
+
+  .menu-tabbar .menu-filter-toggle {
+    padding-inline: 12px;
+  }
+
+  .menu-tab {
+    min-height: 34px;
+    padding-left: 13px;
+    font-size: 13px;
+  }
+
+  /* Phone: switch + filter on the first row, category chips under them. */
+  .menu-tabbar-inner {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .menu-groups {
+    flex: 1;
+  }
+
+  .menu-group {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .menu-tabs {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .menu-filter-toggle span:not(.menu-count) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .menu-search {
@@ -354,166 +672,272 @@
   font-weight: 700;
 }
 
-/* 3. Dish Card */
+/* 3. Dish Card: a framed photo on a warm card, with a gold accent on hover. */
 
 .menu-card-button {
+  --card-gold: var(--color-gold, #c9a56b);
+
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--menu-line);
-  border-radius: 16px;
-  background: var(--color-cream, #fff);
+  border: 1px solid rgb(47 41 37 / 12%);
+  border-radius: 18px;
+  background: #faf7f1;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 70%),
+    0 1px 2px rgb(47 41 37 / 6%);
   color: inherit;
   text-align: left;
+  cursor: pointer;
   transition:
-    transform 0.3s cubic-bezier(0.23, 1, 0.32, 1),
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+    transform 0.45s cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 0.35s ease,
+    box-shadow 0.45s ease;
 }
 
-.menu-card-button:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--color-dark) 32%, transparent);
-  box-shadow: 0 14px 28px -14px rgb(0 0 0 / 24%);
+/* Thin gold frame that draws in on hover. */
+.menu-card-button::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--card-gold);
+  border-radius: 14px;
+  opacity: 0;
+  transform: scale(0.985);
+  pointer-events: none;
+  transition:
+    opacity 0.35s ease,
+    transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+.menu-card-button:hover,
+.menu-card-button:focus-visible {
+  transform: translateY(-5px);
+  border-color: rgb(201 165 107 / 55%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 70%),
+    0 22px 40px -22px rgb(74 52 24 / 45%);
+}
+
+.menu-card-button:hover::after,
+.menu-card-button:focus-visible::after {
+  opacity: 0.55;
+  transform: scale(1);
+}
+
+.menu-card-button:focus-visible {
+  outline: 2px solid var(--card-gold);
+  outline-offset: 3px;
+}
+
+/* The photo sits inside the card like a print in a mat. */
 .menu-card-media {
   position: relative;
   display: block;
-  width: 100%;
+  margin: 8px 8px 0;
   overflow: hidden;
+  border-radius: 12px;
   background: var(--menu-soft);
+  isolation: isolate;
 }
 
-.menu-card--food .menu-card-media {
-  aspect-ratio: 4 / 3;
-}
-
+.menu-card--food .menu-card-media,
 .menu-card--drink .menu-card-media {
-  aspect-ratio: 1;
-  background: #fff;
+  aspect-ratio: 4 / 3;
 }
 
 .menu-card-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+  transition: transform 0.9s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Soft light sweep across the photo on hover. */
+.menu-card-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 28%) 48%, transparent 66%);
+  transform: translateX(-120%);
+  pointer-events: none;
 }
 
 .menu-card-button:hover .menu-card-media img {
-  transform: scale(1.04);
+  transform: scale(1.06);
 }
 
+.menu-card-button:hover .menu-card-media::after {
+  transform: translateX(120%);
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* No photo: the logo as a plain grey mark on a neutral tile. */
 .menu-card-placeholder {
   display: grid;
   place-items: center;
   height: 100%;
-  color: color-mix(in srgb, var(--color-dark) 40%, transparent);
+  background: #ebe6de;
+}
+
+.menu-card-placeholder img {
+  width: 34%;
+  max-width: 110px;
+  height: auto;
+  object-fit: contain;
+  filter: grayscale(1) brightness(1.15);
+  opacity: 0.3;
+}
+
+.menu-card-button:hover .menu-card-placeholder img {
+  transform: none;
 }
 
 .menu-card-flag {
   position: absolute;
+  z-index: 2;
   top: 10px;
   left: 10px;
   padding: 3px 11px;
   border-radius: 999px;
-  background: var(--color-dark, #870000);
+  background: var(--color-dark, #111214);
   color: var(--color-cream, #fff);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* Price tag pinned to the photo. */
+.menu-card-price {
+  position: absolute;
+  z-index: 2;
+  bottom: 10px;
+  left: 10px;
+  padding: 5px 11px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(17 18 20 / 70%);
+  backdrop-filter: blur(6px);
+  color: var(--color-cream, #eee7db);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition:
+    background 0.3s ease,
+    color 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.menu-card-button:hover .menu-card-price {
+  border-color: var(--card-gold);
+  background: var(--card-gold);
+  color: var(--color-ink, #111214);
 }
 
 .menu-card-body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px 18px 18px;
+  gap: 8px;
+  padding: 16px 18px 20px;
 }
 
 .menu-card-category {
-  margin-bottom: -4px;
+  color: #9a7a45;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 1px;
+  letter-spacing: 1.2px;
   text-transform: uppercase;
-  color: var(--color-muted, #6b4545);
-}
-
-.menu-card-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--menu-line);
 }
 
 .menu-card-name {
+  color: var(--color-plum, #2f2925);
   font-size: 18px;
   font-weight: 700;
   line-height: 1.3;
-  color: var(--color-plum, #b40000);
 }
 
-.menu-card-price {
-  flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-dark, #870000);
+/* Short gold rule under the name that stretches on hover. */
+.menu-card-name::after {
+  content: '';
+  display: block;
+  width: 28px;
+  height: 2px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: var(--card-gold);
+  transition: width 0.45s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.menu-card--drink .menu-card-body {
-  gap: 6px;
-  padding: 14px 16px 16px;
+.menu-card-button:hover .menu-card-name::after {
+  width: 64px;
 }
 
 .menu-card--drink .menu-card-name {
   font-size: 16px;
 }
 
-.menu-card--drink .menu-card-price {
-  font-size: 14px;
-}
-
 .menu-card-desc {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--color-muted, #6b4545);
+  padding-right: 36px;
+  color: var(--color-muted, #6e655e);
   font-size: 14px;
   line-height: 1.55;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 
-.menu-card-serves {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--color-muted, #6b4545);
+/* Small round arrow in the corner: turns gold and points right on hover. */
+.menu-card-go {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgb(47 41 37 / 18%);
+  border-radius: 50%;
+  color: var(--color-plum, #2f2925);
+  transform: rotate(-45deg);
+  transition:
+    transform 0.45s cubic-bezier(0.23, 1, 0.32, 1),
+    background 0.3s ease,
+    border-color 0.3s ease;
 }
 
-.menu-card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.menu-card-go svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.menu-card.is-sold-out .menu-card-media img {
+.menu-card-button:hover .menu-card-go {
+  border-color: var(--card-gold);
+  background: var(--card-gold);
+  transform: rotate(0);
+}
+
+.menu-card.is-sold-out .menu-card-media > img {
   filter: grayscale(0.85);
   opacity: 0.6;
 }
 
 .menu-card.is-sold-out .menu-card-name,
 .menu-card.is-sold-out .menu-card-price {
-  color: var(--color-muted, #6b4545);
+  color: var(--color-muted, #6e655e);
+}
+
+.menu-card.is-sold-out .menu-card-price {
+  background: rgb(238 231 219 / 85%);
 }
 
 .menu-card--skeleton {
@@ -619,8 +1043,8 @@ html:has(.menu-dialog[open]) {
 }
 
 .menu-dialog::backdrop {
-  background: rgb(40 0 0 / 55%);
-  backdrop-filter: blur(3px);
+  background: rgb(17 18 20 / 40%);
+  backdrop-filter: blur(8px);
 }
 
 .menu-dialog[open] {
@@ -853,4 +1277,39 @@ html:has(.menu-dialog[open]) {
   .menu-page {
     --menu-gutter: 56px;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-card {
+    animation: none;
+  }
+
+  .menu-card-button,
+  .menu-card-button::after,
+  .menu-card-media img,
+  .menu-card-media::after,
+  .menu-card-name::after,
+  .menu-card-go {
+    transition: none;
+  }
+
+  .menu-card-button:hover {
+    transform: none;
+  }
+}
+
+/* Small meta rows reused by the dish dialog. */
+.menu-card-serves {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted, #6e655e);
+}
+
+.menu-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

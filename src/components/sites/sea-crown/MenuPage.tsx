@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dish, MenuGroup } from '../../../api/menu/types'
 import { useMenuData } from '../../../hooks/useMenuData'
 import { searchable } from '../../kitchen/format'
 import { DishDialog } from './menu/DishDialog'
 import { MenuIcon } from './menu/MenuIcons'
-import { MenuRail } from './menu/MenuRail'
+import { DishCard } from './menu/DishCard'
 import { COPY, SORT_ORDERS, type SortOrder } from './menu/menuCopy'
 import './MenuPage.css'
 import type { Language } from './siteData'
@@ -14,16 +14,17 @@ type MenuPageProps = { language: Language }
 const assetRoot = '/sites/sea-crown/menus/'
 
 type FoodFilters = {
-  category: string
   sort: SortOrder
   hideSoldOut: boolean
 }
 
 const NO_FOOD_FILTERS: FoodFilters = {
-  category: 'all',
   sort: 'suggested',
   hideSoldOut: false,
 }
+
+/** Category chip id that means "every category of this tab". */
+const ALL = 'all'
 
 /** One active filter, shown as a removable chip while the panel is closed. */
 type ActiveFilter = {
@@ -39,6 +40,10 @@ export default function MenuPage({ language }: MenuPageProps) {
   const [food, setFood] = useState<FoodFilters>(NO_FOOD_FILTERS)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [group, setGroup] = useState<MenuGroup>('food')
+  const [category, setCategory] = useState(ALL)
+  const gridTop = useRef<HTMLDivElement>(null)
+  const stuck = useStuck(gridTop)
 
   const data = state.status === 'ready' ? state.data : null
   const categories = useMemo(() => new Map(data?.categories.map((c) => [c.id, c])), [data])
@@ -48,12 +53,6 @@ export default function MenuPage({ language }: MenuPageProps) {
         categories.get(dish.categoryId)?.group ?? 'food',
     [categories],
   )
-  const categoryName = useMemo(
-    () => (dish: Dish) => categories.get(dish.categoryId)?.name[language],
-    [categories, language],
-  )
-  const foodCategories = data?.categories.filter((c) => c.group === 'food') ?? []
-
   const needle = searchable(query.trim())
   const listed = useMemo(
     () =>
@@ -67,22 +66,65 @@ export default function MenuPage({ language }: MenuPageProps) {
       ),
     [data, needle, language],
   )
-  const foodDishes = useMemo(
+  /** Matching dishes of each tab, before the category chip narrows them. */
+  const byGroup = useMemo(() => {
+    const visible = listed.filter((d) => matchesFood(d, food))
+    return {
+      food: visible.filter((d) => groupOf(d) === 'food'),
+      drink: visible.filter((d) => groupOf(d) === 'drink'),
+    } satisfies Record<MenuGroup, Dish[]>
+  }, [listed, groupOf, food])
+
+  /** Category chips of the current tab, only those with a matching dish. */
+  const chips = useMemo(
+    () =>
+      (data?.categories ?? [])
+        .filter((c) => c.group === group)
+        .map((c) => ({
+          id: c.id,
+          label: c.name[language],
+          count: byGroup[group].filter((d) => d.categoryId === c.id).length,
+        }))
+        .filter((chip) => chip.count > 0),
+    [data, group, byGroup, language],
+  )
+  // A chip can disappear when the search narrows the list: fall back to "all".
+  const activeCategory = chips.some((chip) => chip.id === category) ? category : ALL
+
+  const shown = useMemo(
     () =>
       sortDishes(
-        listed.filter((d) => groupOf(d) === 'food' && matchesFood(d, food)),
+        byGroup[group].filter((d) => activeCategory === ALL || d.categoryId === activeCategory),
         food.sort,
       ),
-    [listed, groupOf, food],
+    [byGroup, group, activeCategory, food.sort],
   )
-  const drinkDishes = useMemo(
-    () =>
-      sortDishes(
-        listed.filter((d) => groupOf(d) === 'drink'),
-        'suggested',
-      ),
-    [listed, groupOf],
-  )
+  const shownTitle =
+    activeCategory === ALL
+      ? group === 'food'
+        ? t.food
+        : t.drinks
+      : (chips.find((chip) => chip.id === activeCategory)?.label ?? '')
+
+  /** After a tab or chip change, bring the start of the grid back under the bar. */
+  const showFromTop = () => {
+    const grid = gridTop.current
+    const bar = document.querySelector<HTMLElement>('.menu-tabbar')
+    if (!grid || !bar) return
+    const barTop = parseFloat(getComputedStyle(bar).top) || 0
+    const target = window.scrollY + grid.getBoundingClientRect().top - barTop - bar.offsetHeight
+    if (window.scrollY > target) window.scrollTo({ top: Math.max(0, target - 8) })
+  }
+  const pickGroup = (next: MenuGroup) => {
+    setGroup(next)
+    setCategory(ALL)
+    document.querySelector('.menu-tabs')?.scrollTo({ left: 0 })
+    showFromTop()
+  }
+  const pickCategory = (next: string) => {
+    setCategory(next)
+    showFromTop()
+  }
 
   const update = (patch: Partial<FoodFilters>) => setFood((current) => ({ ...current, ...patch }))
   const clear = () => {
@@ -91,15 +133,6 @@ export default function MenuPage({ language }: MenuPageProps) {
   }
 
   const active: ActiveFilter[] = [
-    ...(food.category !== 'all'
-      ? [
-          {
-            key: 'category',
-            label: categories.get(food.category)?.name[language] ?? food.category,
-            remove: { category: 'all' },
-          },
-        ]
-      : []),
     ...(food.sort !== 'suggested'
       ? [{ key: 'sort', label: t.sortLabel[food.sort], remove: { sort: 'suggested' as SortOrder } }]
       : []),
@@ -150,22 +183,6 @@ export default function MenuPage({ language }: MenuPageProps) {
     <>
       {filtersOpen && (
         <div id="menu-filter-panel" className="menu-filter-panel">
-          <FilterGroup legend={t.category}>
-            {[
-              { id: 'all', label: t.all },
-              ...foodCategories.map((c) => ({ id: c.id, label: c.name[language] })),
-            ].map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                className="menu-toggle"
-                aria-pressed={food.category === id}
-                onClick={() => update({ category: id })}
-              >
-                {label}
-              </button>
-            ))}
-          </FilterGroup>
           <FilterGroup legend={t.sort}>
             {SORT_ORDERS.map((order) => (
               <button
@@ -257,18 +274,46 @@ export default function MenuPage({ language }: MenuPageProps) {
               </button>
             )}
           </label>
-          {data && (
-            <nav className="menu-jump" aria-label={t.jumpTo}>
-              <a href="#menu-food">
-                {t.food} <span>{foodDishes.length}</span>
-              </a>
-              <a href="#menu-drinks">
-                {t.drinks} <span>{drinkDishes.length}</span>
-              </a>
-            </nav>
-          )}
         </div>
       </header>
+
+      {data && (
+        <div className={`menu-tabbar${stuck ? ' is-stuck' : ''}`}>
+          <div className="menu-tabbar-inner">
+            <div className="menu-groups" role="tablist" aria-label={t.jumpTo}>
+              {(['food', 'drink'] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  className="menu-group"
+                  aria-selected={group === key}
+                  onClick={() => pickGroup(key)}
+                >
+                  {key === 'food' ? t.food : t.drinks}
+                  <span>{byGroup[key].length}</span>
+                </button>
+              ))}
+            </div>
+            <nav className="menu-tabs" aria-label={t.category}>
+              {[{ id: ALL, label: t.all, count: byGroup[group].length }, ...chips].map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  className="menu-tab"
+                  aria-pressed={activeCategory === chip.id}
+                  onClick={() => pickCategory(chip.id)}
+                >
+                  {chip.label}
+                  <span>{chip.count}</span>
+                </button>
+              ))}
+            </nav>
+            {filterButton}
+          </div>
+          {filterArea}
+        </div>
+      )}
 
       {state.status === 'loading' && <MenuSkeleton label={t.loading} />}
       {state.status === 'error' && (
@@ -282,39 +327,36 @@ export default function MenuPage({ language }: MenuPageProps) {
 
       {data && (
         <>
-          <MenuRail
-            id="menu-food"
-            title={t.food}
-            variant="food"
-            dishes={foodDishes}
-            language={language}
-            categoryOf={categoryName}
-            actions={filterButton}
-            empty={
+          <section className="menu-results" ref={gridTop} aria-labelledby="menu-results-title">
+            <header className="menu-results-head">
+              <h2 id="menu-results-title">{shownTitle}</h2>
+              <span>{t.count(shown.length)}</span>
+            </header>
+            {shown.length === 0 ? (
               <div className="menu-empty">
-                <p>{t.empty}</p>
+                <p>{group === 'food' ? t.empty : t.emptyDrinks}</p>
                 {clearButton}
               </div>
-            }
-            onOpen={setOpenId}
-          >
-            {filterArea}
-          </MenuRail>
-
-          <MenuRail
-            id="menu-drinks"
-            title={t.drinks}
-            variant="drink"
-            dishes={drinkDishes}
-            language={language}
-            empty={
-              <div className="menu-empty">
-                <p>{t.emptyDrinks}</p>
-                {clearButton}
-              </div>
-            }
-            onOpen={setOpenId}
-          />
+            ) : (
+              <ul className={`menu-grid menu-grid--${group}`}>
+                {shown.map((dish, index) => (
+                  <DishCard
+                    key={dish.id}
+                    dish={dish}
+                    index={index}
+                    variant={group}
+                    language={language}
+                    category={
+                      activeCategory === ALL
+                        ? categories.get(dish.categoryId)?.name[language]
+                        : undefined
+                    }
+                    onOpen={setOpenId}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
 
           <footer className="menu-notes">
             <p>{t.priceNote}</p>
@@ -363,7 +405,6 @@ function FilterGroup({ legend, children }: { legend: string; children: React.Rea
 }
 
 function matchesFood(dish: Dish, filters: FoodFilters) {
-  if (filters.category !== 'all' && dish.categoryId !== filters.category) return false
   return !(filters.hideSoldOut && dish.status === 'SOLD_OUT')
 }
 
@@ -377,14 +418,42 @@ function sortDishes(dishes: Dish[], order: SortOrder) {
 
 function MenuSkeleton({ label }: { label: string }) {
   return (
-    <div className="menu-rail" role="status" aria-label={label}>
-      <div className="menu-track-wrap">
-        <ul className="menu-track" aria-hidden="true">
-          {Array.from({ length: 5 }, (_, i) => (
-            <li key={i} className="menu-card menu-card--food menu-card--skeleton" />
-          ))}
-        </ul>
-      </div>
+    <div className="menu-results" role="status" aria-label={label}>
+      <ul className="menu-grid menu-grid--food" aria-hidden="true">
+        {Array.from({ length: 8 }, (_, i) => (
+          <li key={i} className="menu-card menu-card--food menu-card--skeleton" />
+        ))}
+      </ul>
     </div>
   )
+}
+
+/**
+ * True once the sticky tab bar has reached its stuck position. The bar then
+ * paints a dark strip behind the floating site header (see MenuPage.css).
+ */
+function useStuck(gridTop: React.RefObject<HTMLElement | null>) {
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const bar = document.querySelector<HTMLElement>('.menu-tabbar')
+      if (!bar) return
+      const barTop = parseFloat(getComputedStyle(bar).top) || 0
+      setStuck(bar.getBoundingClientRect().top <= barTop + 1)
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [gridTop])
+  return stuck
 }
