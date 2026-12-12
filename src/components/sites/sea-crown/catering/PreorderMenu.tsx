@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { Dish, MenuData, MenuGroup } from '../../../../api/menu/types'
 import { searchable } from '../../../kitchen/format'
 import { DishDialog } from '../menu/DishDialog'
-import { formatPrice, TAG_LABEL } from '../menu/menuCopy'
+import { formatPrice } from '../menu/menuCopy'
 import { MenuIcon } from '../menu/MenuIcons'
 import '../MenuPage.css'
-import type { Language } from '../siteData'
+import { asset, type Language } from '../siteData'
 import {
   BOOKING_COPY,
   cartCount,
@@ -16,6 +16,9 @@ import {
   type Cart,
   type PartySet,
 } from './bookingCopy'
+
+/** No photo (or a broken link): the restaurant logo, greyed out, stands in. */
+const PLACEHOLDER_LOGO = asset('images/logo.png')
 
 type PreorderMenuProps = {
   data: MenuData | null
@@ -195,6 +198,7 @@ export function PreorderMenu({
             <PreorderCard
               key={dish.id}
               dish={dish}
+              variant={group}
               quantity={cart[dish.id] ?? 0}
               onChange={onChange}
               onOpen={setOpenId}
@@ -483,66 +487,72 @@ function PartySetDialog({
 
 type PreorderCardProps = {
   dish: Dish
+  variant: MenuGroup
   quantity: number
   onChange: (dishId: string, quantity: number) => void
   onOpen: (dishId: string) => void
   language: Language
 }
 
-function PreorderCard({ dish, quantity, onChange, onOpen, language }: PreorderCardProps) {
+/** Same card as the menu page, with the add / stepper control under the dish. */
+function PreorderCard({ dish, variant, quantity, onChange, onOpen, language }: PreorderCardProps) {
   const t = BOOKING_COPY[language]
   const soldOut = dish.status === 'SOLD_OUT'
   const name = dish.name[language]
-  const primaryTag = dish.tags.includes('signature') ? 'signature' : dish.tags[0]
+  const [broken, setBroken] = useState(false)
 
   return (
-    <li className={`bk-card${quantity ? ' is-selected' : ''}${soldOut ? ' is-sold-out' : ''}`}>
-      <button
-        type="button"
-        className="bk-card-preview"
-        onClick={() => onOpen(dish.id)}
-        aria-label={`${t.viewDetails}: ${name}`}
-      >
-        <span className="bk-card-media">
-          {dish.imageUrl ? (
-            <img src={dish.imageUrl} alt="" loading="lazy" decoding="async" />
-          ) : (
-            <MenuIcon name="dish" size={36} />
-          )}
-          {soldOut && <span className="bk-card-flag">{t.soldOut}</span>}
-          {!soldOut && primaryTag && (
-            <span className="bk-card-tags">
-              <span className={`menu-chip menu-chip--${primaryTag}`}>
-                {TAG_LABEL[language][primaryTag]}
+    <li
+      className={`menu-card menu-card--${variant}${quantity ? ' is-selected' : ''}${soldOut ? ' is-sold-out' : ''}`}
+    >
+      <div className="menu-card-button">
+        <button
+          type="button"
+          className="bk-card-open"
+          onClick={() => onOpen(dish.id)}
+          aria-haspopup="dialog"
+        >
+          <span className="menu-card-media">
+            {dish.imageUrl && !broken ? (
+              <img
+                src={dish.imageUrl}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                width={800}
+                height={600}
+                onError={() => setBroken(true)}
+              />
+            ) : (
+              <span className="menu-card-placeholder" aria-hidden="true">
+                <img src={PLACEHOLDER_LOGO} alt="" draggable={false} />
               </span>
-            </span>
-          )}
-          {quantity > 0 && (
-            <span className="bk-card-qty-badge" aria-hidden="true">
-              ✓ {quantity}
-            </span>
-          )}
-        </span>
-      </button>
+            )}
+            {soldOut && <span className="menu-card-flag">{t.soldOut}</span>}
+            <span className="menu-card-price">{formatPrice(dish, language)}</span>
+            {quantity > 0 && (
+              <span className="bk-card-qty-badge" aria-hidden="true">
+                ✓ {quantity}
+              </span>
+            )}
+          </span>
 
-      <span className="bk-card-body">
-        <span className="bk-card-head">
-          <button type="button" className="bk-card-title-btn" onClick={() => onOpen(dish.id)}>
-            <span className="bk-card-name">{name}</span>
-          </button>
-          {dish.serves && (
-            <span className="bk-card-serves">
-              <MenuIcon name="people" size={14} />
-              {t.serves(...dish.serves)}
-            </span>
-          )}
-        </span>
+          <span className="menu-card-body">
+            <span className="menu-card-name">{name}</span>
+            {dish.serves && (
+              <span className="menu-card-serves">
+                <MenuIcon name="people" size={14} />
+                {t.serves(...dish.serves)}
+              </span>
+            )}
+            {dish.description[language] && (
+              <span className="menu-card-desc">{dish.description[language]}</span>
+            )}
+          </span>
+        </button>
 
-        <span className="bk-card-desc">{dish.description[language]}</span>
-
-        <span className="bk-card-footer">
-          <span className="bk-card-price">{formatPrice(dish, language)}</span>
-
+        <span className="bk-card-action">
           {soldOut ? (
             <span className="bk-card-unavailable">{t.soldOut}</span>
           ) : quantity ? (
@@ -569,7 +579,7 @@ function PreorderCard({ dish, quantity, onChange, onOpen, language }: PreorderCa
             </button>
           )}
         </span>
-      </span>
+      </div>
     </li>
   )
 }

@@ -658,101 +658,59 @@
   list-style: none;
 }
 
-.bk-card {
+/* Dish cards reuse the menu page card (.menu-card); only the order controls are added here. */
+
+.bk-grid .menu-card-button {
+  cursor: default;
+}
+
+.bk-grid .menu-card-desc {
+  padding-right: 0;
+}
+
+.bk-card-open {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
-  border-radius: 18px;
-  background: #fff;
-  transition:
-    transform 0.22s cubic-bezier(0.23, 1, 0.32, 1),
-    border-color 0.22s,
-    box-shadow 0.22s;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.bk-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--color-plum) 35%, transparent);
-  box-shadow: 0 14px 28px -16px rgb(0 0 0 / 24%);
+.bk-card-open:focus-visible {
+  outline: 2px solid var(--color-gold, #c9a56b);
+  outline-offset: -3px;
 }
 
-.bk-card.is-selected {
+.bk-card-action {
+  display: block;
+  padding: 0 18px 18px;
+}
+
+.bk-card-action .bk-add,
+.bk-card-action .bk-stepper,
+.bk-card-action .bk-card-unavailable {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.bk-grid .menu-card.is-selected .menu-card-button {
   border-color: var(--color-plum);
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--color-plum) 25%, transparent),
     0 14px 28px -16px rgb(0 0 0 / 35%);
 }
 
-.bk-card-preview {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-
-.bk-card-media {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 11;
-  overflow: hidden;
-  background: var(--menu-soft);
-  color: color-mix(in srgb, var(--color-dark) 40%, transparent);
-}
-
-.bk-grid--drink .bk-card-media {
-  aspect-ratio: 16 / 11;
-  background: #fff;
-}
-
-.bk-card-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.bk-grid--drink .bk-card-media img {
-  object-fit: contain;
-  padding: 10px;
-}
-
-.bk-card-preview:hover .bk-card-media img {
-  transform: scale(1.04);
-}
-
-.bk-card.is-sold-out .bk-card-media img {
-  filter: grayscale(0.85);
-  opacity: 0.55;
-}
-
-.bk-card-flag {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--color-dark);
-  color: var(--color-cream);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.bk-card-tags {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  display: flex;
-  gap: 5px;
-}
-
 .bk-card-qty-badge {
   position: absolute;
+  z-index: 2;
+  top: 10px;
   right: 10px;
-  bottom: 10px;
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--color-plum);
@@ -760,80 +718,6 @@
   font-size: 11.5px;
   font-weight: 700;
   box-shadow: 0 4px 10px rgb(0 0 0 / 25%);
-}
-
-.bk-card-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 7px;
-  padding: 14px 16px 15px;
-}
-
-.bk-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.bk-card-title-btn {
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-
-.bk-card-name {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--color-dark);
-  transition: color 0.2s;
-}
-
-.bk-card-title-btn:hover .bk-card-name {
-  color: var(--color-plum);
-}
-
-.bk-card-serves {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--menu-soft);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
-.bk-card-desc {
-  display: -webkit-box;
-  overflow: hidden;
-  min-height: 2.9em;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--color-muted);
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.bk-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--color-plum) 10%, transparent);
-}
-
-.bk-card-price {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-plum);
 }
 
 .bk-card-unavailable {
@@ -2131,10 +2015,6 @@ html:has(.bk-dup-dialog[open]) {
     gap: 12px;
   }
 
-  .bk-card-body {
-    padding: 16px;
-  }
-
   .bk-cart-bar {
     border-radius: 20px;
     padding: 14px 16px;
@@ -2177,40 +2057,19 @@ html:has(.bk-dup-dialog[open]) {
   }
 }
 
-/* Narrow dish cards (2 columns on phones, 3–5 columns on tablets/desktop):
-   stack the name above the portion size and the price above a full-width
-   add button, so neither the name nor the button gets squeezed or clipped. */
-.bk-card {
+/* Narrow dish cards: the add button and the stepper fill the card width. */
+.bk-grid .menu-card {
   container-type: inline-size;
 }
 
 @container (max-width: 250px) {
-  .bk-card-body {
-    padding: 12px 12px 14px;
+  .bk-card-action {
+    padding: 0 12px 14px;
   }
 
-  .bk-card-head {
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .bk-card-name {
-    font-size: 15px;
-  }
-
-  .bk-card-footer {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .bk-card-price {
-    font-size: 14px;
-  }
-
-  .bk-add,
-  .bk-stepper,
-  .bk-card-unavailable {
+  .bk-card-action .bk-add,
+  .bk-card-action .bk-stepper,
+  .bk-card-action .bk-card-unavailable {
     width: 100%;
     min-width: 0;
     text-align: center;
