@@ -7,7 +7,7 @@ export type NotifyFilter = 'all' | 'unread'
 export function useNotificationView(basePath: string) {
   const { url, params } = useKitchenUrl()
   const fromLink = params.get('view') === 'unread'
-  const [range, setRange] = useState<NotifyRange>(fromLink ? 'all' : 'today')
+  const [range, setRange] = useState<NotifyRange>(fromLink ? '3days' : 'today')
   const [filter, setFilter] = useState<NotifyFilter>(fromLink ? 'unread' : 'all')
   const [limit, setLimit] = useState(NOTIFICATION_PAGE_SIZE)
   const [seenUrl, setSeenUrl] = useState(url)
@@ -15,7 +15,7 @@ export function useNotificationView(basePath: string) {
   if (seenUrl !== url) {
     setSeenUrl(url)
     if (fromLink) {
-      setRange('all')
+      setRange('3days')
       setFilter('unread')
       setLimit(NOTIFICATION_PAGE_SIZE)
     }

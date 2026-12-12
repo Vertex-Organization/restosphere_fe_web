@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { cashSuggestions, formatAmount, formatVnd } from '../../../api/billing/money'
 import { hasPermission, openShiftOf } from '../../../api/billing/selectors'
 import type { PendingDeposit } from '../../../api/billing/types'
+import { MoneyConfirmDialog } from '../../../components/billing/MoneyConfirmDialog'
 import { Alert, MoneyInput } from '../../../components/billing/ui'
 import { formatDate, formatTime } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
@@ -87,6 +88,7 @@ function DepositForm({ deposit }: { deposit: PendingDeposit }) {
   const [tendered, setTendered] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [paidId, setPaidId] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const attempt = useRef<string | null>(null)
   const busy = isPending(`deposit:${deposit.reservationId}`)
   const change = tendered === null ? null : tendered - deposit.amount
@@ -96,11 +98,16 @@ function DepositForm({ deposit }: { deposit: PendingDeposit }) {
     setError('')
   }
 
-  const submit = async () => {
+  const ask = () => {
     if (busy) return
     if (tendered === null) return setError('Nhập số tiền khách đưa.')
     if (tendered < deposit.amount)
       return setError(`Khách đưa còn thiếu ${formatVnd(deposit.amount - tendered)}.`)
+    setConfirming(true)
+  }
+
+  const submit = async () => {
+    if (busy || tendered === null || tendered < deposit.amount) return
     attempt.current ??= newAttemptKey(deposit.reservationId)
     const outcome = await run(
       {
@@ -142,7 +149,7 @@ function DepositForm({ deposit }: { deposit: PendingDeposit }) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
-        void submit()
+        ask()
       }}
     >
       <p className="k-hint">Thu tiền mặt tại quầy, vào két của ca này.</p>
@@ -196,6 +203,35 @@ function DepositForm({ deposit }: { deposit: PendingDeposit }) {
       >
         {busy ? 'Đang ghi nhận…' : `Xác nhận thu cọc ${formatVnd(deposit.amount)}`}
       </button>
+      {confirming && (
+        <MoneyConfirmDialog
+          title="Xác nhận thu cọc"
+          confirmLabel={`Thu cọc ${formatVnd(deposit.amount)}`}
+          busyLabel="Đang ghi nhận…"
+          busy={busy}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => {
+            void submit().then(() => setConfirming(false))
+          }}
+        >
+          <dl className="c-totals">
+            <div>
+              <dt>Khách đưa</dt>
+              <dd>{formatVnd(tendered ?? 0)}</dd>
+            </div>
+            <div className="c-totals-sum">
+              <dt>Số tiền cọc thu</dt>
+              <dd>{formatVnd(deposit.amount)}</dd>
+            </div>
+            {change !== null && change > 0 && (
+              <div>
+                <dt>Trả lại khách</dt>
+                <dd>{formatVnd(change)}</dd>
+              </div>
+            )}
+          </dl>
+        </MoneyConfirmDialog>
+      )}
     </form>
   )
 }

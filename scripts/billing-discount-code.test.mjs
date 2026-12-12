@@ -174,47 +174,6 @@ test('member phone prompts are recognised from the backend message', () => {
   assert.equal(needsMemberPhone('Mã giảm giá đã hết hạn.'), false)
 })
 
-test('asking for a discount posts the mode, value and reason to the request endpoint', async () => {
-  calls.length = 0
-  const result = await cashierService.execute(actor, {
-    type: 'request-discount',
-    billId: 'b1',
-    billVersion: 4,
-    mode: 'PERCENT',
-    value: 15,
-    reason: 'Khách thân thiết',
-  })
-  const post = calls.find((c) => c.method === 'POST')
-  assert.equal(post.route, 'cashier/bills/b1/discount-requests')
-  assert.deepEqual(post.body, {
-    billVersion: 4,
-    discount: { mode: 'PERCENT', value: 15, reason: 'Khách thân thiết' },
-  })
-  assert.match(result.summary, /quản lý/)
-})
-
-test('the local rules leave discount requests to the server', () => {
-  const d = createSeedData(new Date('2026-11-12T12:00:00+07:00'))
-  const bill = d.bills.find((b) => b.status === 'UNPAID')
-  assert.throws(
-    () =>
-      applyCashierCommand(
-        d,
-        'NV020',
-        {
-          type: 'request-discount',
-          billId: bill.id,
-          billVersion: bill.version,
-          mode: 'PERCENT',
-          value: 5,
-          reason: 'x',
-        },
-        new Date('2026-11-12T12:00:00+07:00'),
-      ),
-    /qua máy chủ/,
-  )
-})
-
 test('the cashier staff fixture no longer holds the apply-discount permission', () => {
   const d = createSeedData(new Date('2026-11-12T12:00:00+07:00'))
   for (const member of d.staff.filter((s) => s.role === 'CASHIER')) {

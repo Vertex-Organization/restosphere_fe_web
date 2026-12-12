@@ -1,4 +1,5 @@
 import { countUnread } from '../billing/unread'
+import { filterByRange } from './dayGroups'
 import type { KitchenData, KitchenOrder, KitchenOrderItem, StaffMember } from './types'
 
 /** Ticket wait (since the waiter sent it) that turns amber, then red. */
@@ -267,6 +268,6 @@ export function buildReadyDishQueue(data: KitchenData, now: number): ReadyDishVi
     )
 }
 
-export function unreadCount(data: KitchenData, userId: string) {
-  return countUnread(data.notifications, userId)
+export function unreadCount(data: KitchenData, userId: string, now: number) {
+  return countUnread(filterByRange(data.notifications, now, '3days'), userId)
 }

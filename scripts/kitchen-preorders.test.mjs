@@ -21,7 +21,9 @@ function moduleUrl(file) {
   return url
 }
 
-const { buildPreorderBoard, preorderBadge } = await import(moduleUrl('src/api/kitchen/preorders.ts'))
+const { buildPreorderBoard, buildPreorderDishes, mergeDishRows, preorderBadge } = await import(
+  moduleUrl('src/api/kitchen/preorders.ts')
+)
 
 const NOW = new Date('2026-12-10T10:00:00+07:00').getTime()
 const at = (minutes) => new Date(NOW + minutes * 60000).toISOString()
@@ -47,54 +49,85 @@ const booking = (id, startsAt, items, extra = {}) => ({
   ...extra,
 })
 
-test('bookings are sorted by cook time and flagged due once the cook time has come', () => {
+test('the preorder tab keeps only dishes still waiting for their cook time, soonest first', () => {
   const board = buildPreorderBoard(
-    [booking('late', 90, [dish(1, 'WAITING')]), booking('soon', 20, [dish(2, 'WAITING')])],
+    [booking('late', 90, [dish(1, 'WAITING')]), booking('soon', 40, [dish(2, 'WAITING')])],
     NOW,
   )
   assert.deepEqual(
     board.map((b) => b.id),
     ['soon', 'late'],
   )
-  assert.equal(board[0].due, true)
-  assert.equal(board[1].due, false)
-  assert.equal(board[0].minutesToCook, -10)
+  assert.equal(board[0].minutesToCook, 10)
   assert.equal(board[1].minutesToCook, 60)
 })
 
-test('a booking with nothing left to cook or hand over is dropped from the board', () => {
-  const board = buildPreorderBoard(
-    [
-      booking('gone', 20, [dish(1, 'CANCELLED'), dish(2, 'REJECTED')]),
-      booking('ready', 20, [dish(3, 'READY')]),
-    ],
+test('a dish reaches the preorder tab or the ordinary tabs, never both', () => {
+  const bookings = [
+    booking('mix', 40, [dish('1', 'WAITING'), dish('2', 'PREPARING'), dish('3', 'READY')]),
+    booking('due', 20, [dish('4', 'WAITING')]),
+  ]
+  const board = buildPreorderBoard(bookings, NOW)
+  assert.deepEqual(
+    board.map((b) => [b.id, b.items.map((i) => i.id)]),
+    [['mix', ['1']]],
+  )
+  const dishes = buildPreorderDishes(bookings, NOW)
+  assert.deepEqual(dishes.map((d) => [d.item.id, d.phase]).sort(), [
+    ['2', 'preparing'],
+    ['3', 'ready'],
+    ['4', 'new'],
+  ])
+})
+
+test('started early dishes leave the preorder tab and appear in the preparing tab', () => {
+  const early = booking('early', 60, [dish(1, 'PREPARING', { startedAt: at(-5) })])
+  assert.equal(buildPreorderBoard([early], NOW).length, 0)
+  const [view] = buildPreorderDishes([early], NOW)
+  assert.equal(view.phase, 'preparing')
+  assert.equal(view.minutes, 5)
+})
+
+test('rejected and cancelled dishes appear nowhere', () => {
+  const bookings = [booking('gone', 20, [dish(1, 'REJECTED'), dish(2, 'CANCELLED')])]
+  assert.equal(buildPreorderBoard(bookings, NOW).length, 0)
+  assert.equal(buildPreorderDishes(bookings, NOW).length, 0)
+  const future = [booking('far', 90, [dish(3, 'REJECTED')])]
+  assert.equal(buildPreorderBoard(future, NOW).length, 0)
+  assert.equal(buildPreorderDishes(future, NOW).length, 0)
+})
+
+test('a dish whose cook time is exactly now is no longer upcoming', () => {
+  const bookings = [booking('edge', 30, [dish(1, 'WAITING')])]
+  assert.equal(buildPreorderBoard(bookings, NOW).length, 0)
+  assert.equal(buildPreorderDishes(bookings, NOW)[0].phase, 'new')
+})
+
+test('a due dish turns late once it has waited long past its cook time', () => {
+  const [fresh] = buildPreorderDishes([booking('a', 25, [dish(1, 'WAITING')])], NOW)
+  assert.equal(fresh.tone, 'normal')
+  const [stale] = buildPreorderDishes([booking('b', 10, [dish(2, 'WAITING')])], NOW)
+  assert.equal(stale.minutes, 20)
+  assert.equal(stale.tone, 'late')
+})
+
+test('preorder dishes are interleaved with ordinary dishes by time, pinned ones stay first', () => {
+  const order = (id, submittedAt, pinned = false) => ({ item: { id }, submittedAt, pinned })
+  const orders = [order('p', at(0), true), order('o1', at(-50)), order('o2', at(-10))]
+  const preorders = buildPreorderDishes(
+    [booking('x', 5, [dish('z', 'WAITING')]), booking('y', 40, [dish('w', 'PREPARING')])],
     NOW,
+  )
+  const rows = mergeDishRows(
+    orders,
+    preorders,
+    (d) => d.submittedAt,
+    (d) => d.pinned,
   )
   assert.deepEqual(
-    board.map((b) => b.id),
-    ['ready'],
+    rows.map((r) => `${r.kind}:${r.dish.item.id}`),
+    ['order:p', 'order:o1', 'preorder:z', 'order:o2', 'preorder:w'],
   )
-})
-
-test('the booking summary counts dishes by state and is done when every live dish is ready', () => {
-  const [one] = buildPreorderBoard(
-    [booking('x', 20, [dish(1, 'WAITING'), dish(2, 'PREPARING'), dish(3, 'READY'), dish(4, 'REJECTED')])],
-    NOW,
-  )
-  assert.deepEqual(one.counts, { WAITING: 1, PREPARING: 1, READY: 1 })
-  assert.equal(one.allReady, false)
-  const [done] = buildPreorderBoard(
-    [booking('y', 20, [dish(5, 'READY'), dish(6, 'CANCELLED')])],
-    NOW,
-  )
-  assert.equal(done.allReady, true)
-})
-
-test('a booking is late when the guest time has passed with dishes still not ready', () => {
-  const [late] = buildPreorderBoard([booking('z', -5, [dish(1, 'PREPARING')])], NOW)
-  assert.equal(late.overdue, true)
-  const [fine] = buildPreorderBoard([booking('w', -5, [dish(2, 'READY')])], NOW)
-  assert.equal(fine.overdue, false)
 })
 
 test('badge labels follow the kitchen state of a preorder dish', () => {

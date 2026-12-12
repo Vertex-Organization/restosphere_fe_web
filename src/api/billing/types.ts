@@ -349,14 +349,6 @@ export interface CashierData {
 export type CashierCommand =
   | { type: 'remove-discount'; billId: string; billVersion: number }
   | {
-      type: 'request-discount'
-      billId: string
-      billVersion: number
-      mode: DiscountMode
-      value: number
-      reason: string
-    }
-  | {
       type: 'apply-discount-code'
       billId: string
       billVersion: number

@@ -1126,7 +1126,7 @@
 .c-checkout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  align-items: stretch;
+  align-items: start;
   gap: 12px;
 }
 .c-pay {
@@ -1500,7 +1500,7 @@
   color: var(--k-text-2);
 }
 .c-summary-lines {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 40px;
   max-height: 340px;
   overflow-y: auto;
@@ -2674,6 +2674,11 @@
 .c-notes-more {
   display: flex;
   margin: 10px auto 4px;
+}
+.c-deposit-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .c-discount-code {
   display: flex;

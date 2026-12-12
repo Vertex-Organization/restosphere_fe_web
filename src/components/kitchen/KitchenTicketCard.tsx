@@ -27,17 +27,17 @@ export interface TableAction {
   onSelect: () => void
 }
 
-export function DishActionMenu({
+export function DishActionMenu<T extends { status: string }>({
   item,
   disabled,
   onReject,
   onReport,
   tableAction,
 }: {
-  item: Item
+  item: T
   disabled: boolean
-  onReject: (item: Item) => void
-  onReport: (item: Item) => void
+  onReject: (item: T) => void
+  onReport?: (item: T) => void
   tableAction?: TableAction
 }) {
   const [place, setPlace] = useState<CSSProperties | null>(null)
@@ -77,7 +77,7 @@ export function DishActionMenu({
     if (!rect) return
     const right = window.innerWidth - rect.right
     setPlace(
-      rect.bottom + (tableAction ? 140 : 96) > window.innerHeight
+      rect.bottom + (tableAction ? 140 : onReport ? 96 : 52) > window.innerHeight
         ? { right, bottom: window.innerHeight - rect.top + 4 }
         : { right, top: rect.bottom + 4 },
     )
@@ -112,7 +112,9 @@ export function DishActionMenu({
               {tableAction.label}
             </button>
           )}
-          {(item.status === 'SUBMITTED' || item.status === 'PREPARING') && (
+          {(item.status === 'SUBMITTED' ||
+            item.status === 'PREPARING' ||
+            item.status === 'WAITING') && (
             <button
               type="button"
               role="menuitem"
@@ -126,17 +128,19 @@ export function DishActionMenu({
               Từ chối món
             </button>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            className="k-dish-menu-item"
-            onClick={() => {
-              close()
-              onReport(item)
-            }}
-          >
-            Báo quản lý
-          </button>
+          {onReport && (
+            <button
+              type="button"
+              role="menuitem"
+              className="k-dish-menu-item"
+              onClick={() => {
+                close()
+                onReport(item)
+              }}
+            >
+              Báo quản lý
+            </button>
+          )}
         </div>
       )}
     </>

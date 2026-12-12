@@ -34,6 +34,15 @@ test('kitchen unread count covers every day and every kind', () => {
   assert.equal(countUnread(filterByRange(list, NOW, 'all'), ME), 4)
 })
 
+test('bell count matches the recent range the bell link opens', () => {
+  const recent = filterByRange(list, NOW, '3days')
+  assert.deepEqual(
+    recent.map((n) => n.id),
+    ['a', 'b', 'd'],
+  )
+  assert.equal(countUnread(recent, ME), 2)
+})
+
 test('opening a notification lowers the kitchen count by one', () => {
   for (const id of ['a', 'b', 'c', 'e']) {
     const next = markNotificationsRead(list, ME, [id])

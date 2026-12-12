@@ -6,6 +6,7 @@ import { KITCHEN_PREVIEWS } from '../components/kitchen/notifyPreviews'
 import { NotifyModeMenu } from '../components/kitchen/NotifyModeMenu'
 import { useKitchenData } from '../hooks/kitchen/kitchenDataContext'
 import { leaveKitchen as signOut } from '../hooks/kitchen/leaveKitchen'
+import { useNow } from '../hooks/kitchen/useNow'
 import { kitchenPaths, type KitchenRoute } from '../routes/kitchenRouter'
 import { StaffWorkspace } from './StaffWorkspace'
 import './KitchenLayout.css'
@@ -97,8 +98,9 @@ export function KitchenLayout({ route, title, fill, children }: Props) {
     setNotifyVolume,
     previewSound,
   } = useKitchenData()
+  const now = useNow()
   const notify = { notifyMode, setNotifyMode, notifyVolume, setNotifyVolume, previewSound }
-  const unread = data ? unreadCount(data, user.id) : 0
+  const unread = data ? unreadCount(data, user.id, now) : 0
 
   const routeKey = route.name === 'ticket' ? `ticket:${route.id}` : route.name
 

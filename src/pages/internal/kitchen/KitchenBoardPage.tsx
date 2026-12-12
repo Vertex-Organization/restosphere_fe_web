@@ -6,9 +6,18 @@ import {
   filterActiveDishes,
   prioritizeActiveDishes,
 } from '../../../api/kitchen/selectors'
-import { buildPreorderBoard } from '../../../api/kitchen/preorders'
-import type { KitchenOrderItem } from '../../../api/kitchen/types'
-import { KitchenPreorderCard } from '../../../components/kitchen/KitchenPreorderCard'
+import {
+  buildPreorderBoard,
+  buildPreorderDishes,
+  mergeDishRows,
+} from '../../../api/kitchen/preorders'
+import type { KitchenOrderItem, KitchenPreorderItem } from '../../../api/kitchen/types'
+import { PreorderRejectDialog } from '../../../components/kitchen/PreorderRejectDialog'
+import {
+  KitchenPreorderDishRow,
+  KitchenPreorderReadyRow,
+  KitchenUpcomingPreorderRow,
+} from '../../../components/kitchen/KitchenPreorderDishRow'
 import { filterByStation, STATIONS, type StationId } from '../../../api/kitchen/stations'
 import { formatCount, localDayKey } from '../../../components/kitchen/format'
 import { KitchenBoardColumn } from '../../../components/kitchen/KitchenBoardColumn'
@@ -36,6 +45,7 @@ export default function KitchenBoardPage() {
   const now = useNow()
   const [rejectItem, setRejectItem] = useState<KitchenOrderItem | null>(null)
   const [reportItem, setReportItem] = useState<KitchenOrderItem | null>(null)
+  const [rejectPreorderItem, setRejectPreorderItem] = useState<KitchenPreorderItem | null>(null)
   const [confirmTable, setConfirmTable] = useState<{
     action: 'start' | 'complete'
     items: KitchenOrderItem[]
@@ -46,7 +56,10 @@ export default function KitchenBoardPage() {
     filterActiveDishes(
       filterByStation(prioritizeActiveDishes(buildActiveDishQueue(data, now)), data, station),
       'new',
-    ).length
+    ).length ||
+    filterByStation(buildPreorderDishes(data.preorders, now), data, station).some(
+      (dish) => dish.phase === 'new',
+    )
       ? 'new'
       : 'preparing',
   )
@@ -62,27 +75,53 @@ export default function KitchenBoardPage() {
   const readyToday = filterByStation(buildReadyDishQueue(data, now), data, station).filter(
     (dish) => !!dish.item.readyAt && localDayKey(dish.item.readyAt) === localDayKey(now),
   )
+  const allPreorderDishes = buildPreorderDishes(data.preorders, now)
+  const preorderDishes = filterByStation(allPreorderDishes, data, station)
+  const preorderActive = (phase: 'new' | 'preparing') =>
+    preorderDishes.filter((dish) => dish.phase === phase)
+  const preorderReadyToday = preorderDishes.filter(
+    (dish) =>
+      dish.phase === 'ready' &&
+      !!dish.item.readyAt &&
+      localDayKey(dish.item.readyAt) === localDayKey(now),
+  )
   const tabDishes = {
     new: filterActiveDishes(queue, 'new'),
     preparing: filterActiveDishes(queue, 'preparing'),
   }
+  const tabPreorderDishes = { new: preorderActive('new'), preparing: preorderActive('preparing') }
+  const upcomingCount = preorderBoard.reduce((sum, booking) => sum + booking.items.length, 0)
   const tabCounts: Record<BoardTab, { total: number }> = {
-    new: { total: tabDishes.new.length },
-    preparing: { total: tabDishes.preparing.length },
-    ready: { total: readyToday.length },
-    preorder: { total: preorderBoard.length },
+    new: { total: tabDishes.new.length + tabPreorderDishes.new.length },
+    preparing: { total: tabDishes.preparing.length + tabPreorderDishes.preparing.length },
+    ready: { total: readyToday.length + preorderReadyToday.length },
+    preorder: { total: upcomingCount },
   }
-  const lateCount = countLateActive(queue)
+  const lateCount =
+    countLateActive(queue) +
+    countLateActive([...tabPreorderDishes.new, ...tabPreorderDishes.preparing])
   const stationCounts = Object.fromEntries(
-    STATIONS.map((option) => [option.id, filterByStation(allActive, data, option.id).length]),
+    STATIONS.map((option) => [
+      option.id,
+      filterByStation(allActive, data, option.id).length +
+        filterByStation(allPreorderDishes, data, option.id).filter((dish) => dish.phase !== 'ready')
+          .length,
+    ]),
   ) as Record<StationId, number>
   const activeTab = tab === 'ready' || tab === 'preorder' ? null : tab
-  const visible = activeTab
-    ? lateOnly
-      ? filterActiveDishes(tabDishes[activeTab], 'late')
-      : tabDishes[activeTab]
+  const activeRows = activeTab
+    ? mergeDishRows(
+        tabDishes[activeTab],
+        tabPreorderDishes[activeTab],
+        (dish) => dish.item.submittedAt,
+        (dish) => !!dish.order.priority,
+      ).filter((row) => !lateOnly || row.dish.tone === 'late')
     : []
-  const readyVisible = lateOnly ? readyToday.filter((dish) => dish.tone === 'late') : readyToday
+  const readyRows = mergeDishRows(
+    readyToday,
+    preorderReadyToday,
+    (dish) => dish.item.readyAt ?? '',
+  ).filter((row) => !lateOnly || row.dish.tone === 'late')
   const itemsBySession = new Map<string, KitchenOrderItem[]>()
   for (const { item, order } of activeTab ? filterActiveDishes(allActive, activeTab) : []) {
     itemsBySession.set(order.sessionId, [...(itemsBySession.get(order.sessionId) ?? []), item])
@@ -95,6 +134,14 @@ export default function KitchenBoardPage() {
   }
   const complete = (item: KitchenOrderItem) => {
     void run({ type: 'complete', items: refs([item]) }, [item.id])
+  }
+  const startPreorder = (item: KitchenPreorderItem) => {
+    void run({ type: 'start-preorder', items: [{ id: item.id, version: item.version }] }, [item.id])
+  }
+  const completePreorder = (item: KitchenPreorderItem) => {
+    void run({ type: 'complete-preorder', items: [{ id: item.id, version: item.version }] }, [
+      item.id,
+    ])
   }
 
   const selectTab = (next: BoardTab, focus = false) => {
@@ -120,6 +167,13 @@ export default function KitchenBoardPage() {
     <div className="k-board" data-tab={tab}>
       {rejectItem && <RejectItemDialog item={rejectItem} onClose={() => setRejectItem(null)} />}
       {reportItem && <ReportManagerDialog item={reportItem} onClose={() => setReportItem(null)} />}
+      {rejectPreorderItem && (
+        <PreorderRejectDialog
+          item={rejectPreorderItem}
+          run={run}
+          onClose={() => setRejectPreorderItem(null)}
+        />
+      )}
       {confirmTable && (
         <KitchenActionConfirmDialog
           action={confirmTable.action}
@@ -191,7 +245,7 @@ export default function KitchenBoardPage() {
         title="Hàng chờ món"
         layout="full"
         hideHeader
-        isEmpty={!visible.length}
+        isEmpty={!activeRows.length}
         empty={lateOnly ? 'Không có món quá giờ.' : 'Không có món nào trong mục này.'}
       >
         <div className="k-dish-list" role="list" aria-label="Danh sách món theo thứ tự gọi">
@@ -202,7 +256,20 @@ export default function KitchenBoardPage() {
             <span>Thao tác</span>
           </div>
           {activeTab &&
-            visible.map((dish) => {
+            activeRows.map((row) => {
+              if (row.kind === 'preorder')
+                return (
+                  <KitchenPreorderDishRow
+                    key={`preorder-${row.dish.item.id}`}
+                    dish={row.dish}
+                    data={data}
+                    isPending={isPending}
+                    onStart={startPreorder}
+                    onComplete={completePreorder}
+                    onReject={setRejectPreorderItem}
+                  />
+                )
+              const dish = row.dish
               const tableItems = itemsBySession.get(dish.order.sessionId) ?? []
               const tablePending = tableItems.some((item) => isPending(item.id))
               return (
@@ -243,7 +310,7 @@ export default function KitchenBoardPage() {
         title="Món đã xong"
         layout="full"
         hideHeader
-        isEmpty={!readyVisible.length}
+        isEmpty={!readyRows.length}
         empty={lateOnly ? 'Không có món quá giờ.' : 'Không có món nào đang chờ mang ra.'}
       >
         <div
@@ -258,9 +325,17 @@ export default function KitchenBoardPage() {
             <span>Chờ phục vụ</span>
             <span>Phục vụ bàn</span>
           </div>
-          {readyVisible.map((dish) => (
-            <KitchenReadyDishRow key={dish.item.id} dish={dish} data={data} />
-          ))}
+          {readyRows.map((row) =>
+            row.kind === 'preorder' ? (
+              <KitchenPreorderReadyRow
+                key={`preorder-${row.dish.item.id}`}
+                dish={row.dish}
+                data={data}
+              />
+            ) : (
+              <KitchenReadyDishRow key={row.dish.item.id} dish={row.dish} data={data} />
+            ),
+          )}
         </div>
       </KitchenBoardColumn>
 
@@ -273,17 +348,28 @@ export default function KitchenBoardPage() {
         layout="full"
         hideHeader
         isEmpty={!preorderBoard.length}
-        empty="Chưa có đơn đặt trước nào trong 3 giờ tới."
+        empty="Không có đơn đặt trước nào chờ đến giờ làm."
       >
-        <div className="k-preorder-list" role="list" aria-label="Đơn đặt trước theo giờ bắt đầu làm">
-          {preorderBoard.map((booking) => (
-            <KitchenPreorderCard
-              key={booking.id}
-              booking={booking}
-              run={run}
-              isPending={isPending}
-            />
-          ))}
+        <div className="k-dish-list" role="list" aria-label="Món đặt trước theo giờ bắt đầu làm">
+          <div className="k-dish-list-head" aria-hidden="true">
+            <span>Món</span>
+            <span>Bàn</span>
+            <span>Giờ làm</span>
+            <span>Thao tác</span>
+          </div>
+          {preorderBoard.flatMap((booking) =>
+            booking.items.map((item) => (
+              <KitchenUpcomingPreorderRow
+                key={item.id}
+                booking={booking}
+                item={item}
+                data={data}
+                isPending={isPending}
+                onStart={startPreorder}
+                onReject={setRejectPreorderItem}
+              />
+            )),
+          )}
         </div>
       </KitchenBoardColumn>
     </div>

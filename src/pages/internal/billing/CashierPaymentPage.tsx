@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { METHOD_LABEL } from '../../../api/billing/labels'
-import { cashSuggestions, formatAmount, formatVnd } from '../../../api/billing/money'
+import { cashSuggestions, computeTotals, formatAmount, formatVnd } from '../../../api/billing/money'
 import {
   billView,
   depositRefundText,
@@ -23,6 +23,7 @@ import type {
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon, type IconName } from '../../../components/billing/Icon'
 import { MergedTables } from '../../../components/billing/MergedTables'
+import { MoneyConfirmDialog } from '../../../components/billing/MoneyConfirmDialog'
 import { QrCode } from '../../../components/billing/QrCode'
 import {
   Alert,
@@ -221,8 +222,10 @@ function DiscountSection({
 }) {
   const { run, isPending } = useCashierSnapshot()
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const { bill } = view
   const busy = isPending(`discount:${bill.id}`)
+  const totalAfterRemoval = computeTotals(view.items, undefined, config).total
   const canRemove =
     !!bill.discount &&
     !view.pending &&
@@ -249,13 +252,40 @@ function DiscountSection({
               type="button"
               className="k-btn k-btn--outline c-mini-btn"
               disabled={busy}
-              onClick={() => void remove()}
+              onClick={() => setConfirming(true)}
             >
               Gỡ
             </button>
           ) : null
         }
       />
+      {confirming && (
+        <MoneyConfirmDialog
+          title="Gỡ mã giảm giá"
+          confirmLabel={`Gỡ giảm giá, tổng ${formatVnd(totalAfterRemoval)}`}
+          busyLabel="Đang gỡ…"
+          busy={busy}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => {
+            void remove().then(() => setConfirming(false))
+          }}
+        >
+          <dl className="c-totals">
+            <div>
+              <dt>Giảm giá sẽ gỡ</dt>
+              <dd>−{formatVnd(bill.totals.discount)}</dd>
+            </div>
+            <div>
+              <dt>Tổng hiện tại</dt>
+              <dd>{formatVnd(bill.totals.total)}</dd>
+            </div>
+            <div className="c-totals-sum">
+              <dt>Tổng sau khi gỡ</dt>
+              <dd>{formatVnd(totalAfterRemoval)}</dd>
+            </div>
+          </dl>
+        </MoneyConfirmDialog>
+      )}
       <DiscountCodeBox view={view} user={user} error={error} onError={setError} />
     </>
   )
@@ -378,120 +408,7 @@ function DiscountCodeBox({
           {error}
         </p>
       )}
-      <DiscountRequestForm view={view} />
     </form>
-  )
-}
-
-/** The cashier never grants a discount: every amount is a request the manager decides. */
-function DiscountRequestForm({ view }: { view: BillView }) {
-  const { run, isPending } = useCashierSnapshot()
-  const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState<'PERCENT' | 'AMOUNT'>('PERCENT')
-  const [value, setValue] = useState('')
-  const [reason, setReason] = useState('')
-  const [error, setError] = useState('')
-  const { bill } = view
-  const busy = isPending(`discount:${bill.id}`)
-  const subtotal = bill.totals.subtotal
-
-  const send = async () => {
-    const amount = Number(value)
-    if (busy) return
-    if (!Number.isFinite(amount) || amount <= 0) return setError('Nhập mức giảm lớn hơn 0.')
-    if (mode === 'PERCENT' && amount > 100) return setError('Phần trăm giảm tối đa là 100.')
-    if (mode === 'AMOUNT' && amount > subtotal) return setError('Số tiền giảm vượt tạm tính.')
-    if (!reason.trim()) return setError('Nhập lý do xin giảm giá.')
-    const outcome = await run(
-      {
-        type: 'request-discount',
-        billId: bill.id,
-        billVersion: bill.version,
-        mode,
-        value: amount,
-        reason: reason.trim(),
-      },
-      [`discount:${bill.id}`],
-    )
-    if (!outcome) return
-    if (outcome.ok) {
-      setOpen(false)
-      setValue('')
-      setReason('')
-      setError('')
-      return
-    }
-    setError(outcome.error)
-  }
-
-  if (!open) {
-    return (
-      <button type="button" className="k-btn k-btn--outline" onClick={() => setOpen(true)}>
-        Xin giảm giá
-      </button>
-    )
-  }
-  return (
-    <fieldset className="c-discount-request">
-      <legend className="k-label">Xin quản lý giảm giá</legend>
-      <div className="c-discount-row">
-        <select
-          className="k-input"
-          aria-label="Kiểu giảm"
-          value={mode}
-          disabled={busy}
-          onChange={(e) => setMode(e.target.value === 'AMOUNT' ? 'AMOUNT' : 'PERCENT')}
-        >
-          <option value="PERCENT">Phần trăm (%)</option>
-          <option value="AMOUNT">Số tiền (đ)</option>
-        </select>
-        <input
-          className="k-input"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          aria-label="Mức giảm"
-          value={value}
-          disabled={busy}
-          onChange={(e) => {
-            setValue(e.target.value)
-            setError('')
-          }}
-        />
-      </div>
-      <label className="k-field">
-        <span className="k-label">Lý do</span>
-        <input
-          className="k-input"
-          maxLength={1000}
-          value={reason}
-          disabled={busy}
-          onChange={(e) => {
-            setReason(e.target.value)
-            setError('')
-          }}
-        />
-      </label>
-      {error && (
-        <p className="k-hint" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="c-discount-row">
-        <button type="button" className="k-btn" disabled={busy} onClick={() => setOpen(false)}>
-          Quay lại
-        </button>
-        <button
-          type="button"
-          className="k-btn k-btn--primary"
-          disabled={busy}
-          aria-busy={busy}
-          onClick={() => void send()}
-        >
-          {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}
-        </button>
-      </div>
-    </fieldset>
   )
 }
 
@@ -507,11 +424,19 @@ function ZeroDuePanel({
   const { run, isPending } = useCashierSnapshot()
   const [error, setError] = useState('')
   const [surplus, setSurplus] = useState<SurplusChoice>()
+  const [confirming, setConfirming] = useState(false)
   const busy = isPending(`pay:${view.bill.id}`)
   const block = paymentBlock(data, view, user)
   const blocked = block && block.code !== 'NOTHING_DUE' ? block : null
   const refund = view.bill.depositRefund
   const choiceError = surplusChoiceError(refund, surplus)
+  const refundCash = refund && surplus === 'REFUND_CASH' ? refund : 0
+
+  const ask = () => {
+    if (busy || blocked) return
+    if (choiceError) return setError(choiceError)
+    setConfirming(true)
+  }
 
   const close = async () => {
     if (busy || blocked) return
@@ -571,9 +496,7 @@ function ZeroDuePanel({
             />
             Khách tự nguyện để lại, không hoàn
           </label>
-          <p className="k-hint">
-            Hoàn tiền mặt sẽ trừ vào két của ca này. Không hoàn qua payOS.
-          </p>
+          <p className="k-hint">Hoàn tiền mặt sẽ trừ vào két của ca này. Không hoàn qua payOS.</p>
         </fieldset>
       )}
       {error && (
@@ -586,10 +509,33 @@ function ZeroDuePanel({
         className="k-btn k-btn--primary c-confirm"
         disabled={busy || !!blocked || !!choiceError}
         aria-busy={busy}
-        onClick={() => void close()}
+        onClick={ask}
       >
         {busy ? 'Đang đóng…' : 'Đóng hóa đơn'}
       </button>
+      {confirming && (
+        <MoneyConfirmDialog
+          title="Đóng hóa đơn"
+          confirmLabel={refundCash ? `Hoàn ${formatVnd(refundCash)} và đóng` : 'Đóng hóa đơn'}
+          busyLabel="Đang đóng…"
+          busy={busy}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => {
+            void close().then(() => setConfirming(false))
+          }}
+        >
+          {refundCash ? (
+            <dl className="c-totals">
+              <div className="c-totals-sum">
+                <dt>Hoàn tiền mặt cho khách</dt>
+                <dd>{formatVnd(refundCash)}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p>Không hoàn tiền cho khách. Đóng hóa đơn này?</p>
+          )}
+        </MoneyConfirmDialog>
+      )}
     </div>
   )
 }
@@ -608,6 +554,7 @@ function CashForm({
   const { run, isPending } = useCashierSnapshot()
   const [tendered, setTendered] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const attempt = useRef<string | null>(null)
   const tenderInput = useRef<HTMLInputElement>(null)
   const busy = isPending(`pay:${view.bill.id}`)
@@ -624,12 +571,17 @@ function CashForm({
     setTendered(value)
   }
 
-  const submit = async () => {
+  const ask = () => {
     if (busy || block) return
     if (!entered) {
       tenderInput.current?.focus()
       return setError('Nhập số tiền khách đưa.')
     }
+    setConfirming(true)
+  }
+
+  const submit = async () => {
+    if (busy || block || !entered) return
     attempt.current ??= newAttemptKey(view.bill.id)
     const outcome = await run(
       {
@@ -666,7 +618,7 @@ function CashForm({
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
-        void submit()
+        ask()
       }}
     >
       <MoneyInput
@@ -717,6 +669,40 @@ function CashForm({
           </>
         )}
       </button>
+      {confirming && (
+        <MoneyConfirmDialog
+          title="Xác nhận thu tiền mặt"
+          confirmLabel={`Thu ${formatVnd(collect)}`}
+          busyLabel="Đang ghi nhận…"
+          busy={busy}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => {
+            void submit().then(() => setConfirming(false))
+          }}
+        >
+          <dl className="c-totals">
+            <div>
+              <dt>Khách đưa</dt>
+              <dd>{formatVnd(entered)}</dd>
+            </div>
+            <div className="c-totals-sum">
+              <dt>Số tiền thu</dt>
+              <dd>{formatVnd(collect)}</dd>
+            </div>
+            {full ? (
+              <div>
+                <dt>Trả lại khách</dt>
+                <dd>{formatVnd(change)}</dd>
+              </div>
+            ) : (
+              <div>
+                <dt>Còn thiếu sau lần thu này</dt>
+                <dd>{formatVnd(remaining - entered)}</dd>
+              </div>
+            )}
+          </dl>
+        </MoneyConfirmDialog>
+      )}
     </form>
   )
 }

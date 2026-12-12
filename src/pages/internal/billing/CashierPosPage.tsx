@@ -1,6 +1,6 @@
 import { REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { useDeferredValue, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { formatVnd } from '../../../api/billing/money'
+import { computeTotals, formatVnd } from '../../../api/billing/money'
 import {
   billView,
   cleaningNote,
@@ -21,6 +21,7 @@ import { ShiftOverdueBanner } from '../../../components/billing/ShiftOverdueBann
 import { shortDuration } from '../../../components/billing/format'
 import { Icon, type IconName } from '../../../components/billing/Icon'
 import { MergedTables } from '../../../components/billing/MergedTables'
+import { MoneyConfirmDialog } from '../../../components/billing/MoneyConfirmDialog'
 import { Alert, BillStatusBadge } from '../../../components/billing/ui'
 import { formatTime, searchable } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
@@ -270,6 +271,7 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
 function BillPanel({ billId }: { billId: string }) {
   const { data, user, run, isPending } = useCashierSnapshot()
   const now = useNow()
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const view = billView(data, billId)
   if (!view) {
     return (
@@ -389,12 +391,7 @@ function BillPanel({ billId }: { billId: string }) {
                 <button
                   type="button"
                   className="k-btn k-btn--outline c-mini-btn"
-                  onClick={() => {
-                    void run(
-                      { type: 'remove-discount', billId: bill.id, billVersion: bill.version },
-                      [`bill:${bill.id}`],
-                    )
-                  }}
+                  onClick={() => setConfirmRemove(true)}
                   disabled={busy}
                 >
                   Gỡ
@@ -402,6 +399,35 @@ function BillPanel({ billId }: { billId: string }) {
               ) : null
             }
           />
+          {confirmRemove && (
+            <MoneyConfirmDialog
+              title="Gỡ mã giảm giá"
+              confirmLabel={`Gỡ giảm giá, tổng ${formatVnd(computeTotals(view.items, undefined, data.config).total)}`}
+              busyLabel="Đang gỡ…"
+              busy={busy}
+              onClose={() => setConfirmRemove(false)}
+              onConfirm={() => {
+                void run({ type: 'remove-discount', billId: bill.id, billVersion: bill.version }, [
+                  `bill:${bill.id}`,
+                ]).then(() => setConfirmRemove(false))
+              }}
+            >
+              <dl className="c-totals">
+                <div>
+                  <dt>Giảm giá sẽ gỡ</dt>
+                  <dd>−{formatVnd(bill.totals.discount)}</dd>
+                </div>
+                <div>
+                  <dt>Tổng hiện tại</dt>
+                  <dd>{formatVnd(bill.totals.total)}</dd>
+                </div>
+                <div className="c-totals-sum">
+                  <dt>Tổng sau khi gỡ</dt>
+                  <dd>{formatVnd(computeTotals(view.items, undefined, data.config).total)}</dd>
+                </div>
+              </dl>
+            </MoneyConfirmDialog>
+          )}
           {/* The main action sits right under the amount it settles; secondary tools follow. */}
           <div className="c-side-action">
             {block && !paid && block.code !== 'TRANSFER_PENDING' && (

@@ -1,3 +1,4 @@
+import { filterByRange } from '../kitchen/dayGroups'
 import { BILL_STATUS_LABEL, REQUEST_TYPE_LABEL } from './labels'
 import { formatVnd, isBillable } from './money'
 import type {
@@ -526,8 +527,8 @@ export function shiftSummary(data: CashierData, shift: CashierShift): ShiftSumma
   return summary
 }
 
-export function unreadCount(data: CashierData, userId: string) {
-  return countUnread(data.notifications, userId)
+export function unreadCount(data: CashierData, userId: string, now: number) {
+  return countUnread(filterByRange(data.notifications, now, '3days'), userId)
 }
 
 export function pendingRequestCount(data: CashierData) {

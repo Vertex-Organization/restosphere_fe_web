@@ -106,7 +106,7 @@ interface Props {
 export function CashierLayout({ route, title, fill, children }: Props) {
   const { user, data, loadError, refresh } = useCashierData()
   const now = useNow()
-  const unread = data ? unreadCount(data, user.id) : 0
+  const unread = data ? unreadCount(data, user.id, now) : 0
   const requests = data ? pendingRequestCount(data) : 0
   const deposits = data ? data.pendingDeposits.length : 0
   const shift = data ? openShiftOf(data, user.id) : undefined
