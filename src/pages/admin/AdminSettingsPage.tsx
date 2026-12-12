@@ -15,7 +15,13 @@ import {
 import { SelectMenu } from '../../components/shared/SelectMenu'
 import { Button, DataTable, PageHeader, SectionCard } from '../../components/admin/ui'
 import { DiscountLimitsCard } from './DiscountLimitsCard'
-import { BANK_FIELDS, bankError, preorderLeadError, trimBank } from '../../api/admin/settingsRules'
+import {
+  BANK_FIELDS,
+  bankError,
+  earlyCheckInError,
+  preorderLeadError,
+  trimBank,
+} from '../../api/admin/settingsRules'
 
 const TWO_DECIMALS = /^\d+(\.\d{1,2})?$/
 
@@ -301,6 +307,8 @@ export default function AdminSettingsPage() {
       return setMessage('Số ngày được đặt trước là số nguyên từ 1 đến 365.')
     const leadMessage = preorderLeadError(settings.preorderLeadMinutes)
     if (leadMessage) return setMessage(leadMessage)
+    const earlyMessage = earlyCheckInError(settings.earlyCheckInMinutes)
+    if (earlyMessage) return setMessage(earlyMessage)
     const bankMessage = bankError(settings.billing)
     if (bankMessage) return setMessage(bankMessage)
     if (
@@ -481,6 +489,24 @@ export default function AdminSettingsPage() {
                   step={1}
                   value={settings.preorderLeadMinutes}
                   onChange={(event) => update('preorderLeadMinutes', Number(event.target.value))}
+                />
+              </label>
+            </div>
+            <div className="a-setting-row">
+              <div>
+                <h3>Đón khách sớm (phút)</h3>
+                <p>Lễ tân được nhận khách sớm hơn giờ hẹn tối đa số phút này. Từ 0 đến 180.</p>
+              </div>
+              <label className="a-compact-field">
+                <span className="a-sr-only">Số phút được đón khách sớm</span>
+                <input
+                  className="a-input"
+                  type="number"
+                  min={0}
+                  max={180}
+                  step={1}
+                  value={settings.earlyCheckInMinutes}
+                  onChange={(event) => update('earlyCheckInMinutes', Number(event.target.value))}
                 />
               </label>
             </div>

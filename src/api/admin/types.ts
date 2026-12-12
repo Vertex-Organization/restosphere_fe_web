@@ -58,6 +58,8 @@ export interface AdminSettings {
   emailNotifications: boolean
   /** Minutes before the booked time at which the kitchen starts preordered dishes (10 to 180). */
   preorderLeadMinutes: number
+  /** How many minutes before the booked time the front desk may check guests in (0 to 180). */
+  earlyCheckInMinutes: number
 }
 
 export interface ReservationRules {

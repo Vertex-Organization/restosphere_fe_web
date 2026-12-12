@@ -51,6 +51,12 @@ export function bankError(raw: Billing): string {
   return ''
 }
 
+export function earlyCheckInError(minutes: number): string {
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= 180
+    ? ''
+    : 'Thời gian đón khách sớm là số nguyên từ 0 đến 180 phút.'
+}
+
 export function preorderLeadError(minutes: number): string {
   return Number.isInteger(minutes) && minutes >= 10 && minutes <= 180
     ? ''
