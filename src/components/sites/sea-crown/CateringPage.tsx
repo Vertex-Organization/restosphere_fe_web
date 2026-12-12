@@ -6,6 +6,7 @@ import { useMenuData } from '../../../hooks/useMenuData'
 import { BookingForm } from './catering/BookingForm'
 import { BOOKING_COPY, type Cart } from './catering/bookingCopy'
 import { PreorderMenu } from './catering/PreorderMenu'
+import { normalizeGuestCount } from './catering/guestSeating'
 import { asset, type Language } from './siteData'
 import './CateringPage.css'
 import './catering/Booking.css'
@@ -160,7 +161,7 @@ export default function CateringPage({ language }: { language: Language }) {
     })
   const applyPartySet = (items: Cart, recommendedGuests: number) => {
     setCart({ ...items })
-    setGuests((current) => Math.max(current, recommendedGuests))
+    setGuests((current) => normalizeGuestCount(Math.max(current, recommendedGuests)))
   }
 
   return (
@@ -220,7 +221,7 @@ export default function CateringPage({ language }: { language: Language }) {
               dishes={data?.dishes ?? []}
               cart={cart}
               guests={guests}
-              onGuestsChange={setGuests}
+              onGuestsChange={(value) => setGuests(normalizeGuestCount(value))}
               onCartChange={setQuantity}
               onCartClear={() => setCart({})}
             />

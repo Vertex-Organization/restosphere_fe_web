@@ -1,0 +1,331 @@
+.bk-form:has(.bk-seating) {
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 30px 40px;
+}
+
+.bk-form:has(.bk-seating) .bk-form-col {
+  grid-column: 2;
+}
+
+.bk-seating {
+  grid-column: 1;
+  grid-row: 2 / span 2;
+  min-width: 0;
+  padding: 32px 20px;
+  border-radius: 20px;
+  background: #151411;
+  color: #eae5d9;
+  text-align: center;
+}
+
+.bk-seating-sticky {
+  position: static;
+}
+
+.bk-seating-eyebrow {
+  color: #c9b58e;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.bk-seating h3 {
+  margin: 18px 0 12px;
+  font-size: clamp(32px, 3.4vw, 48px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.bk-seating h3 em {
+  color: #c9b58e;
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+
+.bk-seating-intro,
+.bk-seating-limit,
+.bk-seating-note {
+  color: #b4afa2;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.bk-seating-scene {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  aspect-ratio: 1;
+  margin: 8px auto;
+}
+
+.bk-seating-table {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, 36%, 0) scale(0.32);
+  transform-origin: center;
+  transition:
+    transform 650ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease,
+    visibility 0s 650ms;
+}
+
+.bk-seating-table.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.bk-seating-scene--1 .bk-seating-table:first-child {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.bk-seating-scene--1 .bk-seating-table:nth-child(2) {
+  transform: translate3d(25%, 12%, 0) scale(0.32);
+}
+
+.bk-seating-scene--2 .bk-seating-table:first-child {
+  transform: translate3d(-25%, 0, 0) scale(0.48);
+}
+
+.bk-seating-scene--2 .bk-seating-table:nth-child(2) {
+  transform: translate3d(25%, 0, 0) scale(0.48);
+}
+
+.bk-seating-scene--3 .bk-seating-table:first-child {
+  transform: translate3d(-25%, -25%, 0) scale(0.48);
+}
+
+.bk-seating-scene--3 .bk-seating-table:nth-child(2) {
+  transform: translate3d(25%, -25%, 0) scale(0.48);
+}
+
+.bk-seating-scene--3 .bk-seating-table:last-child {
+  transform: translate3d(0, 25%, 0) scale(0.48);
+}
+
+.bk-dining-table {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.bk-seating-table > span {
+  position: absolute;
+  top: 98%;
+  left: 0;
+  right: 0;
+  display: block;
+  color: #d6cfbf;
+  font-size: 22px;
+  opacity: 1;
+  transition: opacity 200ms ease;
+}
+
+.bk-seating-scene--1 .bk-seating-table > span {
+  opacity: 0;
+}
+
+.bk-seating-table:not(.is-visible) > span {
+  opacity: 0;
+  transition: none;
+}
+
+.bk-dining-chair,
+.bk-dining-place {
+  transform-origin: 200px 200px;
+  transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bk-dining-chair-body,
+.bk-dining-place-body {
+  opacity: 0;
+  transform: translateY(-16px) scale(0.88);
+  transform-origin: 200px 88px;
+  transition:
+    transform 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms ease;
+}
+
+.is-seated > .bk-dining-chair-body,
+.is-seated > .bk-dining-place-body {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.bk-seating-table b {
+  padding: 0 4px;
+  color: #8e8270;
+}
+
+.bk-seating-label {
+  display: block;
+  margin: 14px 0 10px;
+  color: #c9b58e;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bk-seating-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 226px);
+  min-height: 54px;
+  margin: 0 auto;
+  padding: 3px;
+  border: 1px solid #595247;
+  border-radius: 999px;
+}
+
+.bk-seating-counter > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+}
+
+.bk-seating-counter input {
+  width: 2.4ch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #f3eee2;
+  font: inherit;
+  font-size: 26px;
+  line-height: 1.4;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.bk-seating-counter input::-webkit-inner-spin-button,
+.bk-seating-counter input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.bk-seating-counter span {
+  color: #b4afa2;
+  font-size: 12px;
+}
+
+.bk-seating-counter button {
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #eae5d9;
+  font: inherit;
+  font-size: 23px;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    transform 160ms ease;
+}
+
+.bk-seating-counter button:hover:not(:disabled) {
+  background: #373229;
+}
+
+.bk-seating-counter button:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.bk-seating-counter :focus-visible {
+  outline: 2px solid #d6b77d;
+  outline-offset: 3px;
+}
+
+.bk-seating-counter button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.bk-seating-limit {
+  margin-top: 8px;
+  font-size: 11px;
+}
+
+.bk-seating-summary {
+  display: grid;
+  gap: 6px;
+  margin: 22px 0 14px;
+  font-size: 13px;
+}
+
+.bk-seating-summary strong {
+  font-weight: 500;
+}
+
+.bk-seating-summary span {
+  color: #c9b58e;
+  font-size: 12px;
+}
+
+.bk-seating-note {
+  max-width: 300px;
+  margin: 0 auto;
+  font-size: 11px;
+}
+
+.bk-seating .bk-error {
+  color: #ffbcaf;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-seating-table,
+  .bk-seating-table > span,
+  .bk-dining-chair,
+  .bk-dining-place,
+  .bk-dining-chair-body,
+  .bk-dining-place-body,
+  .bk-seating-counter button {
+    transition: none;
+  }
+}
+
+@media (max-width: 1099px) {
+  .bk-form:has(.bk-seating) {
+    gap: 28px;
+  }
+
+  .bk-form:has(.bk-seating) .bk-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .bk-form:has(.bk-seating) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bk-form:has(.bk-seating) .bk-form-col,
+  .bk-seating {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .bk-seating {
+    padding: 28px 14px;
+    border-radius: 16px;
+  }
+
+  .bk-seating-sticky {
+    position: static;
+  }
+
+  .bk-seating-scene {
+    max-width: 360px;
+  }
+}

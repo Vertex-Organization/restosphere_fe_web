@@ -6,6 +6,7 @@ import type { Reservation, ReservationRequest } from '../../../../api/reservatio
 import { MenuIcon } from '../menu/MenuIcons'
 import DepositPanel from './DepositPanel'
 import { DuplicateBookingDialog } from './DuplicateBookingDialog'
+import { GuestTablePicker } from './GuestTablePicker'
 import { overlappingBooking, rememberBooking } from './bookingMemory'
 import {
   bookingSlots,
@@ -177,7 +178,6 @@ export function BookingForm({
   const total = cartTotal(cart, dishes)
   const [minCovered, maxCovered] = cartGuestCoverage(cart, dishes)
   const hasFoodInCart = chosen.some((d) => d.serves)
-  const setGuestCount = (value: number) => onGuestsChange(Math.round(value) || 0)
 
   function handleDateChange(nextDate: string) {
     setDate(nextDate)
@@ -394,6 +394,15 @@ export function BookingForm({
         )}
       </div>
       <fieldset className="bk-form-fields" disabled={!onlineAllowed}>
+        <GuestTablePicker
+          guests={guests}
+          onChange={(value) => {
+            clearFailure()
+            onGuestsChange(value)
+          }}
+          language={language}
+          error={fieldError('guests')}
+        />
         <div className="bk-form-col">
           <fieldset className="bk-step">
             <legend>
@@ -401,55 +410,22 @@ export function BookingForm({
               {t.step1}
             </legend>
 
-            <div className="bk-row">
-              <div className="sb-catering-field">
-                <label htmlFor="bk-date">
-                  {t.date} <span>*</span>
-                </label>
-                <input
-                  id="bk-date"
-                  type="date"
-                  min={today}
-                  max={settings?.lastBookableDate}
-                  value={date}
-                  onChange={(e) => handleDateChange(e.target.value)}
-                />
-                {settings?.lastBookableDate && (
-                  <p>{t.bookingWindow(dayMonthYear(settings.lastBookableDate))}</p>
-                )}
-                {fieldError('date')}
-              </div>
-
-              <div className="sb-catering-field">
-                <label htmlFor="bk-guests">
-                  {t.guests} <span>*</span>
-                </label>
-                <div className="bk-guests">
-                  <button
-                    type="button"
-                    onClick={() => setGuestCount(guests - 1)}
-                    disabled={guests <= 1}
-                    aria-label={t.fewer}
-                  >
-                    −
-                  </button>
-                  <input
-                    id="bk-guests"
-                    type="number"
-                    inputMode="numeric"
-                    value={guests}
-                    onChange={(e) => setGuestCount(Number(e.target.value))}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setGuestCount(guests + 1)}
-                    aria-label={t.more}
-                  >
-                    +
-                  </button>
-                </div>
-                {fieldError('guests')}
-              </div>
+            <div className="sb-catering-field">
+              <label htmlFor="bk-date">
+                {t.date} <span>*</span>
+              </label>
+              <input
+                id="bk-date"
+                type="date"
+                min={today}
+                max={settings?.lastBookableDate}
+                value={date}
+                onChange={(e) => handleDateChange(e.target.value)}
+              />
+              {settings?.lastBookableDate && (
+                <p>{t.bookingWindow(dayMonthYear(settings.lastBookableDate))}</p>
+              )}
+              {fieldError('date')}
             </div>
 
             <div className="bk-time-picker">

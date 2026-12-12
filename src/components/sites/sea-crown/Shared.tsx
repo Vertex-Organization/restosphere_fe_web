@@ -409,7 +409,7 @@ export function Footer({ language }: { language: Language }) {
       <small className="sb-mobile-credit">
         {en ? 'Site by' : 'Thiết kế bởi'}{' '}
         <a href="https://mikdevelopment.nl" target="_blank" rel="noopener noreferrer">
-          Mik Development
+          Vertex Team
         </a>
       </small>
       <div className="sb-footer-playground" aria-hidden="true" />
