@@ -144,65 +144,67 @@ function DepositForm({ deposit }: { deposit: PendingDeposit }) {
   }
 
   return (
-    <form
-      className="c-tender"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault()
-        ask()
-      }}
-    >
-      <p className="k-hint">Thu tiền mặt tại quầy, vào két của ca này.</p>
-      <div className="c-tender-row">
-        <MoneyInput
-          label="Khách đưa"
-          value={tendered}
-          onChange={(v) => {
-            touch()
-            setTendered(v)
-          }}
-          large
-          autoFocus
-          invalid={change !== null && change < 0}
-          placeholder="0"
-        />
-        <div
-          className={change !== null && change < 0 ? 'c-change c-change--short' : 'c-change'}
-          aria-live="polite"
-        >
-          <span>{change !== null && change < 0 ? 'Còn thiếu' : 'Tiền thừa'}</span>
-          <b>{change === null ? '—' : formatVnd(Math.abs(change))}</b>
-        </div>
-      </div>
-      <div className="c-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
-        {cashSuggestions(deposit.amount).map((value) => (
-          <button
-            key={value}
-            type="button"
-            className="c-quick-btn"
-            aria-pressed={tendered === value}
-            onClick={() => {
-              touch()
-              setTendered(value)
-            }}
-          >
-            {value === deposit.amount ? 'Đủ tiền' : formatAmount(value)}
-          </button>
-        ))}
-      </div>
-      {error && (
-        <Alert tone="danger" icon="alert">
-          {error}
-        </Alert>
-      )}
-      <button
-        type="submit"
-        className="k-btn k-btn--primary c-confirm"
-        disabled={busy}
-        aria-busy={busy}
+    <>
+      <form
+        className="c-tender"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          ask()
+        }}
       >
-        {busy ? 'Đang ghi nhận…' : `Xác nhận thu cọc ${formatVnd(deposit.amount)}`}
-      </button>
+        <p className="k-hint">Thu tiền mặt tại quầy, vào két của ca này.</p>
+        <div className="c-tender-row">
+          <MoneyInput
+            label="Khách đưa"
+            value={tendered}
+            onChange={(v) => {
+              touch()
+              setTendered(v)
+            }}
+            large
+            autoFocus
+            invalid={change !== null && change < 0}
+            placeholder="0"
+          />
+          <div
+            className={change !== null && change < 0 ? 'c-change c-change--short' : 'c-change'}
+            aria-live="polite"
+          >
+            <span>{change !== null && change < 0 ? 'Còn thiếu' : 'Tiền thừa'}</span>
+            <b>{change === null ? '—' : formatVnd(Math.abs(change))}</b>
+          </div>
+        </div>
+        <div className="c-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
+          {cashSuggestions(deposit.amount).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="c-quick-btn"
+              aria-pressed={tendered === value}
+              onClick={() => {
+                touch()
+                setTendered(value)
+              }}
+            >
+              {value === deposit.amount ? 'Đủ tiền' : formatAmount(value)}
+            </button>
+          ))}
+        </div>
+        {error && (
+          <Alert tone="danger" icon="alert">
+            {error}
+          </Alert>
+        )}
+        <button
+          type="submit"
+          className="k-btn k-btn--primary c-confirm"
+          disabled={busy}
+          aria-busy={busy}
+        >
+          {busy ? 'Đang ghi nhận…' : `Xác nhận thu cọc ${formatVnd(deposit.amount)}`}
+        </button>
+      </form>
       {confirming && (
         <MoneyConfirmDialog
           title="Xác nhận thu cọc"
@@ -232,6 +234,6 @@ function DepositForm({ deposit }: { deposit: PendingDeposit }) {
           </dl>
         </MoneyConfirmDialog>
       )}
-    </form>
+    </>
   )
 }

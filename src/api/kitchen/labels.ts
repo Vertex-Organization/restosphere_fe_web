@@ -88,6 +88,13 @@ const API_DETAIL_MESSAGES: Record<string, string> = {
   'a shift is already open': 'Bạn đang có ca mở',
   'resolve pending transfers first': 'Còn chuyển khoản chờ xác nhận, xử lý trước khi đóng ca',
   'item changed; refresh': 'Món vừa thay đổi, tải lại trang',
+  'open a cashier shift first': 'Mở ca thu ngân trước khi thu tiền',
+  'unserved dishes remain': 'Còn món chưa phục vụ, đối soát với phục vụ trước khi thu',
+  'bill changed; refresh before retrying': 'Hóa đơn vừa thay đổi, kiểm tra lại số tiền rồi thu lại',
+  'insufficient cash tendered': 'Số tiền khách đưa chưa đủ',
+  'payment exceeds outstanding amount': 'Số tiền thu lớn hơn số còn phải thu',
+  'bill is not open for payment': 'Hóa đơn không còn mở để thu tiền',
+  'bill is already paid': 'Hóa đơn đã thanh toán đủ',
 }
 
 /** Readable reason for a 400/409 rejection: translated when known, otherwise the server detail. */

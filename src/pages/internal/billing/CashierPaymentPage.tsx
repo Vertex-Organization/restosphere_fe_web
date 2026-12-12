@@ -129,13 +129,7 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
           </Alert>
         )}
         {effective === 'CASH' && (
-          <CashForm
-            key={`${bill.id}:${bill.version}`}
-            data={data}
-            view={view}
-            user={user}
-            onDone={setDoneId}
-          />
+          <CashForm key={bill.id} data={data} view={view} user={user} onDone={setDoneId} />
         )}
         {effective === 'PAYOS' && <PayosPanel data={data} view={view} user={user} />}
       </>
@@ -613,62 +607,64 @@ function CashForm({
     )
 
   return (
-    <form
-      className="c-tender c-tender--cash"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault()
-        ask()
-      }}
-    >
-      <MoneyInput
-        label="Khách đưa"
-        value={tendered}
-        onChange={(value) => edit(value || null)}
-        large
-        autoFocus
-        inputRef={tenderInput}
-        placeholder="Nhập số tiền khách đưa"
-      />
-      <div className="c-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
-        {cashSuggestions(remaining).map((value) => (
-          <button
-            key={value}
-            type="button"
-            className="c-quick-btn"
-            aria-pressed={tendered === value}
-            onClick={() => edit(value)}
-          >
-            {value === remaining ? 'Đủ tiền' : formatAmount(value)}
-          </button>
-        ))}
-      </div>
-      <p className={full ? 'c-cash-note c-cash-note--change' : 'c-cash-note'} aria-live="polite">
-        {!!entered &&
-          (full
-            ? `Trả lại khách ${formatVnd(change)}`
-            : `Còn thiếu ${formatVnd(remaining - entered)}`)}
-      </p>
-      {error && (
-        <Alert tone="danger" icon="alert">
-          {error}
-        </Alert>
-      )}
-      <button
-        type="submit"
-        className="k-btn k-btn--primary c-confirm"
-        disabled={busy || !entered}
-        aria-busy={busy}
+    <>
+      <form
+        className="c-tender c-tender--cash"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          ask()
+        }}
       >
-        {busy ? (
-          'Đang ghi nhận…'
-        ) : (
-          <>
-            {full || !entered ? 'Xác nhận thu' : 'Thu'} {formatVnd(entered ? collect : remaining)}
-            <Icon name="check" />
-          </>
+        <MoneyInput
+          label="Khách đưa"
+          value={tendered}
+          onChange={(value) => edit(value || null)}
+          large
+          autoFocus
+          inputRef={tenderInput}
+          placeholder="Nhập số tiền khách đưa"
+        />
+        <div className="c-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
+          {cashSuggestions(remaining).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="c-quick-btn"
+              aria-pressed={tendered === value}
+              onClick={() => edit(value)}
+            >
+              {value === remaining ? 'Đủ tiền' : formatAmount(value)}
+            </button>
+          ))}
+        </div>
+        <p className={full ? 'c-cash-note c-cash-note--change' : 'c-cash-note'} aria-live="polite">
+          {!!entered &&
+            (full
+              ? `Trả lại khách ${formatVnd(change)}`
+              : `Còn thiếu ${formatVnd(remaining - entered)}`)}
+        </p>
+        {error && (
+          <Alert tone="danger" icon="alert">
+            {error}
+          </Alert>
         )}
-      </button>
+        <button
+          type="submit"
+          className="k-btn k-btn--primary c-confirm"
+          disabled={busy || !entered}
+          aria-busy={busy}
+        >
+          {busy ? (
+            'Đang ghi nhận…'
+          ) : (
+            <>
+              {full || !entered ? 'Xác nhận thu' : 'Thu'} {formatVnd(entered ? collect : remaining)}
+              <Icon name="check" />
+            </>
+          )}
+        </button>
+      </form>
       {confirming && (
         <MoneyConfirmDialog
           title="Xác nhận thu tiền mặt"
@@ -703,7 +699,7 @@ function CashForm({
           </dl>
         </MoneyConfirmDialog>
       )}
-    </form>
+    </>
   )
 }
 

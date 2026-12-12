@@ -126,7 +126,7 @@ export function CashierDataProvider({
       } catch (error) {
         const network =
           error instanceof ApiError
-            ? error.status === 0 || error.status >= 500
+            ? error.status === 0
             : error instanceof CashierError && error.code === 'NETWORK'
         const text = messageOf(error)
         setFeedback({ id: ++feedbackId.current, tone: 'error', text, network })
