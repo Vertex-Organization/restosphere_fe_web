@@ -19,6 +19,7 @@ export function RestaurantFloorPlan({ groups, canEdit, renderTable }: Restaurant
   const { data } = useManagerData()
   const [zoomed, setZoomed] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [session, setSession] = useState(0)
   const [ratio, setRatio] = useState(1657 / 949)
   const viewportId = useId()
   const viewport = useRef<HTMLDivElement>(null)
@@ -32,10 +33,12 @@ export function RestaurantFloorPlan({ groups, canEdit, renderTable }: Restaurant
   if (editing && canEdit)
     return (
       <FloorPlanEditor
+        key={session}
         areas={areas}
         tables={tables}
         imageUrl={imageUrl}
         onExit={() => setEditing(false)}
+        onSaved={() => setSession((n) => n + 1)}
       />
     )
 

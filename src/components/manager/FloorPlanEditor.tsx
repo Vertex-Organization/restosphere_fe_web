@@ -71,25 +71,34 @@ const editable = (target: EventTarget | null) =>
 const message = (reason: unknown, fallback: string) =>
   reason instanceof ApiError && reason.status === 0
     ? 'Không kết nối được máy chủ.'
-    : reason instanceof Error
-      ? reason.message
-      : fallback
+    : reason instanceof ApiError && reason.detail
+      ? reason.detail
+      : reason instanceof Error
+        ? reason.message
+        : fallback
 
 interface FloorPlanEditorProps {
   areas: Area[]
   tables: RestaurantTable[]
   imageUrl: string
   onExit: () => void
+  onSaved: () => void
 }
 
 /**
  * Free-form floor plan editor. Every gesture edits a local draft with undo/redo; nothing reaches
  * the server until "Lưu mặt bằng", which sends one all-or-nothing request.
  */
-export function FloorPlanEditor({ areas, tables, imageUrl, onExit }: FloorPlanEditorProps) {
+export function FloorPlanEditor({
+  areas,
+  tables,
+  imageUrl,
+  onExit,
+  onSaved,
+}: FloorPlanEditorProps) {
   const { execute } = useManagerData()
   const fresh = useMemo(() => draftFrom(areas, tables), [areas, tables])
-  const [base, setBase] = useState(fresh)
+  const [base] = useState(fresh)
   const [history, setHistory] = useState<History>(() => historyOf(fresh))
   const [live, setLiveState] = useState<FloorDraft | null>(null)
   const liveRef = useRef<FloorDraft | null>(null)
@@ -181,8 +190,6 @@ export function FloorPlanEditor({ areas, tables, imageUrl, onExit }: FloorPlanEd
     const result = duplicateTables(present, selected)
     apply(result.draft)
     select(result.keys)
-    if (result.keys.length < selected.size)
-      setError('Một số bàn không nhân bản được vì khu đã đủ bàn (tối đa 6 bàn, khu lớn 12 bàn).')
   }
   const nudge = (dx: number, dy: number) => apply(moveTables(present, selected, dx, dy, 0))
 
@@ -408,10 +415,8 @@ export function FloorPlanEditor({ areas, tables, imageUrl, onExit }: FloorPlanEd
     setError('')
     try {
       await execute({ type: 'floorPlan.save', plan: payload })
-      // The provider reloads; start the next session from what was just saved.
-      setBase(present)
-      setHistory(historyOf(present))
-      say('Đã lưu mặt bằng.')
+      // The provider reloaded; remount so the draft restarts from server data (new ids, no stale deletes).
+      onSaved()
     } catch (reason) {
       setError(message(reason, 'Không lưu được mặt bằng.'))
     } finally {
@@ -898,8 +903,8 @@ export function FloorPlanEditor({ areas, tables, imageUrl, onExit }: FloorPlanEd
                 />
               </label>
               <p className="m-fp-note">
-                {areaTables}/{area.capacity} bàn. Kéo nhãn để di chuyển cả khu và bàn bên trong, kéo
-                góc dưới phải để đổi kích thước.
+                {areaTables} bàn. Kéo nhãn để di chuyển cả khu và bàn bên trong, kéo góc dưới phải
+                để đổi kích thước.
               </p>
               <button
                 type="button"
