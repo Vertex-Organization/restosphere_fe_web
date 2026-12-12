@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Dish } from '../../../../api/menu/types'
-import type { Language } from '../siteData'
+import { asset, cateringHref, type Language } from '../siteData'
 import { MenuIcon } from './MenuIcons'
 import { ALLERGEN_LABEL, COPY, formatPrice, TAG_LABEL } from './menuCopy'
 
@@ -8,20 +8,27 @@ type DishDialogProps = {
   dish: Dish | null
   dishes: Dish[]
   isDrink: (dish: Dish) => boolean
+  /** Category name shown above the dish name. */
+  categoryOf?: (dish: Dish) => string | undefined
   language: Language
   onSelect: (id: string) => void
   onClose: () => void
 }
 
+/** No photo (or a broken link): the restaurant logo, greyed out, as on the cards. */
+const PLACEHOLDER_LOGO = asset('images/logo.png')
+
 /**
- * Dish details in a native modal dialog: a bottom sheet on phones, a centred
- * panel on wider screens. `data-lenis-prevent` lets the panel scroll natively
+ * Dish details in a native modal dialog, styled like the signature-table
+ * dialog on the home page: a bottom sheet on phones, a two-column panel
+ * (photo | details) on wider screens. `data-lenis-prevent` lets the panel scroll natively
  * instead of Lenis scrolling the page behind it.
  */
 export function DishDialog({
   dish,
   dishes,
   isDrink,
+  categoryOf,
   language,
   onSelect,
   onClose,
@@ -29,6 +36,8 @@ export function DishDialog({
   const dialog = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const t = COPY[language]
+  const [brokenId, setBrokenId] = useState<string | null>(null)
+  const category = dish ? categoryOf?.(dish) : undefined
 
   useEffect(() => {
     const element = dialog.current
@@ -69,19 +78,22 @@ export function DishDialog({
             <MenuIcon name="close" size={20} />
           </button>
 
-          {dish.imageUrl ? (
-            <img
-              className={`menu-dialog-image${isDrink(dish) ? ' menu-dialog-image--drink' : ''}`}
-              src={dish.imageUrl}
-              alt=""
-              width="800"
-              height="600"
-            />
-          ) : (
-            <span className="menu-dialog-image menu-dialog-image--empty">
-              <MenuIcon name={isDrink(dish) ? 'cup' : 'dish'} size={48} />
-            </span>
-          )}
+          <div className={`menu-dialog-media${isDrink(dish) ? ' menu-dialog-media--drink' : ''}`}>
+            {dish.imageUrl && brokenId !== dish.id ? (
+              <img
+                className="menu-dialog-image"
+                src={dish.imageUrl}
+                alt=""
+                width="800"
+                height="600"
+                onError={() => setBrokenId(dish.id)}
+              />
+            ) : (
+              <span className="menu-dialog-image menu-dialog-image--empty" aria-hidden="true">
+                <img src={PLACEHOLDER_LOGO} alt="" />
+              </span>
+            )}
+          </div>
 
           <div className="menu-dialog-content">
             {dish.tags.length > 0 && (
@@ -94,16 +106,8 @@ export function DishDialog({
               </p>
             )}
             <div className="menu-dialog-head">
+              {category && <span className="menu-dialog-eyebrow">{category}</span>}
               <h2 id="menu-dialog-title">{dish.name[language]}</h2>
-              <p className="menu-dialog-price">
-                <span>{formatPrice(dish, language)}</span>
-                {dish.serves && (
-                  <span className="menu-card-serves">
-                    <MenuIcon name="people" size={16} />
-                    {t.serves(...dish.serves)}
-                  </span>
-                )}
-              </p>
             </div>
 
             {dish.status === 'SOLD_OUT' && (
@@ -166,7 +170,7 @@ export function DishDialog({
                           <img src={p.imageUrl} alt="" width="56" height="56" loading="lazy" />
                         ) : (
                           <span className="menu-pairs-icon">
-                            <MenuIcon name={isDrink(p) ? 'cup' : 'dish'} />
+                            <img src={PLACEHOLDER_LOGO} alt="" />
                           </span>
                         )}
                         <span>
@@ -183,6 +187,24 @@ export function DishDialog({
             )}
 
             <p className="menu-dialog-note">{t.allergyNote}</p>
+          </div>
+
+          <div className="menu-dialog-foot">
+            <dl>
+              <div>
+                <dt>{t.priceLabel}</dt>
+                <dd className="menu-dialog-price">{formatPrice(dish, language)}</dd>
+              </div>
+              {dish.serves && (
+                <div>
+                  <dt>{t.servesLabel}</dt>
+                  <dd>{t.serves(...dish.serves)}</dd>
+                </div>
+              )}
+            </dl>
+            <a className="menu-dialog-book" href={cateringHref(language, 'booking')}>
+              {t.book}
+            </a>
           </div>
         </div>
       )}

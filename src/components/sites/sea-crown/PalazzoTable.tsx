@@ -1,29 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { PalazzoDishDialog } from './PalazzoDishDialog'
+import { formatCoursePrice, palazzoContent } from './palazzoCourses'
 import { asset, type Language } from './siteData'
 import {
   getActiveCourse,
   getPalazzoTableMetrics,
+  getPlateOpacity,
+  getPlateSpacing,
   normalizeAngle,
   PALAZZO_COURSE_COUNT,
   PALAZZO_STEP,
 } from './palazzoTableMath'
-
-type Course = {
-  image: string
-  alt: string
-  title: string
-  note: string
-}
-
-type Copy = {
-  ariaLabel: string
-  courseLabel: string
-  menuButton: string
-  hintLabel: string
-  previousLabel: string
-  nextLabel: string
-  goToLabel: string
-}
 
 type MotionState = {
   mode: 'idle' | 'drag' | 'coast' | 'spring'
@@ -42,131 +29,6 @@ type MotionState = {
 
 const imageRoot = 'palazzo/images'
 
-const localizedContent: Record<Language, { copy: Copy; courses: Course[] }> = {
-  vi: {
-    copy: {
-      ariaLabel: 'Bàn xoay các món đặc sản',
-      courseLabel: 'Món',
-      menuButton: 'Xem thực đơn',
-      hintLabel: 'Kéo bàn để xoay món',
-      previousLabel: 'Món trước',
-      nextLabel: 'Món tiếp theo',
-      goToLabel: 'Chuyển đến món',
-    },
-    courses: [
-      {
-        image: 'lobster-bisque.png',
-        alt: 'Tôm hùm áp bơ với xốt bisque và trứng cá hồi',
-        title: 'Tôm hùm áp bơ, *bisque,* trứng cá hồi',
-        note: 'Thịt tôm hùm áp bơ, bisque cô đặc, trứng cá hồi và thì là non.',
-      },
-      {
-        image: 'langoustine-crudo.png',
-        alt: 'Tôm langoustine crudo với cam đỏ và trứng cá',
-        title: 'Langoustine crudo, *cam đỏ,* trứng cá',
-        note: 'Langoustine tươi, cam đỏ, chanh ngón tay, dầu thảo mộc và trứng cá vàng.',
-      },
-      {
-        image: 'king-crab-caviar.png',
-        alt: 'Cua hoàng đế với bơ, dưa leo và trứng cá tầm',
-        title: 'Cua hoàng đế, *bơ,* trứng cá tầm',
-        note: 'Thịt cua hoàng đế, kem bơ, dưa leo mỏng, yuzu và trứng cá tầm Oscietra.',
-      },
-      {
-        image: 'seared-scallops.png',
-        alt: 'Sò điệp áp chảo với bơ nâu và hạt phỉ',
-        title: 'Sò điệp áp chảo, *bơ nâu,* hạt phỉ',
-        note: 'Sò điệp áp chảo, kem súp lơ mịn, bơ nâu, hạt phỉ và xốt nấm truffle.',
-      },
-      {
-        image: 'lobster-ravioli.png',
-        alt: 'Ravioli tôm hùm với xốt bơ hải sản và bottarga',
-        title: 'Ravioli tôm hùm, *bơ hải sản,* bottarga',
-        note: 'Ravioli nghệ tây gói tay, thịt tôm hùm, bơ hải sản, xô thơm và bottarga.',
-      },
-      {
-        image: 'miso-black-cod.png',
-        alt: 'Cá tuyết đen với miso và nước dùng dashi',
-        title: 'Cá tuyết đen, *miso,* dashi',
-        note: 'Cá tuyết đen phủ miso, dashi kombu, tỏi tây nướng, nấm shimeji và vỏ yuzu.',
-      },
-      {
-        image: 'chargrilled-octopus.png',
-        alt: 'Bạch tuộc nướng than với ớt đỏ và khoai tây',
-        title: 'Bạch tuộc nướng than, *ớt đỏ,* tỏi đen',
-        note: 'Xúc tu bạch tuộc nướng than, kem ớt đỏ hun khói, khoai tây confit và tỏi đen.',
-      },
-      {
-        image: 'oysters-caviar.png',
-        alt: 'Hàu tươi với trứng cá tầm và xốt champagne',
-        title: 'Hàu tươi, *trứng cá tầm,* champagne',
-        note: 'Ba hàu lạnh, trứng cá tầm Oscietra, xốt champagne, dưa leo và chanh vàng.',
-      },
-    ],
-  },
-  en: {
-    copy: {
-      ariaLabel: 'Rotating table of signature dishes',
-      courseLabel: 'Course',
-      menuButton: 'View the menu',
-      hintLabel: 'Drag the table to turn it',
-      previousLabel: 'Previous course',
-      nextLabel: 'Next course',
-      goToLabel: 'Go to course',
-    },
-    courses: [
-      {
-        image: 'lobster-bisque.png',
-        alt: 'Butter-poached lobster with bisque and salmon roe',
-        title: 'Butter-poached lobster, *bisque,* salmon roe',
-        note: 'Butter-poached lobster, reduced shellfish bisque, salmon roe and young fennel.',
-      },
-      {
-        image: 'langoustine-crudo.png',
-        alt: 'Langoustine crudo with blood orange and caviar',
-        title: 'Langoustine crudo, *blood orange,* caviar',
-        note: 'Pristine langoustine, blood orange, finger lime, herb oil and golden caviar.',
-      },
-      {
-        image: 'king-crab-caviar.png',
-        alt: 'King crab with avocado, cucumber and Oscietra caviar',
-        title: 'King crab, *avocado,* Oscietra caviar',
-        note: 'King crab, avocado mousse, ribboned cucumber, yuzu and Oscietra caviar.',
-      },
-      {
-        image: 'seared-scallops.png',
-        alt: 'Seared scallops with brown butter and hazelnut',
-        title: 'Seared scallops, *brown butter,* hazelnut',
-        note: 'Diver scallops, cauliflower purée, brown butter, toasted hazelnut and truffle jus.',
-      },
-      {
-        image: 'lobster-ravioli.png',
-        alt: 'Lobster ravioli with shellfish butter and bottarga',
-        title: 'Lobster ravioli, *shellfish butter,* bottarga',
-        note: 'Handmade saffron ravioli, lobster, shellfish beurre blanc, sage and bottarga.',
-      },
-      {
-        image: 'miso-black-cod.png',
-        alt: 'Black cod with miso and dashi',
-        title: 'Black cod, *miso,* dashi',
-        note: 'Miso-glazed black cod, kombu dashi, charred leek, shimeji and fresh yuzu.',
-      },
-      {
-        image: 'chargrilled-octopus.png',
-        alt: 'Chargrilled octopus with red pepper and black garlic',
-        title: 'Chargrilled octopus, *red pepper,* black garlic',
-        note: 'Charred octopus, smoked red-pepper purée, confit potato and black garlic glaze.',
-      },
-      {
-        image: 'oysters-caviar.png',
-        alt: 'Fresh oysters with Oscietra caviar and champagne mignonette',
-        title: 'Fresh oysters, *Oscietra caviar,* champagne',
-        note: 'Three chilled oysters, Oscietra caviar, champagne mignonette, cucumber and lemon.',
-      },
-    ],
-  },
-}
-
 function CourseTitle({ title }: { title: string }) {
   return title
     .split('*')
@@ -179,22 +41,40 @@ function CourseTitle({ title }: { title: string }) {
     )
 }
 
+function Arrow({ right = false }: { right?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <polyline points={right ? '9 18 15 12 9 6' : '15 18 9 12 15 6'} />
+    </svg>
+  )
+}
+
+/**
+ * Signature dishes served on a half-visible walnut table that hangs from the
+ * top of the hero. One plate is served at a time: turning the table (drag,
+ * swipe, arrow keys, the dish strip) brings the next plate to the front while
+ * the previous one fades out. Tapping the served plate opens its details.
+ */
 export function PalazzoTable({ language }: { language: Language }) {
-  const { copy, courses } = localizedContent[language]
+  const { copy, courses } = palazzoContent[language]
   const sectionRef = useRef<HTMLElement>(null)
   const tableRef = useRef<HTMLDivElement>(null)
   const plateRefs = useRef<Array<HTMLDivElement | null>>([])
-  const angleRef = useRef(-3 * PALAZZO_STEP)
-  const activeRef = useRef(3)
+  const angleRef = useRef(0)
+  const activeRef = useRef(0)
   const visibleRef = useRef(false)
+  const openRef = useRef(false)
   const reducedMotionRef = useRef(false)
-  const [active, setActive] = useState(3)
+  const [active, setActive] = useState(0)
+  const [openIndex, setOpenIndex] = useState<number | null>(null)
   const [entered, setEntered] = useState(false)
   const [metrics, setMetrics] = useState(() => getPalazzoTableMetrics(1440, 900))
+  const metricsRef = useRef(metrics)
+  const spacingRef = useRef(getPlateSpacing(metrics))
   const motion = useRef<MotionState>({
     mode: 'idle',
     velocity: 0,
-    target: -3 * PALAZZO_STEP,
+    target: 0,
     lastPointerAngle: 0,
     lastMove: 0,
     downX: 0,
@@ -209,13 +89,21 @@ export function PalazzoTable({ language }: { language: Language }) {
   const applyAngle = useCallback(
     (angle: number) => {
       angleRef.current = angle
-      tableRef.current?.style.setProperty('--table-angle', `${angle}deg`)
+      // `angle` counts PALAZZO_STEP per course; on screen neighbouring plates
+      // sit `spacing` degrees apart, so the wood turns at the same rate.
+      const spacing = spacingRef.current
+      const count = courses.length
+      tableRef.current?.style.setProperty('--table-angle', `${(angle / PALAZZO_STEP) * spacing}deg`)
 
       plateRefs.current.forEach((plate, index) => {
         if (!plate) return
-        const distance = Math.abs(normalizeAngle(index * PALAZZO_STEP + angle))
-        const scale = 1 + 0.26 * Math.max(0, 1 - distance / PALAZZO_STEP)
-        plate.style.setProperty('--plate-scale', String(scale))
+        let steps = (((index + angle / PALAZZO_STEP) % count) + count) % count
+        if (steps >= count / 2) steps -= count
+        const offset = steps * spacing
+        const opacity = getPlateOpacity(offset, metricsRef.current)
+        plate.parentElement?.style.setProperty('--plate-offset', `${offset}deg`)
+        plate.style.setProperty('--plate-opacity', String(opacity))
+        plate.style.visibility = opacity > 0 ? '' : 'hidden'
       })
 
       const next = getActiveCourse(angle, courses.length)
@@ -304,20 +192,49 @@ export function PalazzoTable({ language }: { language: Language }) {
     [courses.length, goToOffset],
   )
 
+  const servedPlateRect = useCallback(() => {
+    const plate = plateRefs.current[activeRef.current]
+    return plate?.querySelector('img')?.getBoundingClientRect() ?? null
+  }, [])
+
+  const openCourse = useCallback(() => {
+    if (openRef.current) return
+    const state = motion.current
+    cancelAnimationFrame(state.frame)
+    state.frame = 0
+    state.mode = 'idle'
+    state.velocity = 0
+    // Settle on the served plate so the dialog grows out of a still plate.
+    applyAngle(Math.round(angleRef.current / PALAZZO_STEP) * PALAZZO_STEP)
+    openRef.current = true
+    setOpenIndex(activeRef.current)
+  }, [applyAngle])
+
+  const closedCourse = useCallback(() => {
+    openRef.current = false
+    motion.current.lastInput = performance.now()
+    setOpenIndex(null)
+    sectionRef.current?.focus({ preventScroll: true })
+  }, [])
+
   useLayoutEffect(() => {
     const section = sectionRef.current
     if (!section) return
 
     const update = () => {
       const rect = section.getBoundingClientRect()
-      setMetrics(getPalazzoTableMetrics(rect.width, rect.height))
+      const next = getPalazzoTableMetrics(rect.width, rect.height)
+      metricsRef.current = next
+      spacingRef.current = getPlateSpacing(next)
+      setMetrics(next)
+      applyAngle(angleRef.current)
     }
     update()
 
     const resize = new ResizeObserver(update)
     resize.observe(section)
     return () => resize.disconnect()
-  }, [])
+  }, [applyAngle])
 
   useEffect(() => {
     const now = performance.now()
@@ -346,6 +263,7 @@ export function PalazzoTable({ language }: { language: Language }) {
       const now = performance.now()
       if (
         visibleRef.current &&
+        !openRef.current &&
         state.mode === 'idle' &&
         now - state.lastInput >= 7000 &&
         now - state.lastAuto >= 4800
@@ -375,7 +293,17 @@ export function PalazzoTable({ language }: { language: Language }) {
     )
   }
 
+  const hitsServedPlate = (clientX: number, clientY: number) => {
+    const rect = servedPlateRect()
+    if (!rect) return false
+    const radius = rect.width / 2
+    return (
+      Math.hypot(clientX - (rect.left + radius), clientY - (rect.top + rect.height / 2)) <= radius
+    )
+  }
+
   const activeCourse = courses[active] ?? courses[0]
+  const openCourseData = openIndex === null ? null : courses[openIndex]
 
   return (
     <section
@@ -387,6 +315,12 @@ export function PalazzoTable({ language }: { language: Language }) {
       aria-roledescription="carousel"
       aria-label={copy.ariaLabel}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          openCourse()
+          return
+        }
         if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
         event.preventDefault()
         const now = performance.now()
@@ -402,6 +336,8 @@ export function PalazzoTable({ language }: { language: Language }) {
           '--palazzo-center-x': `${metrics.centerX}px`,
           '--palazzo-center-y': `${metrics.centerY}px`,
           '--palazzo-front': `${metrics.frontAngle}deg`,
+          '--palazzo-copy-top': `${metrics.copyTop}px`,
+          '--palazzo-table-bottom': `${metrics.centerY + metrics.stageSize / 2}px`,
         } as React.CSSProperties
       }
     >
@@ -444,8 +380,10 @@ export function PalazzoTable({ language }: { language: Language }) {
             if (Math.hypot(event.clientX - state.downX, event.clientY - state.downY) > 6) {
               state.moved = true
             }
-            applyAngle(angleRef.current + angleDelta)
-            state.velocity = state.velocity * 0.6 + (angleDelta / seconds) * 0.4
+            // Keep the wood under the finger: screen degrees -> course angle.
+            const courseDelta = (angleDelta * PALAZZO_STEP) / spacingRef.current
+            applyAngle(angleRef.current + courseDelta)
+            state.velocity = state.velocity * 0.6 + (courseDelta / seconds) * 0.4
             state.lastInput = now
           }}
           onPointerUp={(event) => {
@@ -459,7 +397,8 @@ export function PalazzoTable({ language }: { language: Language }) {
             state.lastInput = performance.now()
             if (!state.moved) {
               state.mode = 'idle'
-              goToOffset(1)
+              if (hitsServedPlate(event.clientX, event.clientY)) openCourse()
+              else goToOffset(1)
               return
             }
             if (reducedMotionRef.current) {
@@ -498,24 +437,27 @@ export function PalazzoTable({ language }: { language: Language }) {
             draggable="false"
           />
           <div className="sb-palazzo-table-sheen" aria-hidden="true" />
+        </div>
+        <div className="sb-palazzo-plates">
           {courses.map((course, index) => (
             <div
               className="sb-palazzo-plate-orbit"
               key={course.image}
-              style={{ '--plate-index': index } as React.CSSProperties}
+              style={
+                { '--plate-offset': index === active ? '0deg' : '180deg' } as React.CSSProperties
+              }
             >
               <div
                 ref={(node) => {
                   plateRefs.current[index] = node
                 }}
-                className="sb-palazzo-plate"
-                style={{ '--plate-scale': index === active ? 1.26 : 1 } as React.CSSProperties}
+                className={`sb-palazzo-plate${openIndex === index ? ' is-lifted' : ''}`}
+                style={{ '--plate-opacity': index === active ? 1 : 0 } as React.CSSProperties}
               >
                 <img
                   src={asset(`${imageRoot}/${course.image}`)}
-                  alt={course.alt}
+                  alt={index === active ? course.alt : ''}
                   draggable="false"
-                  loading="lazy"
                 />
               </div>
             </div>
@@ -523,36 +465,13 @@ export function PalazzoTable({ language }: { language: Language }) {
         </div>
       </div>
 
-      <div className="sb-palazzo-copy" aria-live="polite">
-        <div className="sb-palazzo-progress">
-          <span>
-            {copy.courseLabel} {active + 1} / {PALAZZO_COURSE_COUNT}
-          </span>
-          <div
-            className="sb-palazzo-progress-steps"
-            aria-label={`${active + 1} / ${courses.length}`}
-          >
-            {courses.map((course, index) => (
-              <button
-                type="button"
-                key={course.image}
-                className={index === active ? 'is-active' : ''}
-                aria-current={index === active ? 'true' : undefined}
-                aria-label={`${copy.goToLabel} ${index + 1}`}
-                onClick={() => goToCourse(index)}
-              />
-            ))}
-          </div>
-        </div>
-        <h2 key={`title-${active}`}>
-          <CourseTitle title={activeCourse.title} />
-        </h2>
-        <p key={`note-${active}`}>{activeCourse.note}</p>
-        <div className="sb-palazzo-actions">
-          <a className="sb-palazzo-menu-button" href={`/${language}/menu`}>
-            {copy.menuButton}
-          </a>
-        </div>
+      <div className="sb-palazzo-slogan" aria-hidden="true">
+        <p>
+          {copy.slogan[0]}
+          <br />
+          {copy.slogan[1]}
+        </p>
+        <span>{copy.sloganNote}</span>
       </div>
 
       <div className="sb-palazzo-hint" aria-hidden="true">
@@ -563,14 +482,91 @@ export function PalazzoTable({ language }: { language: Language }) {
         {copy.hintLabel}
       </div>
 
-      <div className="sb-palazzo-sr-controls">
-        <button type="button" onClick={() => goToOffset(-1)}>
-          {copy.previousLabel}
-        </button>
-        <button type="button" onClick={() => goToOffset(1)}>
-          {copy.nextLabel}
-        </button>
+      <div className="sb-palazzo-dock">
+        <div className="sb-palazzo-copy" aria-live="polite">
+          <span className="sb-palazzo-eyebrow" key={`eyebrow-${active}`}>
+            <span>{activeCourse.category}</span>
+            <span
+              className="sb-palazzo-count"
+              aria-label={`${copy.courseLabel} ${active + 1} / ${PALAZZO_COURSE_COUNT}`}
+            >
+              {String(active + 1).padStart(2, '0')}
+              <small> / {String(PALAZZO_COURSE_COUNT).padStart(2, '0')}</small>
+            </span>
+          </span>
+          <h2 key={`title-${active}`}>
+            <CourseTitle title={activeCourse.title} />
+          </h2>
+          <p key={`note-${active}`}>{activeCourse.note}</p>
+          <div className="sb-palazzo-info">
+            <dl className="sb-palazzo-meta" key={`meta-${active}`}>
+              <div>
+                <dt>{copy.priceLabel}</dt>
+                <dd className="is-price">{formatCoursePrice(activeCourse.price, language)}</dd>
+              </div>
+              <div>
+                <dt>{copy.prepTimeLabel}</dt>
+                <dd>{activeCourse.prepTime}</dd>
+              </div>
+              <div>
+                <dt>{copy.servesLabel}</dt>
+                <dd>{activeCourse.serves}</dd>
+              </div>
+            </dl>
+            <div className="sb-palazzo-actions">
+              <button type="button" className="sb-palazzo-details-button" onClick={openCourse}>
+                {copy.detailsButton}
+              </button>
+              <a className="sb-palazzo-menu-button" href={`/${language}/menu`}>
+                {copy.menuButton}
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <nav className="sb-palazzo-strip" aria-label={copy.ariaLabel}>
+          <button
+            type="button"
+            className="sb-palazzo-strip-arrow"
+            onClick={() => goToOffset(-1)}
+            aria-label={copy.previousLabel}
+          >
+            <Arrow />
+          </button>
+          <ul>
+            {courses.map((course, index) => (
+              <li key={course.image}>
+                <button
+                  type="button"
+                  className={index === active ? 'is-active' : ''}
+                  aria-current={index === active ? 'true' : undefined}
+                  aria-label={`${copy.goToLabel} ${index + 1}: ${course.title.replaceAll('*', '')}`}
+                  onClick={() => goToCourse(index)}
+                >
+                  <img src={asset(`${imageRoot}/${course.image}`)} alt="" loading="lazy" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="sb-palazzo-strip-arrow"
+            onClick={() => goToOffset(1)}
+            aria-label={copy.nextLabel}
+          >
+            <Arrow right />
+          </button>
+        </nav>
       </div>
+
+      <PalazzoDishDialog
+        course={openCourseData}
+        copy={copy}
+        language={language}
+        imageRoot={imageRoot}
+        origin={servedPlateRect}
+        onClosed={closedCourse}
+      />
     </section>
   )
 }

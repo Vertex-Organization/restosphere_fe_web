@@ -3,6 +3,9 @@ import test from 'node:test'
 import {
   getActiveCourse,
   getPalazzoTableMetrics,
+  getPlateOpacity,
+  getPlateSpacing,
+  getPlateTop,
   normalizeAngle,
   PALAZZO_STEP,
 } from '../src/components/sites/sea-crown/palazzoTableMath.ts'
@@ -20,19 +23,55 @@ test('maps each snapped table angle to the matching course', () => {
   assert.equal(getActiveCourse(-8 * PALAZZO_STEP), 0)
 })
 
-test('uses the Palazzo desktop geometry at 1440 by 900', () => {
-  const metrics = getPalazzoTableMetrics(1440, 900)
-  assert.equal(metrics.compact, false)
-  assert.equal(metrics.stageSize, 1260)
-  assert.equal(metrics.frontAngle, 180)
-  assert.ok(Math.abs(metrics.centerX - 1282.95) < 0.01)
-  assert.ok(Math.abs(metrics.centerY - 486) < 0.01)
-})
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+  [768, 1024],
+]) {
+  test(`only the served plate shows once settled, at ${width} by ${height}`, () => {
+    const m = getPalazzoTableMetrics(width, height)
+    const spacing = getPlateSpacing(m)
+    assert.equal(getPlateOpacity(0, m), 1)
+    assert.equal(getPlateOpacity(spacing, m), 0)
+    assert.equal(getPlateOpacity(-spacing, m), 0)
+  })
 
-test('moves the active plate above the table on a phone', () => {
-  const metrics = getPalazzoTableMetrics(390, 844)
-  assert.equal(metrics.compact, true)
-  assert.equal(metrics.frontAngle, 270)
-  assert.ok(Math.abs(metrics.stageSize - 764.4) < 0.01)
-  assert.ok(Math.abs(metrics.centerX - 195) < 0.01)
+  test(`a leaving plate stays solid until it nears the top edge, at ${width} by ${height}`, () => {
+    const m = getPalazzoTableMetrics(width, height)
+    const spacing = getPlateSpacing(m)
+    for (let offset = 0; offset <= spacing; offset += 1) {
+      const top = getPlateTop(offset, m)
+      const opacity = getPlateOpacity(offset, m)
+      if (top >= 0.15 * m.plateSize) assert.equal(opacity, 1, `offset ${offset}`)
+      if (top <= -0.35 * m.plateSize) assert.equal(opacity, 0, `offset ${offset}`)
+    }
+    // Halfway through a turn the leaving plate is still fully visible.
+    assert.equal(getPlateOpacity(spacing / 2, m), 1)
+  })
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [1280, 820],
+  [390, 844],
+  [768, 1024],
+]) {
+  test(`hangs the table from the top, centred, at ${width} by ${height}`, () => {
+    const m = getPalazzoTableMetrics(width, height)
+    assert.equal(m.frontAngle, 90)
+    assert.equal(m.centerX, width / 2)
+    // The table's centre is above the middle, so only its lower half shows.
+    assert.ok(m.centerY < height / 2)
+    const plateCentre = m.centerY + m.orbitRadius
+    // The served plate sits clear of an ~88px header.
+    assert.ok(plateCentre - (m.plateSize * 1.05) / 2 > 88)
+    // The dish copy starts below the plate and leaves room for the dish strip.
+    assert.ok(m.copyTop > plateCentre + m.plateSize / 2)
+    assert.ok(m.copyTop < height * 0.56)
+  })
+}
+
+test('uses the wide layout from 1000px', () => {
+  assert.equal(getPalazzoTableMetrics(999, 800).compact, true)
+  assert.equal(getPalazzoTableMetrics(1000, 800).compact, false)
 })

@@ -88,7 +88,7 @@ function Site() {
           </a>
         </main>
       )}
-      {(page === '/' || page === '/catering') && (
+      {(page === '/' || page === '/menu' || page === '/catering') && (
         <Footer key={`footer:${pathname}`} language={language} />
       )}
     </>
