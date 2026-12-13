@@ -9,20 +9,16 @@ type DuplicateBookingDialogProps = {
   detail: string
   /** Known only when the other booking was made from this tab; never fetched by phone. */
   booking?: RememberedBooking
-  sending: boolean
   language: Language
-  onBookAnyway: () => void
   onClose: () => void
 }
 
-/** Centred warning shown before a second overlapping booking on the same phone is created. */
+/** Centred notice when the phone already holds a booking in the chosen slot; a second one is refused. */
 export function DuplicateBookingDialog({
   open,
   detail,
   booking,
-  sending,
   language,
-  onBookAnyway,
   onClose,
 }: DuplicateBookingDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -80,15 +76,7 @@ export function DuplicateBookingDialog({
             >
               {t.duplicateView}
             </a>
-            <button
-              type="button"
-              className="bk-dup-secondary"
-              disabled={sending}
-              onClick={onBookAnyway}
-            >
-              {sending ? t.submitting : t.duplicateBookAnyway}
-            </button>
-            <button type="button" className="bk-link" onClick={onClose}>
+            <button type="button" className="bk-dup-secondary" onClick={onClose}>
               {t.duplicateBack}
             </button>
           </div>

@@ -312,7 +312,7 @@ export function BookingForm({
       finish(reservation)
     } catch (error) {
       const apiError = error instanceof ApiError ? error : undefined
-      if (apiError?.status === 409 && apiError.field === 'duplicate' && !request.confirmDuplicate) {
+      if (apiError?.status === 409 && apiError.field === 'duplicate') {
         setDuplicate({ request, detail: apiError.detail ?? '' })
         return
       }
@@ -843,9 +843,7 @@ export function BookingForm({
               )
             : undefined
         }
-        sending={sending}
         language={language}
-        onBookAnyway={() => duplicate && send({ ...duplicate.request, confirmDuplicate: true })}
         onClose={() => setDuplicate(null)}
       />
     </form>
