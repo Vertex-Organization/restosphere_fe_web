@@ -1,5 +1,6 @@
 import { ApiError, apiRequest } from '../client'
 import type {
+  BookingSearch,
   ChangeCodeSent,
   ChangeGrant,
   ChangeTarget,
@@ -87,6 +88,16 @@ export const reservationService = {
     request<Reservation>('reservations/change', {
       method: 'POST',
       body: JSON.stringify({ ...body, token }),
+    }),
+  search: (query: string) =>
+    request<BookingSearch>('reservations/search', {
+      method: 'POST',
+      body: JSON.stringify({ query: query.trim() }),
+    }),
+  cancelWithCode: (token: string, reason: string) =>
+    request<Reservation>('reservations/change/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ token, reason: reason.trim() }),
     }),
   cancel: (code: string, phone: string, reason: string) =>
     request<Reservation>('reservations/cancel', {

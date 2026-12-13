@@ -1,263 +1,497 @@
-import { useState, type FormEvent } from 'react'
-import { ApiError } from '../../../api/client'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { reservationService } from '../../../api/reservations/service'
-import type { PreorderLine, Reservation } from '../../../api/reservations/types'
+import type {
+  BookingSearch,
+  BookingSearchResult,
+  ChangeGrant,
+} from '../../../api/reservations/types'
+import { ChangeCodeStep } from './catering/ChangeCodeStep'
+import { forgetSearch, handOverGrant, readSearch } from './catering/changeHandoff'
+import { formatMoney } from './catering/bookingCopy'
 import { dayMonthYear } from './dates'
 import type { Language } from './siteData'
+import './CateringPage.css'
+import './catering/Booking.css'
+import './ReservationStatusPage.css'
 
-export default function ReservationStatusPage({ language }: { language: Language }) {
-  const en = language === 'en'
-  const [code, setCode] = useState(
-    () => new URLSearchParams(window.location.search).get('code') ?? '',
+const COPY = {
+  vi: {
+    title: 'Tra cứu lịch đặt bàn',
+    intro:
+      'Nhập số điện thoại để xem mọi lịch đã đặt, hoặc nhập mã đặt bàn để mở đúng lịch đó. Muốn đổi hay hủy lịch, bạn xác thực bằng mã OTP gửi về email đã đặt.',
+    label: 'Số điện thoại hoặc mã đặt bàn',
+    placeholder: '0903 111 222 hoặc RS-131226-001',
+    search: 'Tìm lịch',
+    searching: 'Đang tìm…',
+    failed: 'Chưa tra cứu được. Vui lòng thử lại.',
+    empty: 'Không tìm thấy lịch nào với thông tin này.',
+    found: (n: number) => `Tìm thấy ${n} lịch`,
+    upcoming: 'Sắp tới',
+    past: 'Đã qua',
+    guests: (n: number) => `${n} khách`,
+    dishCount: (n: number) => `${n} món`,
+    open: 'Xem chi tiết',
+    back: 'Danh sách lịch',
+    detail: 'Chi tiết lịch đặt',
+    code: 'Mã đặt bàn',
+    codeHidden: 'Mã đầy đủ có trong email xác nhận',
+    name: 'Tên khách',
+    when: 'Thời gian',
+    area: 'Khu vực',
+    dishes: 'Món đặt trước',
+    noDishes: 'Chưa đặt món trước',
+    deposit: 'Tiền cọc',
+    depositPaid: 'đã nhận',
+    depositDue: 'chưa nhận',
+    change: 'Đổi thông tin lịch đặt',
+    cancel: 'Hủy lịch',
+    pastNote: 'Lịch đã qua nên không đổi hay hủy được.',
+    reasonTitle: 'Hủy lịch đặt bàn',
+    reasonText: 'Cho nhà hàng biết lý do để phục vụ bạn tốt hơn lần sau.',
+    reasonLabel: 'Lý do hủy',
+    reasonConfirm: 'Xác nhận hủy',
+    reasonSending: 'Đang hủy…',
+    keep: 'Giữ lịch',
+    cancelled: (when: string) => `Đã hủy lịch lúc ${when}.`,
+  },
+  en: {
+    title: 'Find your booking',
+    intro:
+      'Enter your phone number to see all your bookings, or your booking code to open that one. To change or cancel, confirm with a one-time code sent to the email you booked with.',
+    label: 'Phone number or booking code',
+    placeholder: '0903 111 222 or RS-131226-001',
+    search: 'Search',
+    searching: 'Searching…',
+    failed: 'We could not search right now. Please try again.',
+    empty: 'No booking matches this search.',
+    found: (n: number) => `${n} booking${n === 1 ? '' : 's'} found`,
+    upcoming: 'Upcoming',
+    past: 'Past',
+    guests: (n: number) => `${n} guest${n === 1 ? '' : 's'}`,
+    dishCount: (n: number) => `${n} dish${n === 1 ? '' : 'es'}`,
+    open: 'View details',
+    back: 'All bookings',
+    detail: 'Booking details',
+    code: 'Booking code',
+    codeHidden: 'The full code is in your confirmation email',
+    name: 'Guest',
+    when: 'Time',
+    area: 'Area',
+    dishes: 'Pre-ordered dishes',
+    noDishes: 'No dishes pre-ordered',
+    deposit: 'Deposit',
+    depositPaid: 'received',
+    depositDue: 'not received',
+    change: 'Change my booking',
+    cancel: 'Cancel booking',
+    pastNote: 'This booking has passed and can no longer be changed or cancelled.',
+    reasonTitle: 'Cancel this booking',
+    reasonText: 'Tell us why so we can do better next time.',
+    reasonLabel: 'Reason',
+    reasonConfirm: 'Cancel booking',
+    reasonSending: 'Cancelling…',
+    keep: 'Keep booking',
+    cancelled: (when: string) => `Booking for ${when} cancelled.`,
+  },
+}
+
+const STATUS: Record<string, { vi: string; en: string; tone: string }> = {
+  PENDING: { vi: 'Chờ xác nhận', en: 'Awaiting confirmation', tone: 'wait' },
+  CONFIRMED: { vi: 'Đã xác nhận', en: 'Confirmed', tone: 'ok' },
+  ARRIVED: { vi: 'Khách đã đến', en: 'Arrived', tone: 'ok' },
+  SEATED: { vi: 'Đang phục vụ', en: 'Seated', tone: 'ok' },
+  COMPLETED: { vi: 'Hoàn tất', en: 'Completed', tone: 'done' },
+  REJECTED: { vi: 'Từ chối', en: 'Declined', tone: 'off' },
+  CANCELLED: { vi: 'Đã hủy', en: 'Cancelled', tone: 'off' },
+  NO_SHOW: { vi: 'Không đến', en: 'No-show', tone: 'off' },
+}
+
+type Purpose = 'change' | 'cancel'
+
+function weekday(date: string, language: Language) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-GB', {
+    weekday: 'long',
+  })
+}
+
+function StatusBadge({ status, language }: { status: string; language: Language }) {
+  const known = STATUS[status]
+  return (
+    <span className={`rs-status is-${known?.tone ?? 'wait'}`}>
+      {known ? known[language] : status}
+    </span>
   )
-  const [phone, setPhone] = useState('')
-  const [loading, setLoading] = useState(false)
+}
+
+/** First query: a search handed over by the duplicate notice, or an older ?code= link. */
+function firstQuery() {
+  return readSearch() || new URLSearchParams(window.location.search).get('code') || ''
+}
+
+/**
+ * Public booking search. A phone shows all its bookings (codes and personal details hidden, since
+ * anyone may type a phone); a code opens that booking. Changing or cancelling needs the emailed
+ * code; a verified change continues in the booking form.
+ */
+export default function ReservationStatusPage({ language }: { language: Language }) {
+  const t = COPY[language]
+  const [query, setQuery] = useState(firstQuery)
+  const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
-  const [errorField, setErrorField] = useState('')
-  const [result, setResult] = useState<Reservation | null | undefined>(undefined)
-
-  const fail = (e: unknown, fallback: string) => {
-    setError(e instanceof Error ? e.message : fallback)
-    setErrorField(e instanceof ApiError ? (e.field ?? '') : '')
-  }
-  const fieldError = (field: string) =>
-    errorField === field ? (
-      <p role="alert" style={{ color: '#991b1b', margin: '6px 0 0', fontWeight: 600 }}>
-        {error}
-      </p>
-    ) : null
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
-    setResult(undefined)
-    setError('')
-    setErrorField('')
-    try {
-      const res = await reservationService.lookup(code, phone)
-      setResult(res)
-    } catch (e) {
-      fail(e, 'Không thể tra cứu đặt bàn.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
+  const [found, setFound] = useState<BookingSearch | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [notice, setNotice] = useState('')
+  const [verifying, setVerifying] = useState<Purpose | null>(null)
+  const [cancelToken, setCancelToken] = useState('')
   const [reason, setReason] = useState('')
-  const handleCancel = async () => {
-    if (!result) return
-    setLoading(true)
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelError, setCancelError] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const arrivalQuery = useRef(query)
+
+  async function search(value: string, keepSelected?: string) {
+    if (!value.trim()) return
+    setSearching(true)
     setError('')
-    setErrorField('')
     try {
-      setResult(await reservationService.cancel(result.code, result.phone, reason))
-    } catch (e) {
-      fail(e, 'Không thể hủy đặt bàn.')
+      const result = await reservationService.search(value)
+      setFound(result)
+      setSelected(
+        result.byCode || result.results.length === 1
+          ? (result.results[0]?.ref ?? null)
+          : (keepSelected ?? null),
+      )
+    } catch (failure) {
+      setFound(null)
+      setError(failure instanceof Error ? failure.message : t.failed)
     } finally {
-      setLoading(false)
+      setSearching(false)
     }
   }
 
-  const statusLabel: Record<string, string> = {
-    PENDING: en ? 'Pending Confirmation' : 'Chờ xác nhận',
-    CONFIRMED: en ? 'Confirmed' : 'Đã xác nhận',
-    ARRIVED: en ? 'Arrived' : 'Khách đã đến',
-    SEATED: en ? 'Seated' : 'Đang phục vụ',
-    COMPLETED: en ? 'Completed' : 'Hoàn tất',
-    REJECTED: en ? 'Rejected' : 'Từ chối',
-    CANCELLED: en ? 'Cancelled' : 'Đã hủy',
-    NO_SHOW: en ? 'No Show' : 'Không đến',
+  // A search handed over from the booking form runs at once.
+  useEffect(() => {
+    forgetSearch()
+    const value = arrivalQuery.current
+    if (!value) return
+    let active = true
+    reservationService
+      .search(value)
+      .then((result) => {
+        if (!active) return
+        setFound(result)
+        if (result.byCode || result.results.length === 1)
+          setSelected(result.results[0]?.ref ?? null)
+      })
+      .catch((failure: unknown) => {
+        if (active) setError(failure instanceof Error ? failure.message : t.failed)
+      })
+    return () => {
+      active = false
+    }
+  }, [t.failed])
+
+  useEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    const open = verifying !== null
+    if (open && !element.open) element.showModal()
+    if (!open && element.open) element.close()
+  }, [verifying])
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    setNotice('')
+    void search(query)
   }
+
+  const results = found?.results ?? []
+  const booking = results.find((r) => r.ref === selected) ?? null
+  const upcoming = results.filter((r) => r.upcoming)
+  const past = results.filter((r) => !r.upcoming)
+
+  function closeDialog() {
+    setVerifying(null)
+    setCancelToken('')
+    setReason('')
+    setCancelError('')
+  }
+
+  function verified(grant: ChangeGrant) {
+    if (verifying === 'change') {
+      handOverGrant(grant)
+      window.location.assign(`/${language}/catering#catering-booking`)
+      return
+    }
+    setCancelToken(grant.token)
+  }
+
+  async function confirmCancel(event: FormEvent) {
+    event.preventDefault()
+    if (!booking) return
+    setCancelling(true)
+    setCancelError('')
+    try {
+      await reservationService.cancelWithCode(cancelToken, reason)
+      closeDialog()
+      setNotice(t.cancelled(`${booking.time.slice(0, 5)} ${dayMonthYear(booking.date)}`))
+      await search(query, booking.ref)
+    } catch (failure) {
+      setCancelError(failure instanceof Error ? failure.message : t.failed)
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  const card = (r: BookingSearchResult) => (
+    <li key={r.ref}>
+      <button
+        type="button"
+        className={`rs-card${r.upcoming ? '' : ' is-past'}`}
+        aria-label={`${t.open}: ${r.time.slice(0, 5)} ${dayMonthYear(r.date)}`}
+        onClick={() => {
+          setNotice('')
+          setSelected(r.ref)
+        }}
+      >
+        <span className="rs-card-date">
+          <strong>{r.time.slice(0, 5)}</strong>
+          <span>{dayMonthYear(r.date)}</span>
+          <em>{weekday(r.date, language)}</em>
+        </span>
+        <span className="rs-card-body">
+          <span className="rs-card-line">
+            <StatusBadge status={r.status} language={language} />
+            <span className="rs-card-code">{r.code}</span>
+          </span>
+          <span className="rs-card-meta">
+            {[t.guests(r.guests), r.areaName, r.items.length > 0 ? t.dishCount(r.items.length) : '']
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </span>
+        <span className="rs-card-go" aria-hidden="true">
+          ›
+        </span>
+      </button>
+    </li>
+  )
 
   return (
-    <main id="main-content" className="sb-legal-page" lang={language}>
-      <div className="sb-legal-content" style={{ maxWidth: '640px', margin: '0 auto' }}>
-        <h1>{en ? 'Look Up Reservation' : 'Tra cứu trạng thái đặt bàn'}</h1>
-        <p className="sb-legal-intro">
-          {en
-            ? 'Enter your reservation code (e.g. RS-251126-007) and phone number to check your status.'
-            : 'Nhập mã đặt bàn (ví dụ: RS-251126-007) và số điện thoại đã đăng ký để kiểm tra tình trạng.'}
-        </p>
+    <main id="main-content" className="sb-legal-page rs-page" lang={language}>
+      <div className="rs-content">
+        <h1>{t.title}</h1>
+        <p className="rs-intro">{t.intro}</p>
 
-        <form
-          noValidate
-          onSubmit={handleSubmit}
-          style={{ display: 'flex', flexDirection: 'column', gap: '16px', margin: '24px 0' }}
-        >
-          <div>
-            <label
-              htmlFor="rs-code"
-              style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}
-            >
-              {en ? 'Reservation Code' : 'Mã đặt bàn'} *
-            </label>
-            <input
-              id="rs-code"
-              type="text"
-              placeholder="RS..."
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: '6px',
-                border: '1px solid #ccc',
-              }}
-            />
-            {fieldError('code')}
+        <form className="rs-search" noValidate onSubmit={submit}>
+          <div className="sb-catering-field">
+            <label htmlFor="rs-query">{t.label}</label>
+            <div className="rs-search-row">
+              <input
+                id="rs-query"
+                type="search"
+                placeholder={t.placeholder}
+                value={query}
+                aria-invalid={!!error}
+                aria-describedby={error ? 'rs-error' : undefined}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <button
+                type="submit"
+                className="sb-catering-submit"
+                disabled={searching || !query.trim()}
+              >
+                {searching ? t.searching : t.search}
+              </button>
+            </div>
           </div>
-          <div>
-            <label
-              htmlFor="rs-phone"
-              style={{ display: 'block', fontWeight: 600, marginBottom: '6px' }}
-            >
-              {en ? 'Phone Number' : 'Số điện thoại'} *
-            </label>
-            <input
-              id="rs-phone"
-              type="tel"
-              placeholder="09..."
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: '6px',
-                border: '1px solid #ccc',
-              }}
-            />
-            {fieldError('phone')}
-          </div>
-          <button
-            type="submit"
-            className="sb-catering-submit"
-            disabled={loading}
-            style={{ marginTop: '8px', cursor: loading ? 'not-allowed' : 'pointer' }}
-          >
-            {loading ? (en ? 'Searching...' : 'Đang tra cứu...') : en ? 'Check Status' : 'Tra cứu'}
-          </button>
+          {error && (
+            <p id="rs-error" className="rs-error" role="alert">
+              {error}
+            </p>
+          )}
         </form>
 
-        {error && !['code', 'phone', 'reason'].includes(errorField) && <p role="alert">{error}</p>}
-        {result === null && (
-          <div
-            role="status"
-            style={{
-              padding: '14px',
-              background: '#fee2e2',
-              borderRadius: '8px',
-              color: '#991b1b',
-              marginTop: '16px',
-            }}
-          >
-            {en
-              ? 'No reservation found matching this code and phone number.'
-              : 'Không tìm thấy thông tin đặt bàn khớp với mã và số điện thoại trên.'}
-          </div>
+        {notice && (
+          <p className="rs-notice" role="status">
+            {notice}
+          </p>
         )}
 
-        {result && (
-          <div
-            role="status"
-            style={{
-              padding: '20px',
-              background: '#f3f4f6',
-              borderRadius: '8px',
-              marginTop: '16px',
-            }}
-          >
-            <h2 style={{ fontSize: '1.25rem', marginTop: 0 }}>
-              {en ? 'Reservation Details' : 'Chi tiết đặt bàn'}
-            </h2>
-            <p>
-              <strong>{en ? 'Code:' : 'Mã đặt bàn:'}</strong> {result.code}
-            </p>
-            <p>
-              <strong>{en ? 'Guest Name:' : 'Tên khách:'}</strong> {result.name}
-            </p>
-            <p>
-              <strong>{en ? 'Time:' : 'Thời gian:'}</strong> {dayMonthYear(result.date)} ·{' '}
-              {result.time}
-            </p>
-            <p>
-              <strong>{en ? 'Guests:' : 'Số khách:'}</strong> {result.guests}
-            </p>
-            <p>
-              <strong>{en ? 'Area:' : 'Khu vực:'}</strong> {result.areaName}
-            </p>
-            <p>
-              <strong>{en ? 'Status:' : 'Trạng thái:'}</strong>{' '}
-              <span
-                style={{
-                  fontWeight: 600,
-                  color:
-                    result.status === 'CONFIRMED' || result.status === 'SEATED'
-                      ? '#166534'
-                      : result.status === 'REJECTED' || result.status === 'CANCELLED'
-                        ? '#991b1b'
-                        : '#854d0e',
-                }}
-              >
-                {statusLabel[result.status] ?? result.status}
-              </span>
-            </p>
-            {result.deposit && (
-              <p>
-                <strong>{en ? 'Deposit:' : 'Tiền cọc:'}</strong>{' '}
-                {result.deposit.amount.toLocaleString('vi-VN')}đ ·{' '}
-                {result.deposit.paidAt
-                  ? en
-                    ? 'received'
-                    : 'đã nhận'
-                  : en
-                    ? `awaiting transfer, note "${result.deposit.reference}"`
-                    : `chưa nhận, nội dung chuyển khoản "${result.deposit.reference}"`}
-              </p>
+        {found && results.length === 0 && (
+          <p className="rs-empty" role="status">
+            {t.empty}
+          </p>
+        )}
+
+        {found && results.length > 0 && !booking && (
+          <section className="rs-results" aria-live="polite">
+            <p className="rs-count">{t.found(results.length)}</p>
+            {upcoming.length > 0 && (
+              <>
+                <h2 className="rs-group">{t.upcoming}</h2>
+                <ul className="rs-list">{upcoming.map(card)}</ul>
+              </>
             )}
-            {result.items?.length > 0 && (
-              <div style={{ marginTop: '12px' }}>
-                <strong>{en ? 'Preordered Dishes:' : 'Món đặt trước:'}</strong>
-                <ul style={{ margin: '6px 0 0', paddingLeft: '20px' }}>
-                  {result.items.map((line: PreorderLine, idx: number) => (
-                    <li key={idx}>
-                      {line.name || (en ? 'Dish' : 'Món ăn')} × {line.quantity}
-                    </li>
-                  ))}
-                </ul>
+            {past.length > 0 && (
+              <>
+                <h2 className="rs-group">{t.past}</h2>
+                <ul className="rs-list">{past.map(card)}</ul>
+              </>
+            )}
+          </section>
+        )}
+
+        {booking && (
+          <section className="rs-detail" aria-labelledby="rs-detail-title">
+            {!found?.byCode && results.length > 1 && (
+              <button type="button" className="bk-link rs-back" onClick={() => setSelected(null)}>
+                ‹ {t.back}
+              </button>
+            )}
+            <header className="rs-detail-head">
+              <div>
+                <h2 id="rs-detail-title">{t.detail}</h2>
+                <StatusBadge status={booking.status} language={language} />
               </div>
-            )}
-            {(result.status === 'PENDING' || result.status === 'CONFIRMED') && (
-              <div
-                style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}
-              >
-                <label htmlFor="rs-reason" style={{ fontWeight: 600 }}>
-                  {en ? 'Cancellation reason' : 'Lý do hủy'} *
-                </label>
-                <textarea
-                  id="rs-reason"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid #ccc',
-                  }}
-                />
-                {fieldError('reason')}
-                <button
-                  type="button"
-                  className="sb-catering-submit"
-                  disabled={loading}
-                  onClick={handleCancel}
-                >
-                  {en ? 'Cancel Reservation' : 'Hủy đặt bàn'}
-                </button>
+              <div className="rs-detail-slot">
+                <strong>{booking.time.slice(0, 5)}</strong>
+                <span>{dayMonthYear(booking.date)}</span>
+                <em>{weekday(booking.date, language)}</em>
               </div>
+            </header>
+            <dl className="rs-facts">
+              <div>
+                <dt>{t.code}</dt>
+                <dd>
+                  {booking.code}
+                  {!found?.byCode && <small>{t.codeHidden}</small>}
+                </dd>
+              </div>
+              <div>
+                <dt>{t.name}</dt>
+                <dd>{booking.name}</dd>
+              </div>
+              <div>
+                <dt>{t.when}</dt>
+                <dd>
+                  {booking.time.slice(0, 5)} · {dayMonthYear(booking.date)} ·{' '}
+                  {t.guests(booking.guests)}
+                </dd>
+              </div>
+              {booking.areaName && (
+                <div>
+                  <dt>{t.area}</dt>
+                  <dd>{booking.areaName}</dd>
+                </div>
+              )}
+              <div>
+                <dt>{t.dishes}</dt>
+                <dd>
+                  {booking.items.length === 0 ? (
+                    t.noDishes
+                  ) : (
+                    <ul className="rs-dishes">
+                      {booking.items.map((item) => (
+                        <li key={item.name}>
+                          <span>{item.name}</span>
+                          <span>× {item.quantity}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </dd>
+              </div>
+              {!!booking.depositAmount && (
+                <div>
+                  <dt>{t.deposit}</dt>
+                  <dd>
+                    {formatMoney(booking.depositAmount, language)} ·{' '}
+                    {booking.depositPaid ? t.depositPaid : t.depositDue}
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {booking.upcoming ? (
+              <div className="rs-actions">
+                {booking.changeable ? (
+                  <button
+                    type="button"
+                    className="sb-catering-submit"
+                    onClick={() => setVerifying('change')}
+                  >
+                    {t.change}
+                  </button>
+                ) : (
+                  booking.changeBlockedReason && (
+                    <p className="rs-blocked">{booking.changeBlockedReason}</p>
+                  )
+                )}
+                {booking.cancellable && (
+                  <button
+                    type="button"
+                    className="rs-cancel"
+                    onClick={() => setVerifying('cancel')}
+                  >
+                    {t.cancel}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="rs-blocked">{t.pastNote}</p>
             )}
-          </div>
+          </section>
         )}
       </div>
+
+      <dialog
+        ref={dialog}
+        className="bk-dup-dialog"
+        aria-labelledby="bk-dup-title"
+        onClose={closeDialog}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeDialog()
+        }}
+      >
+        {verifying && booking && !cancelToken && (
+          <ChangeCodeStep
+            target={{ ref: booking.ref, purpose: verifying }}
+            language={language}
+            onVerified={verified}
+            onBack={closeDialog}
+          />
+        )}
+        {verifying === 'cancel' && cancelToken && (
+          <form className="bk-dup-panel rs-reason" onSubmit={confirmCancel}>
+            <h2 id="bk-dup-title">{t.reasonTitle}</h2>
+            <p>{t.reasonText}</p>
+            <textarea
+              aria-label={t.reasonLabel}
+              value={reason}
+              rows={3}
+              maxLength={1000}
+              placeholder={t.reasonLabel}
+              aria-invalid={!!cancelError}
+              onChange={(event) => setReason(event.target.value)}
+            />
+            {cancelError && (
+              <p className="bk-otp-error" role="alert">
+                {cancelError}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="sb-catering-submit rs-cancel-confirm"
+              disabled={cancelling || !reason.trim()}
+            >
+              {cancelling ? t.reasonSending : t.reasonConfirm}
+            </button>
+            <button type="button" className="bk-link" onClick={closeDialog}>
+              {t.keep}
+            </button>
+          </form>
+        )}
+      </dialog>
     </main>
   )
 }

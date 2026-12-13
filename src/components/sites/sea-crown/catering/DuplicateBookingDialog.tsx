@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ChangeGrant, ChangeTarget } from '../../../../api/reservations/types'
+import { useEffect, useRef } from 'react'
 import type { Language } from '../siteData'
 import { BOOKING_COPY } from './bookingCopy'
 import type { RememberedBooking } from './bookingMemory'
-import { ChangeCodeStep } from './ChangeCodeStep'
+import { handOverSearch } from './changeHandoff'
 
 type DuplicateBookingDialogProps = {
   open: boolean
@@ -11,15 +10,11 @@ type DuplicateBookingDialogProps = {
   detail: string
   /** Known only when the other booking was made from this tab; never fetched by phone. */
   booking?: RememberedBooking
-  /** The slot the guest tried to book; it finds the booking that holds it. */
-  target?: ChangeTarget
+  /** The phone the guest typed; the search page opens with its bookings. */
+  phone: string
   language: Language
   onClose: () => void
-  /** The guest proved the booking is theirs and may now change it. */
-  onVerified: (grant: ChangeGrant) => void
 }
-
-type Step = 'notice' | 'leaving' | 'code'
 
 /** The other booking's "HH:mm dd/MM/yyyy", read from the server's reason. */
 function slotOf(detail: string, language: Language) {
@@ -38,21 +33,13 @@ export function DuplicateBookingDialog({
   open,
   detail,
   booking,
-  target,
+  phone,
   language,
   onClose,
-  onVerified,
 }: DuplicateBookingDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const t = BOOKING_COPY[language]
   const slot = slotOf(detail, language)
-  const [step, setStep] = useState<Step>('notice')
-  const [shownFor, setShownFor] = useState(open)
-  // Every new opening starts on the notice again.
-  if (open !== shownFor) {
-    setShownFor(open)
-    if (open) setStep('notice')
-  }
 
   useEffect(() => {
     const element = dialog.current
@@ -72,21 +59,8 @@ export function DuplicateBookingDialog({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      {open && step === 'code' && target && (
-        <ChangeCodeStep
-          target={target}
-          language={language}
-          onVerified={onVerified}
-          onBack={() => setStep('notice')}
-        />
-      )}
-      {open && step !== 'code' && (
-        <div
-          className={`bk-dup-panel${step === 'leaving' ? ' is-leaving' : ''}`}
-          onAnimationEnd={(event) => {
-            if (step === 'leaving' && event.target === event.currentTarget) setStep('code')
-          }}
-        >
+      {open && (
+        <div className="bk-dup-panel">
           <span className="bk-dup-icon" aria-hidden="true">
             <svg
               width="32"
@@ -129,29 +103,14 @@ export function DuplicateBookingDialog({
           <p id="bk-dup-text" className="bk-dup-rule">
             {t.duplicateRule}
           </p>
-          {!booking && <p className="bk-dup-hint">{t.duplicateLookupHint}</p>}
           <div className="bk-dup-actions">
             <a
               className="sb-catering-submit"
-              href={`/${language}/reservation-status${booking ? `?code=${encodeURIComponent(booking.code)}` : ''}`}
+              href={`/${language}/reservation-status`}
+              onClick={() => handOverSearch(booking?.code ?? phone)}
             >
               {t.duplicateView}
             </a>
-            {target && (
-              <button
-                type="button"
-                className="bk-dup-secondary"
-                onClick={() =>
-                  setStep(
-                    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                      ? 'code'
-                      : 'leaving',
-                  )
-                }
-              >
-                {t.duplicateChange}
-              </button>
-            )}
             <button type="button" className="bk-link" onClick={onClose}>
               {t.duplicateBack}
             </button>

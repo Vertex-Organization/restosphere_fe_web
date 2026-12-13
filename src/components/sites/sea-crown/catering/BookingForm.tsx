@@ -36,8 +36,8 @@ type BookingFormProps = {
   onGuestsChange: (guests: number) => void
   onCartChange: (dishId: string, quantity: number) => void
   onCartClear: () => void
-  /** Fills the dish picker with the dishes of a booking being changed. */
-  onCartReplace: (cart: Cart) => void
+  /** The guest's own booking, verified by an emailed code on the search page, to change here. */
+  grant: ChangeGrant | null
 }
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh'
@@ -127,21 +127,28 @@ export function BookingForm({
   onGuestsChange,
   onCartChange,
   onCartClear,
-  onCartReplace,
+  grant,
 }: BookingFormProps) {
   const t = BOOKING_COPY[language]
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
   const today = restaurantNow(settings?.timezone).date
-  const [date, setDate] = useState(() => (draft && draft.date >= today ? draft.date : today))
-  const [picked, setTime] = useState(
-    () => draft?.time || defaultTime(availableSlots(today, guests, settings)),
+  // A booking being changed fills the form; otherwise what the guest typed in the last day does.
+  const own = grant?.reservation
+  const [date, setDate] = useState(() =>
+    own ? own.date : draft && draft.date >= today ? draft.date : today,
   )
-  const [area, setArea] = useState(draft?.areaId ?? '')
-  const [acceptedPolicy, setAcceptedPolicy] = useState(draft?.acceptedPolicy ?? false)
-  const [name, setName] = useState(draft?.name ?? '')
-  const [phone, setPhone] = useState(draft?.phone ?? '')
-  const [email, setEmail] = useState(draft?.email ?? '')
-  const [note, setNote] = useState(draft?.note ?? '')
+  const [picked, setTime] = useState(
+    () =>
+      own?.time.slice(0, 5) || draft?.time || defaultTime(availableSlots(today, guests, settings)),
+  )
+  const [area, setArea] = useState(own ? (own.areaId ?? '') : (draft?.areaId ?? ''))
+  const [acceptedPolicy, setAcceptedPolicy] = useState(
+    own ? own.items.length > 0 : (draft?.acceptedPolicy ?? false),
+  )
+  const [name, setName] = useState(own?.name ?? draft?.name ?? '')
+  const [phone, setPhone] = useState(own?.phone ?? draft?.phone ?? '')
+  const [email, setEmail] = useState(own ? (own.email ?? '') : (draft?.email ?? ''))
+  const [note, setNote] = useState(own ? (own.note ?? '') : (draft?.note ?? ''))
   // The earlier booking of this draft whose deposit was never paid; cancelled before booking again.
   const [unpaid, setUnpaid] = useState(draft?.pending)
   const [restored, setRestored] = useState(draft)
@@ -190,7 +197,16 @@ export function BookingForm({
     code: string
     paid: boolean
     confirmed: boolean
-  } | null>(null)
+  } | null>(() =>
+    grant
+      ? {
+          token: grant.token,
+          code: grant.reservation.code,
+          paid: !!grant.reservation.deposit?.paidAt,
+          confirmed: grant.reservation.status === 'CONFIRMED',
+        }
+      : null,
+  )
   const [changed, setChanged] = useState(false)
 
   const slots = availableSlots(date, guests, settings)
@@ -233,11 +249,11 @@ export function BookingForm({
     unpaid,
   ])
 
-  // Coming back from the payment page lands on the restored form, not the top of the page.
+  // Coming back from the payment or search page lands on the filled form, not the top of the page.
   useEffect(() => {
-    if (draft && window.location.hash === '#catering-booking')
+    if ((draft || grant) && window.location.hash === '#catering-booking')
       document.getElementById('catering-booking')?.scrollIntoView()
-  }, [draft])
+  }, [draft, grant])
 
   function forgetDraft() {
     clearDraft()
@@ -267,29 +283,6 @@ export function BookingForm({
     setRestored(null)
     setUnpaid(undefined)
     onCartClear()
-  }
-
-  /** Loads the guest's own booking into the form after the emailed code was accepted. */
-  function startEditing({ token, reservation: r }: ChangeGrant) {
-    setDuplicate(null)
-    clearFailure()
-    setEditing({
-      token,
-      code: r.code,
-      paid: !!r.deposit?.paidAt,
-      confirmed: r.status === 'CONFIRMED',
-    })
-    setDate(r.date)
-    setTime(r.time.slice(0, 5))
-    setArea(r.areaId ?? '')
-    onGuestsChange(r.guests)
-    setName(r.name)
-    setPhone(r.phone)
-    setEmail(r.email ?? '')
-    setNote(r.note ?? '')
-    onCartReplace(Object.fromEntries(r.items.map((line) => [line.dishId, line.quantity])))
-    setAcceptedPolicy(r.items.length > 0)
-    document.getElementById('catering-booking')?.scrollIntoView({ behavior: 'smooth' })
   }
 
   function stopEditing() {
@@ -943,19 +936,9 @@ export function BookingForm({
               )
             : undefined
         }
-        target={
-          duplicate
-            ? {
-                phone: duplicate.request.phone,
-                date: duplicate.request.date,
-                time: duplicate.request.time,
-                durationMinutes: DURATION_MINUTES,
-              }
-            : undefined
-        }
+        phone={duplicate?.request.phone ?? phone}
         language={language}
         onClose={() => setDuplicate(null)}
-        onVerified={startEditing}
       />
     </form>
   )

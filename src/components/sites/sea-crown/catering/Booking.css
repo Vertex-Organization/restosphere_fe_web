@@ -1608,24 +1608,9 @@ html:has(.bk-dup-dialog[open]) {
   color: var(--color-muted);
 }
 
-.bk-dup-panel .bk-dup-hint {
-  font-size: 13px;
-}
-
-/* The notice slides out to the left and the code step slides in from the right. */
-.bk-dup-panel.is-leaving {
-  animation: bk-step-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-
+/* The code step slides in from the right. */
 .bk-otp-panel {
   animation: bk-step-in 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-@keyframes bk-step-out {
-  to {
-    transform: translateX(-32px);
-    opacity: 0;
-  }
 }
 
 @keyframes bk-step-in {
@@ -1636,7 +1621,6 @@ html:has(.bk-dup-dialog[open]) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bk-dup-panel.is-leaving,
   .bk-otp-panel {
     animation: none;
   }
@@ -1747,20 +1731,6 @@ html:has(.bk-dup-dialog[open]) {
   margin-top: 0;
   text-align: center;
   text-decoration: none;
-}
-
-.bk-dup-secondary {
-  padding: 12px 28px;
-  border: 1px solid color-mix(in srgb, var(--color-plum) 30%, transparent);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--color-plum);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.bk-dup-secondary:disabled {
-  opacity: 0.6;
 }
 
 .bk-dup-actions .bk-link {

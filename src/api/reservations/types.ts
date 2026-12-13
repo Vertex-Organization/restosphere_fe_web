@@ -35,6 +35,37 @@ export interface ReservationRequest {
 export type ChangeTarget =
   | { code: string; phone: string }
   | { phone: string; date: string; time: string; durationMinutes?: number }
+  /** A booking picked from the search page; cancelling asks for its own code. */
+  | { ref: string; purpose?: 'change' | 'cancel' }
+
+/**
+ * One booking on the public search page. Anyone may search, so it never carries the phone, email,
+ * note or full name, and a search by phone hides the booking code.
+ */
+export interface BookingSearchResult {
+  ref: string
+  code: string
+  status: ReservationStatus
+  date: string
+  time: string
+  guests: number
+  areaName?: string
+  /** Initials and the given name only (L. M. Khoa). */
+  name: string
+  items: { name: string; quantity: number }[]
+  depositAmount?: number
+  depositPaid: boolean
+  upcoming: boolean
+  changeable: boolean
+  /** Why the booking cannot be changed online (Vietnamese). */
+  changeBlockedReason?: string
+  cancellable: boolean
+}
+
+export interface BookingSearch {
+  byCode: boolean
+  results: BookingSearchResult[]
+}
 
 export interface ChangeCodeSent {
   /** The booking's email, partly hidden (k***e@gmail.com). */
