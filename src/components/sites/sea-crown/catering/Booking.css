@@ -1601,6 +1601,8 @@ html:has(.bk-dup-dialog[open]) {
 
 .bk-dup-panel p {
   margin: 0;
+  /* Even line lengths, so a wrapped sentence never leaves one word alone on the last line. */
+  text-wrap: balance;
   font-size: 14px;
   line-height: 1.5;
   color: var(--color-muted);

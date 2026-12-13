@@ -172,7 +172,7 @@ export const BOOKING_COPY = {
     duplicateText:
       'Số điện thoại này đã có một lịch đặt trùng khung giờ bạn chọn. Mỗi số điện thoại chỉ được đặt một lịch trong cùng khung giờ.',
     duplicateLookupHint: 'Mã đặt bàn có trong email hoặc tin nhắn xác nhận.',
-    duplicateRule: 'Mỗi số điện thoại chỉ đặt được 1 lịch trong cùng khung giờ.',
+    duplicateRule: 'Mỗi số điện thoại chỉ đặt 1 lịch trong cùng khung giờ.',
     duplicateExisting: 'Lịch bạn đã đặt',
     duplicateTimeLabel: 'Giờ',
     duplicateDateLabel: 'Ngày',
