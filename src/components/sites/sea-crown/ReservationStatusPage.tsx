@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../../api/client'
 import { reservationService } from '../../../api/reservations/service'
 import type { PreorderLine, Reservation } from '../../../api/reservations/types'
+import { dayMonthYear } from './dates'
 import type { Language } from './siteData'
 
 export default function ReservationStatusPage({ language }: { language: Language }) {
@@ -175,7 +176,8 @@ export default function ReservationStatusPage({ language }: { language: Language
               <strong>{en ? 'Guest Name:' : 'Tên khách:'}</strong> {result.name}
             </p>
             <p>
-              <strong>{en ? 'Time:' : 'Thời gian:'}</strong> {result.date} · {result.time}
+              <strong>{en ? 'Time:' : 'Thời gian:'}</strong> {dayMonthYear(result.date)} ·{' '}
+              {result.time}
             </p>
             <p>
               <strong>{en ? 'Guests:' : 'Số khách:'}</strong> {result.guests}

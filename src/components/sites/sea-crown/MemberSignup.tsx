@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../../../api/client'
 import { customerService } from '../../../api/customers/service'
+import { DateInput } from './DateInput'
 import type { Language } from './siteData'
 
 const COPY = {
@@ -83,11 +84,7 @@ export function MemberSignup({ language }: { language: Language }) {
       <div className="sb-member-done" role="status">
         <p>{t.done(member.name)}</p>
         <span>
-          {!member.email
-            ? t.noEmail
-            : member.mailed
-              ? t.mailed(member.email)
-              : t.notMailed}
+          {!member.email ? t.noEmail : member.mailed ? t.mailed(member.email) : t.notMailed}
         </span>
         <button type="button" onClick={() => setMember(undefined)}>
           {t.again}
@@ -141,9 +138,8 @@ export function MemberSignup({ language }: { language: Language }) {
       </label>
       <label>
         {t.birthday}
-        <input
+        <DateInput
           name="birthday"
-          type="date"
           max={today}
           autoComplete="bday"
           aria-invalid={!!fieldErrors.birthday}

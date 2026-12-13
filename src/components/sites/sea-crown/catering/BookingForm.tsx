@@ -18,6 +18,8 @@ import {
   type Slot,
 } from './bookingSlots'
 import type { Language } from '../siteData'
+import { DateInput } from '../DateInput'
+import { dayMonthYear, timeDayMonthYear } from '../dates'
 import { BOOKING_COPY, cartGuestCoverage, cartTotal, formatMoney, type Cart } from './bookingCopy'
 
 type BookingFormProps = {
@@ -86,8 +88,6 @@ const beyondWindow = (date: string, settings?: ReservationSettings | null) =>
 
 const closedOn = (date: string, settings?: ReservationSettings | null) =>
   settings?.closedDays?.find((d) => d.startDate <= date && date <= d.endDate)
-
-const dayMonthYear = (isoDate: string) => isoDate.split('-').reverse().join('/')
 
 const defaultTime = (slots: Slot[]) =>
   slots.find((s) => s.time === '18:30')?.time ?? slots[0]?.time ?? ''
@@ -414,14 +414,9 @@ export function BookingForm({
             <dd>
               {new Date(`${done.date}T12:00:00`).toLocaleDateString(
                 language === 'vi' ? 'vi-VN' : 'en-GB',
-                {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                },
-              )}{' '}
-              · {done.time}
+                { weekday: 'long' },
+              )}
+              , {dayMonthYear(done.date)} · {done.time}
             </dd>
           </div>
           <div>
@@ -507,12 +502,7 @@ export function BookingForm({
           <div className="bk-draft-banner" role="status">
             <p>
               {unpaid ? t.draftUnpaid : t.draftRestored}{' '}
-              {t.draftKeptUntil(
-                new Date(draftExpiresAt(restored)).toLocaleString(
-                  language === 'vi' ? 'vi-VN' : 'en-GB',
-                  { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' },
-                ),
-              )}
+              {t.draftKeptUntil(timeDayMonthYear(draftExpiresAt(restored), settings?.timezone))}
             </p>
             <button type="button" className="bk-link" onClick={forgetDraft}>
               {t.draftForget}
@@ -546,13 +536,12 @@ export function BookingForm({
               <label htmlFor="bk-date">
                 {t.date} <span>*</span>
               </label>
-              <input
+              <DateInput
                 id="bk-date"
-                type="date"
                 min={today}
                 max={settings?.lastBookableDate}
                 value={date}
-                onChange={(e) => handleDateChange(e.target.value)}
+                onChange={handleDateChange}
               />
               {settings?.lastBookableDate && (
                 <p>{t.bookingWindow(dayMonthYear(settings.lastBookableDate))}</p>
