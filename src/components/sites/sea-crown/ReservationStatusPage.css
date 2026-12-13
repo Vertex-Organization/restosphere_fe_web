@@ -394,6 +394,14 @@
 }
 
 @media (max-width: 560px) {
+  /* On a phone the white panels run edge to edge, without rounded corners. */
+  .rs-search,
+  .rs-detail {
+    margin-right: -16px;
+    margin-left: -16px;
+    border-radius: 0;
+  }
+
   .rs-search {
     padding: 16px;
   }
