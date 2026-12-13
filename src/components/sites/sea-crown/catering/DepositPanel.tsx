@@ -19,6 +19,8 @@ const COPY = {
     noLink: 'Chưa tạo được link thanh toán. Vui lòng gọi hotline để được hướng dẫn.',
     expired: 'Đã quá hạn thanh toán cọc, lịch sẽ tự hủy. Bạn có thể đặt lại.',
     waiting: 'Đang chờ xác nhận thanh toán.',
+    cancelled: 'Thanh toán đã bị hủy. Thông tin đặt bàn vẫn được giữ, bạn có thể thanh toán lại.',
+    retry: 'Quay lại form và thanh toán lại',
   },
   en: {
     title: 'Pay the deposit to hold your booking',
@@ -31,6 +33,8 @@ const COPY = {
     noLink: 'We could not create a payment link. Please call our hotline.',
     expired: 'The deposit window has passed and the booking will be cancelled. Please book again.',
     waiting: 'Waiting for the payment to be confirmed.',
+    cancelled: 'The payment was cancelled. Your booking details are kept, so you can pay again.',
+    retry: 'Back to the form to pay again',
   },
 } satisfies Record<Language, unknown>
 
@@ -38,10 +42,13 @@ export default function DepositPanel({
   reservation,
   language,
   onPaid,
+  onRetry,
 }: {
   reservation: Reservation
   language: Language
   onPaid: (next: Reservation) => void
+  /** Back to the filled-in form, to book and pay again. */
+  onRetry: () => void
 }) {
   const t = COPY[language]
   const deposit = reservation.deposit!
@@ -49,9 +56,16 @@ export default function DepositPanel({
   const [now, setNow] = useState(() => Date.now())
   const left = Math.max(0, new Date(deposit.dueAt).getTime() - now)
   const expired = left === 0
+  const [cancelled, setCancelled] = useState(false)
+  const closed = expired || cancelled
 
   useEffect(() => {
-    if (link) rememberPayment({ orderCode: link.orderCode, code: reservation.code, phone: reservation.phone })
+    if (link)
+      rememberPayment({
+        orderCode: link.orderCode,
+        code: reservation.code,
+        phone: reservation.phone,
+      })
   }, [link, reservation.code, reservation.phone])
 
   useEffect(() => {
@@ -60,19 +74,20 @@ export default function DepositPanel({
   }, [])
 
   useEffect(() => {
-    if (expired || !link) return
+    if (closed || !link) return
     const poll = setInterval(async () => {
       const status = await reservationService
         .paymentStatus(link.orderCode, reservation.code, reservation.phone)
         .catch(() => null)
       if (!status?.paid && status?.status !== 'CANCELLED') return
+      if (!status.paid) setCancelled(true)
       const latest = await reservationService
         .lookup(reservation.code, reservation.phone)
         .catch(() => null)
       if (latest) onPaid(latest)
     }, POLL_MS)
     return () => clearInterval(poll)
-  }, [expired, link, reservation.code, reservation.phone, onPaid])
+  }, [closed, link, reservation.code, reservation.phone, onPaid])
 
   const minutes = String(Math.floor(left / 60000)).padStart(2, '0')
   const seconds = String(Math.floor((left % 60000) / 1000)).padStart(2, '0')
@@ -96,7 +111,7 @@ export default function DepositPanel({
               </dd>
             </div>
           </dl>
-          {!expired && (
+          {!closed && (
             <a className="sb-catering-submit" href={link.checkoutUrl}>
               {t.pay}
             </a>
@@ -105,7 +120,14 @@ export default function DepositPanel({
       ) : (
         <p className="bk-error">{t.noLink}</p>
       )}
-      <p className={expired ? 'bk-error' : 'bk-demo-note'}>{expired ? t.expired : t.waiting}</p>
+      <p className={closed ? 'bk-error' : 'bk-demo-note'}>
+        {expired ? t.expired : cancelled ? t.cancelled : t.waiting}
+      </p>
+      {(closed || !link) && (
+        <button type="button" className="sb-catering-submit" onClick={onRetry}>
+          {t.retry}
+        </button>
+      )}
     </div>
   )
 }

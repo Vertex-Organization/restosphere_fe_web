@@ -8,6 +8,7 @@ import DepositPanel from './DepositPanel'
 import { DuplicateBookingDialog } from './DuplicateBookingDialog'
 import { GuestTablePicker } from './GuestTablePicker'
 import { overlappingBooking, rememberBooking } from './bookingMemory'
+import { clearDraft, draftExpiresAt, saveDraft, type BookingDraft } from './bookingDraft'
 import {
   bookingSlots,
   isBookableSlot,
@@ -21,6 +22,8 @@ import { BOOKING_COPY, cartGuestCoverage, cartTotal, formatMoney, type Cart } fr
 
 type BookingFormProps = {
   language: Language
+  /** What the guest filled in during the last day, restored into the form. */
+  draft: BookingDraft | null
   dishes: Dish[]
   cart: Cart
   guests: number
@@ -111,6 +114,7 @@ const AREA_ICON = (
 
 export function BookingForm({
   language,
+  draft,
   dishes,
   cart,
   guests,
@@ -121,10 +125,19 @@ export function BookingForm({
   const t = BOOKING_COPY[language]
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
   const today = restaurantNow(settings?.timezone).date
-  const [date, setDate] = useState(today)
-  const [picked, setTime] = useState(() => defaultTime(availableSlots(today, guests, settings)))
-  const [area, setArea] = useState('')
-  const [acceptedPolicy, setAcceptedPolicy] = useState(false)
+  const [date, setDate] = useState(() => (draft && draft.date >= today ? draft.date : today))
+  const [picked, setTime] = useState(
+    () => draft?.time || defaultTime(availableSlots(today, guests, settings)),
+  )
+  const [area, setArea] = useState(draft?.areaId ?? '')
+  const [acceptedPolicy, setAcceptedPolicy] = useState(draft?.acceptedPolicy ?? false)
+  const [name, setName] = useState(draft?.name ?? '')
+  const [phone, setPhone] = useState(draft?.phone ?? '')
+  const [email, setEmail] = useState(draft?.email ?? '')
+  const [note, setNote] = useState(draft?.note ?? '')
+  // The earlier booking of this draft whose deposit was never paid; cancelled before booking again.
+  const [unpaid, setUnpaid] = useState(draft?.pending)
+  const [restored, setRestored] = useState(draft)
   const [settingsError, setSettingsError] = useState('')
   useEffect(() => {
     let active = true
@@ -171,6 +184,86 @@ export function BookingForm({
     slots.find((s) => s.time === picked) ?? slots.find((s) => s.time === defaultTime(slots))
   const time = slot?.time ?? ''
   const lunchSlots = slots.filter(isLunch)
+
+  // Keep what the guest typed for a day, so a failed or abandoned deposit payment can be retried
+  // without filling the form again. A finished booking saves nothing more.
+  useEffect(() => {
+    if (done) return
+    saveDraft({
+      date,
+      time,
+      guests,
+      areaId: area,
+      name,
+      phone,
+      email,
+      note,
+      cart,
+      acceptedPolicy,
+      pending: unpaid,
+    })
+  }, [done, date, time, guests, area, name, phone, email, note, cart, acceptedPolicy, unpaid])
+
+  // Coming back from the payment page lands on the restored form, not the top of the page.
+  useEffect(() => {
+    if (draft && window.location.hash === '#catering-booking')
+      document.getElementById('catering-booking')?.scrollIntoView()
+  }, [draft])
+
+  function forgetDraft() {
+    clearDraft()
+    setRestored(null)
+    setUnpaid(undefined)
+    setName('')
+    setPhone('')
+    setEmail('')
+    setNote('')
+    setAcceptedPolicy(false)
+    onCartClear()
+  }
+
+  // A deposit that is paid, or a booking that needs none, ends the draft. A booking dropped before
+  // its deposit came in sends the guest back to the filled-in form.
+  function finish(reservation: Reservation) {
+    const unpaidDeposit = !!reservation.deposit && !reservation.deposit.paidAt
+    if (unpaidDeposit && reservation.status !== 'PENDING') {
+      setDone(null)
+      setUnpaid(undefined)
+      setFailed(t.depositDropped)
+      return
+    }
+    setDone(reservation)
+    if (unpaidDeposit) return
+    clearDraft()
+    setRestored(null)
+    setUnpaid(undefined)
+    onCartClear()
+  }
+
+  function bookAgain() {
+    setDone(null)
+    setName('')
+    setPhone('')
+    setEmail('')
+    setNote('')
+    setAcceptedPolicy(false)
+  }
+
+  /** Before booking again, settle the earlier unpaid booking of this draft. True if it was paid. */
+  async function settleUnpaid() {
+    if (!unpaid) return false
+    const earlier = await reservationService.lookup(unpaid.code, unpaid.phone).catch(() => null)
+    if (earlier?.deposit?.paidAt) {
+      finish(earlier)
+      return true
+    }
+    if (earlier?.status === 'PENDING')
+      await reservationService
+        .cancel(unpaid.code, unpaid.phone, 'Khách đặt lại sau khi thanh toán cọc không thành công')
+        .catch(() => null)
+    setUnpaid(undefined)
+    return false
+  }
   const dinnerSlots = slots.filter((s) => !isLunch(s))
 
   const onlineAllowed = !!settings?.onlineReservations
@@ -189,6 +282,7 @@ export function BookingForm({
     setSending(true)
     clearFailure()
     try {
+      if (await settleUnpaid()) return
       const reservation = await reservationService.create(request)
       rememberBooking({
         code: reservation.code,
@@ -197,8 +291,25 @@ export function BookingForm({
         durationMinutes: reservation.durationMinutes,
       })
       setDuplicate(null)
-      setDone(reservation)
-      onCartClear()
+      const unpaidDeposit =
+        reservation.deposit && !reservation.deposit.paidAt && reservation.status === 'PENDING'
+      if (unpaidDeposit) {
+        setUnpaid({ code: reservation.code, phone: reservation.phone })
+        saveDraft({
+          date,
+          time,
+          guests,
+          areaId: area,
+          name,
+          phone,
+          email,
+          note,
+          cart,
+          acceptedPolicy,
+          pending: { code: reservation.code, phone: reservation.phone },
+        })
+      }
+      finish(reservation)
     } catch (error) {
       const apiError = error instanceof ApiError ? error : undefined
       if (apiError?.status === 409 && apiError.field === 'duplicate' && !request.confirmDuplicate) {
@@ -222,18 +333,16 @@ export function BookingForm({
       setFailedField('depositPolicy')
       return
     }
-    const form = new FormData(event.currentTarget)
-    const text = (name: string) => String(form.get(name) ?? '').trim()
     await send({
       date: slotDate(date, slot),
       time,
       guests,
       areaId: area,
       durationMinutes: DURATION_MINUTES,
-      name: text('name'),
-      phone: text('phone'),
-      email: text('email') || undefined,
-      note: text('note') || undefined,
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim() || undefined,
+      note: note.trim() || undefined,
       items: chosen.map((d) => ({ dishId: d.id, quantity: cart[d.id] })),
     })
   }
@@ -249,7 +358,14 @@ export function BookingForm({
   }
 
   if (done?.deposit && !done.deposit.paidAt && done.status === 'PENDING') {
-    return <DepositPanel reservation={done} language={language} onPaid={setDone} />
+    return (
+      <DepositPanel
+        reservation={done}
+        language={language}
+        onPaid={finish}
+        onRetry={() => setDone(null)}
+      />
+    )
   }
 
   if (done) {
@@ -367,7 +483,7 @@ export function BookingForm({
           <a className="bk-link" href={`/${language}/reservation-status`}>
             {t.lookup}
           </a>
-          <button type="button" className="sb-catering-submit" onClick={() => setDone(null)}>
+          <button type="button" className="sb-catering-submit" onClick={bookAgain}>
             {t.doneAgain}
           </button>
         </div>
@@ -386,6 +502,22 @@ export function BookingForm({
           <p role="status">
             {language === 'vi' ? 'Đang tải cấu hình đặt bàn…' : 'Loading booking settings…'}
           </p>
+        )}
+        {restored && (
+          <div className="bk-draft-banner" role="status">
+            <p>
+              {unpaid ? t.draftUnpaid : t.draftRestored}{' '}
+              {t.draftKeptUntil(
+                new Date(draftExpiresAt(restored)).toLocaleString(
+                  language === 'vi' ? 'vi-VN' : 'en-GB',
+                  { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' },
+                ),
+              )}
+            </p>
+            <button type="button" className="bk-link" onClick={forgetDraft}>
+              {t.draftForget}
+            </button>
+          </div>
         )}
         {settings && !onlineAllowed && (
           <p className="bk-offline-banner" role="alert">
@@ -531,6 +663,8 @@ export function BookingForm({
                 <input
                   id="bk-name"
                   name="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   autoComplete="name"
                   placeholder={t.namePlaceholder}
                 />
@@ -543,6 +677,8 @@ export function BookingForm({
                 <input
                   id="bk-phone"
                   name="phone"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
                   type="tel"
                   autoComplete="tel"
                   placeholder={t.phonePlaceholder}
@@ -556,6 +692,8 @@ export function BookingForm({
               <input
                 id="bk-email"
                 name="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 type="email"
                 autoComplete="email"
                 placeholder={t.emailPlaceholder}
@@ -565,7 +703,14 @@ export function BookingForm({
 
             <div className="sb-catering-field">
               <label htmlFor="bk-note">{t.note}</label>
-              <textarea id="bk-note" name="note" rows={3} placeholder={t.notePlaceholder} />
+              <textarea
+                id="bk-note"
+                name="note"
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t.notePlaceholder}
+              />
               {fieldError('note')}
             </div>
           </fieldset>

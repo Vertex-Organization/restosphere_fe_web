@@ -158,6 +158,13 @@ export const BOOKING_COPY = {
     copiedCode: 'Đã sao chép!',
     doneContact: 'Người đặt',
     doneAgain: 'Tạo yêu cầu đặt bàn mới',
+    draftRestored: 'Đã điền lại thông tin bạn nhập lần trước.',
+    draftUnpaid:
+      'Lần thanh toán cọc trước chưa thành công. Thông tin đã được điền lại, bấm “Hoàn tất yêu cầu đặt tiệc” để thanh toán tiếp; lịch cũ chưa cọc sẽ được hủy.',
+    draftKeptUntil: (until: string) => `Thông tin được lưu trên máy này đến ${until}.`,
+    draftForget: 'Xóa thông tin đã lưu',
+    depositDropped:
+      'Lịch trước đã bị hủy vì chưa nhận được cọc. Thông tin vẫn được giữ nguyên, bạn có thể gửi lại để thanh toán.',
     lookup: 'Tra cứu trạng thái đặt bàn',
     onlineClosed:
       'Hệ thống đang tạm ngừng nhận đặt bàn trực tuyến. Vui lòng liên hệ trực tiếp qua số hotline.',
@@ -266,6 +273,13 @@ export const BOOKING_COPY = {
     copiedCode: 'Copied!',
     doneContact: 'Reserved by',
     doneAgain: 'Make another reservation',
+    draftRestored: 'We filled in the details you entered last time.',
+    draftUnpaid:
+      'Your last deposit payment did not go through. Your details are filled in again: press “Confirm booking request” to pay; the earlier unpaid booking will be cancelled.',
+    draftKeptUntil: (until: string) => `They are kept on this device until ${until}.`,
+    draftForget: 'Clear saved details',
+    depositDropped:
+      'The earlier booking was cancelled because no deposit arrived. Your details are kept; send the request again to pay.',
     lookup: 'Check reservation status',
     onlineClosed:
       'Online reservations are temporarily paused. Please contact us directly via our hotline.',

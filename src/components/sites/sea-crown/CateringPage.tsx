@@ -7,6 +7,7 @@ import { BookingForm } from './catering/BookingForm'
 import { BOOKING_COPY, type Cart } from './catering/bookingCopy'
 import { PreorderMenu } from './catering/PreorderMenu'
 import { normalizeGuestCount } from './catering/guestSeating'
+import { loadDraft } from './catering/bookingDraft'
 import { asset, type Language } from './siteData'
 import './CateringPage.css'
 import './catering/Booking.css'
@@ -150,8 +151,11 @@ export default function CateringPage({ language }: { language: Language }) {
   const { state, retry } = useMenuData()
   const data = state.status === 'ready' ? state.data : null
   // Pre-ordered dishes and guest count, shared by the dish picker and the booking form.
-  const [cart, setCart] = useState<Cart>({})
-  const [guests, setGuests] = useState(4)
+  // A booking the guest filled in during the last day (for example before a failed deposit payment)
+  // comes back with its dishes and guest count.
+  const [draft] = useState(() => loadDraft())
+  const [cart, setCart] = useState<Cart>(() => draft?.cart ?? {})
+  const [guests, setGuests] = useState(() => draft?.guests ?? 4)
   const setQuantity = (dishId: string, quantity: number) =>
     setCart((current) => {
       const next = { ...current }
@@ -218,6 +222,7 @@ export default function CateringPage({ language }: { language: Language }) {
           <div className="bk-booking-card">
             <BookingForm
               language={language}
+              draft={draft}
               dishes={data?.dishes ?? []}
               cart={cart}
               guests={guests}

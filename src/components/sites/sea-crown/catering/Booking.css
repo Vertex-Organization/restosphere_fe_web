@@ -1057,6 +1057,27 @@
   margin-bottom: -12px;
 }
 
+.bk-draft-banner {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-gold) 10%, #fff);
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.bk-draft-banner p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
 .bk-offline-banner {
   align-self: stretch;
   padding: 12px 16px;
