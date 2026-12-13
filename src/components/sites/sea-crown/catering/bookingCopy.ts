@@ -171,8 +171,11 @@ export const BOOKING_COPY = {
     duplicateTitle: 'Bạn đã có lịch đặt trùng giờ',
     duplicateText:
       'Số điện thoại này đã có một lịch đặt trùng khung giờ bạn chọn. Mỗi số điện thoại chỉ được đặt một lịch trong cùng khung giờ.',
-    duplicateLookupHint:
-      'Tra cứu bằng mã đặt bàn đã gửi qua email hoặc tin nhắn để xem, đổi hoặc hủy lịch cũ.',
+    duplicateLookupHint: 'Mã đặt bàn có trong email hoặc tin nhắn xác nhận.',
+    duplicateRule: 'Mỗi số điện thoại chỉ đặt được 1 lịch trong cùng khung giờ.',
+    duplicateExisting: 'Lịch bạn đã đặt',
+    duplicateTimeLabel: 'Giờ',
+    duplicateDateLabel: 'Ngày',
     duplicateView: 'Xem lịch đã đặt',
     duplicateBack: 'Chọn khung giờ khác',
   },
@@ -286,8 +289,11 @@ export const BOOKING_COPY = {
     duplicateTitle: 'You already have a booking at this time',
     duplicateText:
       'This phone number already has a booking that overlaps the time you chose. One phone number can hold only one booking per time slot.',
-    duplicateLookupHint:
-      'Look it up with the reservation code you received by email or message to view, change or cancel it.',
+    duplicateLookupHint: 'Your booking code is in the confirmation email or message.',
+    duplicateRule: 'One phone number can hold only one booking per time slot.',
+    duplicateExisting: 'Your existing booking',
+    duplicateTimeLabel: 'Time',
+    duplicateDateLabel: 'Date',
     duplicateView: 'View my booking',
     duplicateBack: 'Pick another time',
   },
