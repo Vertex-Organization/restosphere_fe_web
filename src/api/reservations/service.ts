@@ -1,5 +1,12 @@
 import { ApiError, apiRequest } from '../client'
-import type { PaymentStatus, Reservation, ReservationRequest } from './types'
+import type {
+  ChangeCodeSent,
+  ChangeGrant,
+  ChangeTarget,
+  PaymentStatus,
+  Reservation,
+  ReservationRequest,
+} from './types'
 
 export interface ReservationSettings {
   onlineReservations: boolean
@@ -65,6 +72,22 @@ export const reservationService = {
       throw error
     }
   },
+  /** Mails a one-time code to the booking's email before the guest may change it. */
+  sendChangeCode: (target: ChangeTarget) =>
+    request<ChangeCodeSent>('reservations/change/otp', {
+      method: 'POST',
+      body: JSON.stringify(target),
+    }),
+  verifyChangeCode: (target: ChangeTarget, otp: string) =>
+    request<ChangeGrant>('reservations/change/verify', {
+      method: 'POST',
+      body: JSON.stringify({ ...target, otp: otp.trim() }),
+    }),
+  change: (token: string, body: ReservationRequest) =>
+    request<Reservation>('reservations/change', {
+      method: 'POST',
+      body: JSON.stringify({ ...body, token }),
+    }),
   cancel: (code: string, phone: string, reason: string) =>
     request<Reservation>('reservations/cancel', {
       method: 'POST',

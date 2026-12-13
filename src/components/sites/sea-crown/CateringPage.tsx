@@ -229,6 +229,7 @@ export default function CateringPage({ language }: { language: Language }) {
               onGuestsChange={(value) => setGuests(normalizeGuestCount(value))}
               onCartChange={setQuantity}
               onCartClear={() => setCart({})}
+              onCartReplace={setCart}
             />
           </div>
           <div className="bk-footer-divider" aria-hidden="true">

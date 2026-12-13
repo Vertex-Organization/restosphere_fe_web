@@ -1612,6 +1612,128 @@ html:has(.bk-dup-dialog[open]) {
   font-size: 13px;
 }
 
+/* The notice slides out to the left and the code step slides in from the right. */
+.bk-dup-panel.is-leaving {
+  animation: bk-step-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.bk-otp-panel {
+  animation: bk-step-in 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes bk-step-out {
+  to {
+    transform: translateX(-32px);
+    opacity: 0;
+  }
+}
+
+@keyframes bk-step-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-dup-panel.is-leaving,
+  .bk-otp-panel {
+    animation: none;
+  }
+}
+
+.bk-otp-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--color-plum);
+  color: var(--color-cream);
+}
+
+.bk-otp-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.bk-otp-input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-plum) 30%, transparent);
+  border-radius: 14px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-otp-input:focus {
+  outline: 2px solid var(--color-plum);
+  outline-offset: 1px;
+}
+
+.bk-otp-input[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+
+.bk-otp-input:disabled {
+  background: color-mix(in srgb, var(--color-plum) 5%, #fff);
+}
+
+.bk-otp-row .bk-otp-send {
+  flex: none;
+  margin-top: 0;
+  padding-inline: 18px;
+  white-space: nowrap;
+}
+
+.bk-otp-row .bk-otp-send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bk-dup-panel .bk-otp-note {
+  font-size: 13px;
+}
+
+.bk-dup-panel .bk-otp-error {
+  font-size: 13px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+.bk-editing-banner {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--color-plum);
+  color: var(--color-cream);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.bk-editing-banner p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.bk-editing-banner strong {
+  display: block;
+}
+
+.bk-editing-banner .bk-link {
+  color: var(--color-cream);
+}
+
 .bk-dup-actions {
   display: flex;
   flex-direction: column;

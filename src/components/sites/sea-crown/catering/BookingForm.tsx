@@ -2,7 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Dish } from '../../../../api/menu/types'
 import { ApiError } from '../../../../api/client'
 import { reservationService, type ReservationSettings } from '../../../../api/reservations/service'
-import type { Reservation, ReservationRequest } from '../../../../api/reservations/types'
+import type {
+  ChangeGrant,
+  Reservation,
+  ReservationRequest,
+} from '../../../../api/reservations/types'
 import { MenuIcon } from '../menu/MenuIcons'
 import DepositPanel from './DepositPanel'
 import { DuplicateBookingDialog } from './DuplicateBookingDialog'
@@ -32,6 +36,8 @@ type BookingFormProps = {
   onGuestsChange: (guests: number) => void
   onCartChange: (dishId: string, quantity: number) => void
   onCartClear: () => void
+  /** Fills the dish picker with the dishes of a booking being changed. */
+  onCartReplace: (cart: Cart) => void
 }
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh'
@@ -121,6 +127,7 @@ export function BookingForm({
   onGuestsChange,
   onCartChange,
   onCartClear,
+  onCartReplace,
 }: BookingFormProps) {
   const t = BOOKING_COPY[language]
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
@@ -177,6 +184,14 @@ export function BookingForm({
     detail: string
   } | null>(null)
   const [copied, setCopied] = useState(false)
+  // A booking the guest proved is theirs (emailed code) and is now changing in this form.
+  const [editing, setEditing] = useState<{
+    token: string
+    code: string
+    paid: boolean
+    confirmed: boolean
+  } | null>(null)
+  const [changed, setChanged] = useState(false)
 
   const slots = availableSlots(date, guests, settings)
   // Settings arrive after the first render; a picked time outside opening hours falls back to a valid slot.
@@ -188,7 +203,7 @@ export function BookingForm({
   // Keep what the guest typed for a day, so a failed or abandoned deposit payment can be retried
   // without filling the form again. A finished booking saves nothing more.
   useEffect(() => {
-    if (done) return
+    if (done || editing) return
     saveDraft({
       date,
       time,
@@ -202,7 +217,21 @@ export function BookingForm({
       acceptedPolicy,
       pending: unpaid,
     })
-  }, [done, date, time, guests, area, name, phone, email, note, cart, acceptedPolicy, unpaid])
+  }, [
+    done,
+    editing,
+    date,
+    time,
+    guests,
+    area,
+    name,
+    phone,
+    email,
+    note,
+    cart,
+    acceptedPolicy,
+    unpaid,
+  ])
 
   // Coming back from the payment page lands on the restored form, not the top of the page.
   useEffect(() => {
@@ -240,7 +269,58 @@ export function BookingForm({
     onCartClear()
   }
 
+  /** Loads the guest's own booking into the form after the emailed code was accepted. */
+  function startEditing({ token, reservation: r }: ChangeGrant) {
+    setDuplicate(null)
+    clearFailure()
+    setEditing({
+      token,
+      code: r.code,
+      paid: !!r.deposit?.paidAt,
+      confirmed: r.status === 'CONFIRMED',
+    })
+    setDate(r.date)
+    setTime(r.time.slice(0, 5))
+    setArea(r.areaId ?? '')
+    onGuestsChange(r.guests)
+    setName(r.name)
+    setPhone(r.phone)
+    setEmail(r.email ?? '')
+    setNote(r.note ?? '')
+    onCartReplace(Object.fromEntries(r.items.map((line) => [line.dishId, line.quantity])))
+    setAcceptedPolicy(r.items.length > 0)
+    document.getElementById('catering-booking')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  function stopEditing() {
+    setEditing(null)
+    forgetDraft()
+  }
+
+  async function saveChange(token: string, request: ReservationRequest) {
+    setSending(true)
+    clearFailure()
+    try {
+      const reservation = await reservationService.change(token, request)
+      setEditing(null)
+      setChanged(true)
+      finish(reservation)
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : undefined
+      if (apiError?.status === 409 && apiError.field === 'duplicate') {
+        setDuplicate({ request, detail: apiError.detail ?? '' })
+        return
+      }
+      if (apiError?.status === 403) setEditing(null)
+      setFailed(language === 'vi' && apiError?.detail ? apiError.detail : t.failed)
+      setFailedField(apiError?.field ?? '')
+    } finally {
+      setSending(false)
+    }
+  }
+
   function bookAgain() {
+    setChanged(false)
     setDone(null)
     setName('')
     setPhone('')
@@ -333,7 +413,7 @@ export function BookingForm({
       setFailedField('depositPolicy')
       return
     }
-    await send({
+    const request: ReservationRequest = {
       date: slotDate(date, slot),
       time,
       guests,
@@ -344,7 +424,9 @@ export function BookingForm({
       email: email.trim() || undefined,
       note: note.trim() || undefined,
       items: chosen.map((d) => ({ dishId: d.id, quantity: cart[d.id] })),
-    })
+    }
+    if (editing) await saveChange(editing.token, request)
+    else await send(request)
   }
 
   async function copyBookingCode(code: string) {
@@ -387,8 +469,8 @@ export function BookingForm({
               </span>
               {t.doneBadge}
             </span>
-            <h3>{t.doneTitle}</h3>
-            <p>{t.doneText(done.code)}</p>
+            <h3>{changed ? t.editingDoneTitle : t.doneTitle}</h3>
+            <p>{changed ? t.editingDoneText(done.code) : t.doneText(done.code)}</p>
           </div>
 
           <div className="bk-ticket-code-box">
@@ -498,7 +580,18 @@ export function BookingForm({
             {language === 'vi' ? 'Đang tải cấu hình đặt bàn…' : 'Loading booking settings…'}
           </p>
         )}
-        {restored && (
+        {editing && (
+          <div className="bk-editing-banner" role="status">
+            <p>
+              <strong>{t.editingBanner(editing.code)}</strong>
+              {editing.paid ? t.editingPaidRule : editing.confirmed ? t.editingConfirmedRule : null}
+            </p>
+            <button type="button" className="bk-link" onClick={stopEditing}>
+              {t.editingCancel}
+            </button>
+          </div>
+        )}
+        {restored && !editing && (
           <div className="bk-draft-banner" role="status">
             <p>
               {unpaid ? t.draftUnpaid : t.draftRestored}{' '}
@@ -667,6 +760,7 @@ export function BookingForm({
                   id="bk-phone"
                   name="phone"
                   value={phone}
+                  readOnly={!!editing}
                   onChange={(e) => setPhone(e.target.value)}
                   type="tel"
                   autoComplete="tel"
@@ -823,7 +917,13 @@ export function BookingForm({
               type="submit"
               disabled={sending || !onlineAllowed || !slots.length}
             >
-              {sending ? t.submitting : t.submit}
+              {editing
+                ? sending
+                  ? t.editingSaving
+                  : t.editingSubmit
+                : sending
+                  ? t.submitting
+                  : t.submit}
             </button>
             <p>{t.requiredHint}</p>
           </div>
@@ -843,8 +943,19 @@ export function BookingForm({
               )
             : undefined
         }
+        target={
+          duplicate
+            ? {
+                phone: duplicate.request.phone,
+                date: duplicate.request.date,
+                time: duplicate.request.time,
+                durationMinutes: DURATION_MINUTES,
+              }
+            : undefined
+        }
         language={language}
         onClose={() => setDuplicate(null)}
+        onVerified={startEditing}
       />
     </form>
   )

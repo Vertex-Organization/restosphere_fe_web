@@ -31,6 +31,24 @@ export interface ReservationRequest {
   items: PreorderLine[]
 }
 
+/** Which booking a guest wants to change: by code, or by the slot a duplicate booking hit. */
+export type ChangeTarget =
+  | { code: string; phone: string }
+  | { phone: string; date: string; time: string; durationMinutes?: number }
+
+export interface ChangeCodeSent {
+  /** The booking's email, partly hidden (k***e@gmail.com). */
+  email: string
+  resendAfterSeconds: number
+  expiresInSeconds: number
+}
+
+export interface ChangeGrant {
+  /** Lets the guest save one change; valid for 30 minutes. */
+  token: string
+  reservation: Reservation
+}
+
 export interface Deposit {
   /** Whole VND. */
   amount: number
