@@ -20,7 +20,7 @@ const NAV: {
   { page: 'orders', label: 'Đơn hàng', icon: 'list' },
   { page: 'kitchen', label: 'Giám sát bếp', icon: 'cookingPot' },
   { page: 'approvals', label: 'Chờ duyệt', icon: 'checkCircle' },
-  { page: 'incidents', label: 'Sự cố', icon: 'clipboard' },
+  // Demo scope: incidents remain accessible by URL only.
   {
     page: 'menu',
     label: 'Món ăn',
@@ -29,8 +29,7 @@ const NAV: {
     group: 'Thực đơn',
   },
   { page: 'categories', label: 'Danh mục', icon: 'list' },
-  { page: 'banners', label: 'Ảnh quảng bá', icon: 'image', group: 'Cửa hàng' },
-  { page: 'customers', label: 'Khách hàng', icon: 'users', group: 'Khách hàng' },
+  // Banner and customer management are also outside the demo navigation.
   // Staffing (employees, shifts) is out of scope for this phase: hidden from the menu, APIs kept.
   { page: 'discounts', label: 'Mã giảm giá', icon: 'percent', group: 'Kinh doanh' },
   { page: 'reports', label: 'Báo cáo', icon: 'cash' },

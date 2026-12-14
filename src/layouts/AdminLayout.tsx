@@ -13,9 +13,8 @@ const NAV_ITEMS: (Omit<StaffNavItem, 'to'> & { page: AdminPage })[] = [
   { page: 'dashboard', label: 'Tổng quan', icon: 'board', group: 'Quản trị' },
   { page: 'users', label: 'Tài khoản', icon: 'users', group: 'Người dùng' },
   { page: 'roles', label: 'Phân quyền', icon: 'checkCircle' },
-  { page: 'restaurant', label: 'Thông tin nhà hàng', icon: 'utensils', group: 'Nhà hàng' },
-  { page: 'content', label: 'Trang nội dung', icon: 'clipboard' },
-  { page: 'settings', label: 'Cài đặt', icon: 'edit' },
+  // Demo scope: restaurant and content editors remain accessible by URL only.
+  { page: 'settings', label: 'Cài đặt', icon: 'edit', group: 'Nhà hàng' },
   { page: 'audit-logs', label: 'Nhật ký hoạt động', icon: 'history' },
   { page: 'profile', label: 'Cá nhân', icon: 'user', group: 'Tài khoản' },
 ]
