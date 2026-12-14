@@ -89,11 +89,12 @@ test('only the kinds the restaurant works with are shown, with Vietnamese labels
   const list = await approvals.listApprovals()
   assert.deepEqual(
     list.map((r) => r.id),
-    ['1', '2', '3'],
+    ['1', '2', '3', '5'],
   )
   assert.equal(approvals.APPROVAL_TYPE_LABEL.MENU_STATUS, 'Đổi trạng thái món')
   assert.equal(approvals.APPROVAL_TYPE_LABEL.DISCOUNT, 'Giảm giá')
   assert.equal(approvals.APPROVAL_TYPE_LABEL.PAYMENT_VOID, 'Hủy giao dịch')
+  assert.equal(approvals.APPROVAL_TYPE_LABEL.RESERVATION, 'Hủy đặt bàn')
 })
 
 test('a request carries its amount, requester, reason and the menu status it asks for', async () => {
@@ -121,4 +122,5 @@ test('the action word follows the kind of request', () => {
   assert.equal(approvals.approveLabel('MENU_STATUS'), 'Duyệt đổi trạng thái')
   assert.equal(approvals.approveLabel('DISCOUNT'), 'Duyệt giảm giá')
   assert.equal(approvals.approveLabel('PAYMENT_VOID'), 'Duyệt hủy giao dịch')
+  assert.equal(approvals.approveLabel('RESERVATION'), 'Duyệt hủy đặt bàn')
 })
