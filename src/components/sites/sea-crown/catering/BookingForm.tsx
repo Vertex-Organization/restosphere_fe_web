@@ -1,7 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import type { Dish } from '../../../../api/menu/types'
 import { ApiError } from '../../../../api/client'
-import { reservationService, type ReservationSettings } from '../../../../api/reservations/service'
+import {
+  reservationService,
+  type ReservationAvailability,
+  type ReservationSettings,
+} from '../../../../api/reservations/service'
 import type {
   ChangeGrant,
   Reservation,
@@ -12,6 +16,9 @@ import DepositPanel from './DepositPanel'
 import { DuplicateBookingDialog } from './DuplicateBookingDialog'
 import { GuestTablePicker } from './GuestTablePicker'
 import { overlappingBooking, rememberBooking } from './bookingMemory'
+import { CrabLoader } from './CrabLoader'
+import { zoneKindOf } from './zoneScenes'
+import { CONTACT_FIELDS, validateContact, type ContactField } from './contactValidation'
 import { clearDraft, draftExpiresAt, saveDraft, type BookingDraft } from './bookingDraft'
 import {
   bookingSlots,
@@ -39,6 +46,9 @@ type BookingFormProps = {
   /** The guest's own booking, verified by an emailed code on the search page, to change here. */
   grant: ChangeGrant | null
 }
+
+// three.js is loaded only when a guest opens a zone view.
+const ZoneViewer = lazy(() => import('./ZoneViewer'))
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
@@ -185,6 +195,22 @@ export function BookingForm({
     setFailed('')
     setFailedField('')
   }
+  // Contact fields are checked here before sending. A field shows its error once the guest has left
+  // it or pressed submit, and the error goes away as soon as the value is fixed.
+  const contactErrors = validateContact({ name, phone, email }, language)
+  const [contactTouched, setContactTouched] = useState<Partial<Record<ContactField, boolean>>>({})
+  const touchContact = (field: ContactField) =>
+    setContactTouched((current) => (current[field] ? current : { ...current, [field]: true }))
+  const contactError = (field: ContactField) =>
+    contactTouched[field] && contactErrors[field] ? (
+      <p className="bk-error bk-field-error" id={`bk-${field}-error`} role="alert">
+        {contactErrors[field]}
+      </p>
+    ) : (
+      fieldError(field)
+    )
+  const contactInvalid = (field: ContactField) =>
+    (contactTouched[field] && !!contactErrors[field]) || failedField === field
   const [done, setDone] = useState<Reservation | null>(null)
   const [duplicate, setDuplicate] = useState<{
     request: ReservationRequest
@@ -215,6 +241,59 @@ export function BookingForm({
     slots.find((s) => s.time === picked) ?? slots.find((s) => s.time === defaultTime(slots))
   const time = slot?.time ?? ''
   const lunchSlots = slots.filter(isLunch)
+
+  // Ask which zones are already full for this date, time and party size, so a full zone cannot be
+  // picked. Only a preview: the server checks again on submit, and a failed check blocks nothing.
+  const slotDay = slot ? slotDate(date, slot) : ''
+  const editingCode = editing?.code
+  const ownPhone = own?.phone
+  // An answer is kept with the query it answers, so an old answer never shows for a new choice.
+  const availabilityKey = [slotDay, time, guests, editingCode ?? ''].join('|')
+  const [checked, setChecked] = useState<{ key: string; value: ReservationAvailability } | null>(
+    null,
+  )
+  const availability = checked?.key === availabilityKey ? checked.value : null
+  useEffect(() => {
+    if (!settings || !slotDay || !time) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      reservationService
+        .availability(
+          {
+            date: slotDay,
+            time,
+            guests,
+            durationMinutes: DURATION_MINUTES,
+            ...(editingCode && ownPhone ? { code: editingCode, phone: ownPhone } : {}),
+          },
+          controller.signal,
+        )
+        .then((value) => setChecked({ key: availabilityKey, value }))
+        .catch(() => {})
+    }, 250)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [settings, slotDay, time, guests, editingCode, ownPhone, availabilityKey])
+  const areaFull = (id: string) =>
+    !!availability &&
+    (availability.restaurantFull || !!availability.areas.find((a) => a.id === id)?.full)
+  const restaurantFull = !!availability?.restaurantFull
+  const pickedAreaFull = area !== '' && areaFull(area)
+  // A zone whose tables hold fewer seats than the party can never take it, whatever the time; known
+  // from settings as soon as the guest picks the party size. The server refuses it again on submit.
+  const areaTooSmall = (id: string) => {
+    const capacity = settings?.areas.find((a) => a.id === id)?.capacity
+    return (
+      (capacity != null && capacity < guests) ||
+      !!availability?.areas.find((a) => a.id === id)?.tooSmall
+    )
+  }
+  const pickedAreaTooSmall = area !== '' && areaTooSmall(area)
+  const pickedAreaInfo = settings?.areas.find((a) => a.id === area)
+  const [viewing, setViewing] = useState<string | null>(null)
+  const viewingArea = settings?.areas.find((a) => a.id === viewing)
 
   // Keep what the guest typed for a day, so a failed or abandoned deposit payment can be retried
   // without filling the form again. A finished booking saves nothing more.
@@ -400,7 +479,21 @@ export function BookingForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!onlineAllowed || sending || !slot) return
+    const firstInvalid = CONTACT_FIELDS.find((field) => contactErrors[field])
+    if (firstInvalid) {
+      setContactTouched({ name: true, phone: true, email: true })
+      document.getElementById(`bk-${firstInvalid}`)?.focus()
+      return
+    }
+    if (
+      !onlineAllowed ||
+      sending ||
+      !slot ||
+      restaurantFull ||
+      pickedAreaFull ||
+      pickedAreaTooSmall
+    )
+      return
     if (chosen.length > 0 && !acceptedPolicy) {
       setFailed(t.depositPolicyNeeded)
       setFailedField('depositPolicy')
@@ -693,31 +786,85 @@ export function BookingForm({
                   type="button"
                   role="radio"
                   aria-checked={area === ''}
-                  className={`bk-area-card${area === '' ? ' is-selected' : ''}`}
+                  className={`bk-area-card${area === '' ? ' is-selected' : ''}${restaurantFull ? ' is-full' : ''}`}
+                  disabled={restaurantFull}
                   onClick={() => setArea('')}
                 >
                   <strong className="bk-area-name">{t.noAreaPreference}</strong>
+                  {restaurantFull && <span className="bk-area-full">{t.areaFull}</span>}
                 </button>
                 {settings?.areas.map((a) => {
                   const selected = area === a.id
+                  const tooSmall = areaTooSmall(a.id)
+                  const full = !tooSmall && areaFull(a.id)
+                  const blocked = tooSmall || full
                   return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      className={`bk-area-card${selected ? ' is-selected' : ''}`}
-                      onClick={() => setArea(a.id)}
-                    >
-                      <div className="bk-area-card-top">
-                        <span className="bk-area-icon">{AREA_ICON}</span>
-                      </div>
-                      <strong className="bk-area-name">{a.name}</strong>
-                    </button>
+                    <div key={a.id} className="bk-area-item">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        // A blocked zone stays clickable only while it is the picked one, so the
+                        // guest sees why the form is blocked; it cannot be picked anew.
+                        disabled={blocked && !selected}
+                        className={`bk-area-card${selected ? ' is-selected' : ''}${blocked ? ' is-full' : ''}`}
+                        onClick={() => setArea(a.id)}
+                      >
+                        <div className="bk-area-card-top">
+                          <span className="bk-area-icon">{AREA_ICON}</span>
+                          {tooSmall ? (
+                            <span className="bk-area-full">{t.areaTooSmall}</span>
+                          ) : (
+                            full && <span className="bk-area-full">{t.areaFull}</span>
+                          )}
+                        </div>
+                        <strong className="bk-area-name">{a.name}</strong>
+                        {a.capacity != null && (
+                          <span className="bk-area-cap">
+                            {t.areaCapacity(a.tables ?? 0, a.capacity)}
+                          </span>
+                        )}
+                      </button>
+                      {zoneKindOf(a.name) && (
+                        <button
+                          type="button"
+                          className="bk-area-view"
+                          onClick={() => setViewing(a.id)}
+                        >
+                          {t.viewArea}
+                        </button>
+                      )}
+                    </div>
                   )
                 })}
               </div>
-              {area === '' && <p className="bk-summary-note">{t.noAreaHint}</p>}
+              {restaurantFull ? (
+                <p className="bk-error" role="alert">
+                  {t.restaurantFull}
+                </p>
+              ) : pickedAreaTooSmall ? (
+                <p className="bk-error" role="alert">
+                  {t.areaTooSmallPicked(pickedAreaInfo?.capacity ?? 0, guests)}
+                </p>
+              ) : pickedAreaFull ? (
+                <p className="bk-error" role="alert">
+                  {t.areaFullPicked}
+                </p>
+              ) : (
+                area === '' && <p className="bk-summary-note">{t.noAreaHint}</p>
+              )}
+              {viewingArea && (
+                <Suspense fallback={<CrabLoader language={language} overlay />}>
+                  <ZoneViewer
+                    language={language}
+                    area={viewingArea}
+                    areas={settings?.areas ?? []}
+                    // Evening bookings open on the night view.
+                    night={!time || time >= '17:30'}
+                    onClose={() => setViewing(null)}
+                  />
+                </Suspense>
+              )}
               {fieldError('areaId')}
             </div>
           </fieldset>
@@ -740,10 +887,13 @@ export function BookingForm({
                   name="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                  onBlur={() => touchContact('name')}
+                  aria-invalid={contactInvalid('name')}
+                  aria-describedby={contactInvalid('name') ? 'bk-name-error' : undefined}
                   autoComplete="name"
                   placeholder={t.namePlaceholder}
                 />
-                {fieldError('name')}
+                {contactError('name')}
               </div>
               <div className="sb-catering-field">
                 <label htmlFor="bk-phone">
@@ -755,26 +905,34 @@ export function BookingForm({
                   value={phone}
                   readOnly={!!editing}
                   onChange={(e) => setPhone(e.target.value)}
+                  onBlur={() => touchContact('phone')}
+                  aria-invalid={contactInvalid('phone')}
+                  aria-describedby={contactInvalid('phone') ? 'bk-phone-error' : undefined}
                   type="tel"
                   autoComplete="tel"
                   placeholder={t.phonePlaceholder}
                 />
-                {fieldError('phone')}
+                {contactError('phone')}
               </div>
             </div>
 
             <div className="sb-catering-field">
-              <label htmlFor="bk-email">{t.email}</label>
+              <label htmlFor="bk-email">
+                {t.email} <span>*</span>
+              </label>
               <input
                 id="bk-email"
                 name="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => touchContact('email')}
+                aria-invalid={contactInvalid('email')}
+                aria-describedby={contactInvalid('email') ? 'bk-email-error' : undefined}
                 type="email"
                 autoComplete="email"
                 placeholder={t.emailPlaceholder}
               />
-              {fieldError('email')}
+              {contactError('email')}
             </div>
 
             <div className="sb-catering-field">
@@ -908,7 +1066,14 @@ export function BookingForm({
             <button
               className="sb-catering-submit"
               type="submit"
-              disabled={sending || !onlineAllowed || !slots.length}
+              disabled={
+                sending ||
+                !onlineAllowed ||
+                !slots.length ||
+                restaurantFull ||
+                pickedAreaFull ||
+                pickedAreaTooSmall
+              }
             >
               {editing
                 ? sending

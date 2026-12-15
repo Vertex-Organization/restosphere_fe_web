@@ -1327,6 +1327,205 @@
 
 /* Visual Seating Area Cards */
 
+/* A zone card plus its "view zone" link; the link sits on the card, outside the radio button. */
+.bk-area-item {
+  position: relative;
+  display: flex;
+}
+
+.bk-area-item > .bk-area-card {
+  flex: 1;
+  padding-bottom: 40px;
+}
+
+.bk-area-view {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-plum);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.bk-area-view:hover,
+.bk-area-view:focus-visible {
+  color: var(--color-dark);
+}
+
+/* Zone 3D view */
+.bk-zone-dialog {
+  overscroll-behavior: contain;
+  width: min(1080px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: #15110e;
+  color: #f2e8d8;
+  box-shadow: 0 30px 80px -20px rgb(0 0 0 / 60%);
+}
+
+.bk-zone-dialog::backdrop {
+  background: rgb(10 8 6 / 72%);
+  backdrop-filter: blur(4px);
+}
+
+.bk-zone-panel {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px 18px;
+}
+
+.bk-zone-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.bk-zone-head > div {
+  flex: 1;
+}
+
+.bk-zone-eyebrow {
+  color: #c9a46a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.bk-zone-head h2 {
+  margin: 4px 0 6px;
+  font-size: 24px;
+  color: #fbf4e8;
+}
+
+.bk-zone-desc {
+  margin: 0;
+  max-width: 70ch;
+  color: #cbbfae;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.bk-zone-close {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgb(201 164 106 / 40%);
+  border-radius: 999px;
+  background: transparent;
+  color: #f2e8d8;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bk-zone-close:hover {
+  background: rgb(201 164 106 / 16%);
+}
+
+.bk-zone-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0d0b09;
+  cursor: grab;
+}
+
+.bk-zone-stage:active {
+  cursor: grabbing;
+}
+
+.bk-zone-stage canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bk-zone-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #cbbfae;
+  font-size: 14px;
+}
+
+.bk-zone-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bk-zone-angles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bk-zone-angle {
+  padding: 7px 14px;
+  border: 1px solid rgb(201 164 106 / 35%);
+  border-radius: 999px;
+  background: transparent;
+  color: #e9dcc6;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bk-zone-angle:hover {
+  border-color: #c9a46a;
+}
+
+.bk-zone-angle.is-active {
+  border-color: #c9a46a;
+  background: #c9a46a;
+  color: #1a140f;
+}
+
+.bk-zone-rotate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #e9dcc6;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bk-zone-rotate input {
+  accent-color: #c9a46a;
+}
+
+.bk-zone-hint {
+  margin: 0;
+  color: #9d917f;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .bk-zone-panel {
+    padding: 14px;
+  }
+
+  .bk-zone-stage {
+    aspect-ratio: 4 / 3;
+  }
+}
+
 .bk-area-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1358,6 +1557,29 @@
   border-color: var(--color-plum);
   background: var(--menu-soft);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-plum) 20%, transparent);
+}
+
+.bk-area-card.is-full {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--color-muted) 8%, #fff);
+}
+
+.bk-area-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.bk-area-card:disabled:hover {
+  border-color: color-mix(in srgb, var(--color-plum) 16%, transparent);
+}
+
+.bk-area-full {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #b42318 12%, #fff);
+  color: #b42318;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .bk-area-card-top {
@@ -2307,4 +2529,263 @@ html:has(.bk-dup-dialog[open]) {
   border: 1px solid color-mix(in srgb, var(--color-plum) 15%, transparent);
   border-radius: 12px;
   background: #fff;
+}
+
+.bk-zone-time {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Full screen: the dialog fills the window and the 3D view takes all the room left. */
+.bk-zone-dialog.is-full {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+}
+
+.bk-zone-dialog.is-full .bk-zone-panel {
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  box-sizing: border-box;
+}
+
+.bk-zone-dialog.is-full .bk-zone-stage {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+
+.bk-zone-dialog.is-full .bk-zone-desc {
+  display: none;
+}
+
+/* Crab loader shown while a zone's 3D view loads. Transforms only, so it keeps moving. */
+.bk-crab-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 40%, #2a201a 0%, #120e0b 70%);
+  color: #e9dcc6;
+  text-align: center;
+}
+
+.bk-crab-loader.is-overlay {
+  position: fixed;
+  z-index: 9500;
+  background: rgb(10 8 6 / 82%);
+  backdrop-filter: blur(4px);
+}
+
+.bk-crab-track {
+  position: relative;
+  width: 260px;
+  height: 120px;
+  border-bottom: 1px solid rgb(201 164 106 / 45%);
+}
+
+.bk-crab-walker {
+  position: absolute;
+  left: calc(50% - 60px);
+  bottom: 0;
+  width: 120px;
+  height: 84px;
+  animation: bk-crab-walk 2.6s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.bk-crab-walker .sb-intro-crab {
+  position: absolute;
+  inset: auto 0 0;
+  top: auto;
+  width: 120px;
+  height: 84px;
+  color: #c9a56b;
+  transform: none;
+  animation: bk-crab-bob 0.32s ease-in-out infinite alternate;
+}
+
+.bk-crab-walker .sb-intro-crab-fill {
+  fill: #2a201a;
+}
+
+.bk-crab-walker [data-crab-leg] {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: bk-crab-leg 0.32s ease-in-out infinite alternate;
+}
+
+.bk-crab-walker [data-crab-leg='b'] {
+  animation-delay: -0.16s;
+}
+
+.bk-crab-walker [data-crab-claw] {
+  transform-box: fill-box;
+  transform-origin: 90% 90%;
+  animation: bk-crab-snap 0.9s ease-in-out infinite;
+}
+
+/* A little plate of seafood carried above the shell. */
+.bk-crab-plate {
+  position: absolute;
+  left: 34px;
+  top: -6px;
+  width: 52px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #fbfaf6 0 40%, #d8cfc0 41% 60%, #c9a56b 61%);
+  box-shadow: 0 6px 0 -4px #c9a56b;
+  animation: bk-crab-bob 0.32s ease-in-out infinite alternate;
+}
+
+.bk-crab-plate::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: -6px;
+  width: 20px;
+  height: 10px;
+  border-radius: 10px 10px 4px 4px;
+  background: #b40000;
+}
+
+.bk-crab-bubble {
+  position: absolute;
+  bottom: 30px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid rgb(201 164 106 / 60%);
+  border-radius: 50%;
+  opacity: 0;
+  animation: bk-crab-bubble 2.4s ease-out infinite;
+}
+
+.bk-crab-bubble.b1 {
+  left: 30%;
+}
+
+.bk-crab-bubble.b2 {
+  left: 55%;
+  width: 6px;
+  height: 6px;
+  animation-delay: 0.8s;
+}
+
+.bk-crab-bubble.b3 {
+  left: 72%;
+  animation-delay: 1.6s;
+}
+
+.bk-crab-text {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bk-crab-progress {
+  width: 220px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(201 164 106 / 18%);
+}
+
+.bk-crab-progress span {
+  display: block;
+  height: 100%;
+  background: #c9a56b;
+  transform-origin: left;
+  transition: transform 0.4s ease;
+}
+
+@keyframes bk-crab-walk {
+  from {
+    transform: translateX(-80px);
+  }
+  to {
+    transform: translateX(80px);
+  }
+}
+
+@keyframes bk-crab-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes bk-crab-leg {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes bk-crab-snap {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  70% {
+    transform: rotate(-14deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes bk-crab-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px) scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-crab-walker,
+  .bk-crab-walker *,
+  .bk-crab-plate,
+  .bk-crab-bubble {
+    animation: none;
+  }
+}
+
+/* Contact field errors (name, phone, email): red border and message right under the input */
+
+.sb-catering-field > p.bk-error {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 17px;
+  font-weight: 600;
+  color: #c0392b;
+}
+
+.sb-catering-field input[aria-invalid='true'] {
+  border-color: #c0392b;
+  background: #fff8f7;
+}
+
+.sb-catering-field input[aria-invalid='true']:focus {
+  border-color: #c0392b;
+  box-shadow: 0 0 0 2px rgb(192 57 43 / 18%);
 }

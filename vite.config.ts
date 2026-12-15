@@ -42,6 +42,9 @@ export default defineConfig(({ command, mode }) => {
         'gsap/ScrollTrigger',
         'lenis',
         'matter-js',
+        'three',
+        'three/examples/jsm/controls/OrbitControls.js',
+        'three/examples/jsm/environments/RoomEnvironment.js',
       ],
     },
     // Bind one dual-stack socket. On Windows, `localhost` requests may use

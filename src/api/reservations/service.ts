@@ -26,7 +26,45 @@ export interface ReservationSettings {
   /** Opening window in minutes from local midnight; close may exceed 1440 for overnight. Absent = no limit. */
   openMinutes?: number
   closeMinutes?: number
-  areas: { id: string; name: string }[]
+  /** capacity = seats of the zone's usable tables; a larger party cannot pick the zone. */
+  areas: {
+    id: string
+    name: string
+    capacity?: number
+    tables?: number
+    /** The zone on the manager's floor plan: legacy frame, order and saved region (percent). */
+    floorZone?: number
+    sortOrder?: number
+    plan?: { x: number; y: number; w: number; h: number }
+    /** Every table of the zone with its floor plan placement, as the manager's plan lays it out. */
+    layout?: TableLayout[]
+  }[]
+}
+
+export interface TableLayout {
+  code: string
+  seats: number
+  /** Saved placement in percent of the floor image; absent while the table uses its legacy slot. */
+  plan?: { x: number; y: number; w: number; h: number; rotation: number; shape: 'RECT' | 'ROUND' }
+  floorSlot?: number
+  outOfService?: boolean
+}
+
+/** Which zones cannot take the party at that time (same count as on submit; nothing is held). */
+export interface ReservationAvailability {
+  restaurantFull: boolean
+  /** tooSmall: the party is larger than every seat of the zone, even when it is empty. */
+  areas: { id: string; full: boolean; tooSmall?: boolean }[]
+}
+
+export interface AvailabilityQuery {
+  date: string
+  time: string
+  guests: number
+  durationMinutes?: number
+  /** The guest's own booking being changed (code + phone) does not count against itself. */
+  code?: string
+  phone?: string
 }
 
 // Reservation endpoints return Vietnamese, customer-safe reasons; surface them instead of the generic message.
@@ -42,6 +80,12 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 export const reservationService = {
   settings: () => request<ReservationSettings>('reservations/settings'),
+  availability: (query: AvailabilityQuery, signal?: AbortSignal) =>
+    request<ReservationAvailability>('reservations/availability', {
+      method: 'POST',
+      body: JSON.stringify(query),
+      signal,
+    }),
   create: (body: ReservationRequest) =>
     request<Reservation>('reservations', {
       method: 'POST',
