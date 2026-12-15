@@ -72,14 +72,6 @@
   user-select: none;
 }
 
-/* The cloth hangs past the table edge; grabbing that hem turns the table too. */
-.sb-palazzo-table::before {
-  content: '';
-  position: absolute;
-  inset: -12%;
-  border-radius: 50%;
-}
-
 .sb-palazzo-table:active {
   cursor: grabbing;
 }
@@ -94,21 +86,15 @@
   pointer-events: none;
 }
 
-/* The cloth hangs past the table edge in soft folds, so the image is larger than the table
-   and carries its own hem; the shadow follows that hem instead of a perfect circle. */
 .sb-palazzo-tabletop {
-  inset: -10%;
-  width: 120%;
-  height: 120%;
-  border-radius: 0;
-  object-fit: contain;
-  filter: drop-shadow(0 28px 40px rgb(0 0 0 / 55%));
+  object-fit: cover;
+  box-shadow: 0 40px 90px rgb(0 0 0 / 60%);
 }
 
 .sb-palazzo-table-sheen {
   background:
-    radial-gradient(circle at 38% 34%, rgb(255 226 180 / 14%) 0%, transparent 45%),
-    radial-gradient(circle at 50% 50%, transparent 70%, rgb(0 0 0 / 22%) 100%);
+    radial-gradient(circle at 38% 34%, rgb(255 226 180 / 16%) 0%, transparent 45%),
+    radial-gradient(circle at 50% 50%, transparent 62%, rgb(0 0 0 / 35%) 100%);
 }
 
 .sb-palazzo-plates {
