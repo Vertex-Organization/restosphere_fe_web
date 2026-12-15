@@ -2311,22 +2311,93 @@ html:has(.bk-dup-dialog[open]) {
   background: #fff;
 }
 
-/* Thanks and hotline under the done text. */
+/* What the guest waits for after booking: one labelled line per fact. */
+.bk-done-reply {
+  display: grid;
+  gap: 0;
+  margin: 4px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
+}
+
+.bk-done-reply > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
+}
+
+.bk-done-reply dt {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.bk-done-reply dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .bk-done-thanks {
   margin: 0;
   font-weight: 600;
 }
 
+/* Hotline ticker along the bottom edge of the ticket, right to left, looping. */
 .bk-done-hotline {
+  margin: 0 -36px -36px;
+  overflow: hidden;
+  border-top: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
+  border-radius: 0 0 22px 22px;
+  background: color-mix(in srgb, var(--color-plum) 6%, transparent);
+}
+
+.bk-done-hotline-track {
+  display: flex;
+  width: max-content;
+  animation: bk-ticker 22s linear infinite;
+}
+
+.bk-done-hotline:hover .bk-done-hotline-track {
+  animation-play-state: paused;
+}
+
+.bk-done-hotline p {
   margin: 0;
+  padding: 12px 0;
+  padding-right: 80vw;
   font-size: 14px;
-  opacity: 0.85;
+  white-space: nowrap;
 }
 
 .bk-done-hotline a {
-  color: inherit;
-  font-weight: 600;
-  white-space: nowrap;
+  color: var(--color-plum);
+  font-weight: 700;
+}
+
+@keyframes bk-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-done-hotline-track {
+    animation: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .bk-done-reply > div {
+    grid-template-columns: 1fr;
+  }
+
+  .bk-done-hotline {
+    margin: 0 -18px -22px;
+  }
 }
 
 /* The booking code never breaks across lines, even on 320px phones. */

@@ -497,21 +497,26 @@ export function BookingForm({
               {t.doneBadge}
             </span>
             <h3>{changed ? t.editingDoneTitle : t.doneTitle}</h3>
-            <p>
-              {changed
-                ? t.editingDoneText(done.code)
-                : t.doneText(
-                    done.email || email,
-                    replyText,
-                    !!done.deposit && !done.deposit.paidAt && !done.deposit.payos,
-                  )}
-            </p>
-            {!changed && <p className="bk-done-thanks">{t.doneThanks}</p>}
-            {hotline && (
-              <p className="bk-done-hotline">
-                {t.doneHotline} <a href={hotline}>{restaurant?.hotline}</a>.
-              </p>
+            <p>{changed ? t.editingDoneText(done.code) : t.doneText}</p>
+            {!changed && (
+              <dl className="bk-done-reply">
+                <div>
+                  <dt>{t.doneReplyEmail}</dt>
+                  <dd>{done.email || email}</dd>
+                </div>
+                <div>
+                  <dt>{t.doneReplyTime}</dt>
+                  <dd>{replyText}</dd>
+                </div>
+                {done.deposit && !done.deposit.paidAt && !done.deposit.payos && (
+                  <div>
+                    <dt>{t.doneDeposit}</dt>
+                    <dd>{t.doneDepositValue(formatMoney(done.deposit.amount, language))}</dd>
+                  </div>
+                )}
+              </dl>
             )}
+            {!changed && <p className="bk-done-thanks">{t.doneThanks}</p>}
           </div>
 
           <div className="bk-ticket-code-box">
@@ -605,6 +610,20 @@ export function BookingForm({
             {t.doneAgain}
           </button>
         </div>
+
+        {hotline && (
+          // Two copies side by side so the line loops without a gap; the copy is hidden from
+          // screen readers.
+          <div className="bk-done-hotline">
+            <div className="bk-done-hotline-track">
+              {[0, 1].map((copy) => (
+                <p key={copy} aria-hidden={copy === 1 || undefined}>
+                  {t.doneHotline} <a href={hotline}>{restaurant?.hotline}</a>
+                </p>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     )
   }

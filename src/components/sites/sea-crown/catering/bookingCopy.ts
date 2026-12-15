@@ -152,10 +152,11 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Phiếu Xác Nhận Đặt Tiệc',
     doneTitle: 'Đã ghi nhận yêu cầu đặt bàn!',
-    doneText: (email: string, reply: string, withDeposit: boolean) =>
-      `Yêu cầu đặt bàn của quý khách đã được gửi tới nhà hàng. Nhà hàng sẽ phản hồi${
-        withDeposit ? ', kèm mã QR đặt cọc,' : ''
-      } qua email ${email} của quý khách ${reply}.`,
+    doneText: 'Yêu cầu đặt bàn của quý khách đã được gửi tới nhà hàng.',
+    doneReplyEmail: 'Phản hồi qua email',
+    doneReplyTime: 'Thời gian phản hồi',
+    doneDeposit: 'Gửi kèm email',
+    doneDepositValue: (amount: string) => `Mã QR đặt cọc ${amount}`,
     doneThanks: 'Xin chân thành cảm ơn quý khách!',
     doneHotline: 'Mọi thắc mắc xin vui lòng liên hệ hotline',
     replySoon: 'trong khoảng 30 phút',
@@ -298,10 +299,11 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Reservation Pass',
     doneTitle: 'Booking request received!',
-    doneText: (email: string, reply: string, withDeposit: boolean) =>
-      `Your booking request has been sent to the restaurant. We will reply${
-        withDeposit ? ', with a QR code for the deposit,' : ''
-      } by email to ${email} ${reply}.`,
+    doneText: 'Your booking request has been sent to the restaurant.',
+    doneReplyEmail: 'Reply by email to',
+    doneReplyTime: 'Reply time',
+    doneDeposit: 'Included in the email',
+    doneDepositValue: (amount: string) => `QR code for the ${amount} deposit`,
     doneThanks: 'Thank you very much!',
     doneHotline: 'For any questions, please call our hotline',
     replySoon: 'within about 30 minutes',
