@@ -130,7 +130,8 @@ export const BOOKING_COPY = {
     namePlaceholder: 'VD: Nguyễn Văn An',
     phone: 'Số điện thoại liên hệ',
     phonePlaceholder: 'VD: 0901 234 567',
-    email: 'Email nhận xác nhận (không bắt buộc)',
+    email: 'Email nhận phản hồi *',
+    emailNeeded: 'Vui lòng nhập email để nhà hàng gửi phản hồi về lịch đặt.',
     emailPlaceholder: 'you@example.com',
     note: 'Ghi chú & yêu cầu đặc biệt',
     notePlaceholder: 'Dị ứng thực phẩm, ghế trẻ em, yêu cầu trang trí sinh nhật, xuất hóa đơn VAT…',
@@ -151,8 +152,10 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Phiếu Xác Nhận Đặt Tiệc',
     doneTitle: 'Đã ghi nhận yêu cầu đặt bàn!',
-    doneText: (code: string) =>
-      `Cảm ơn bạn đã chọn The Sea's Crown. Nhân viên lễ tân sẽ gọi lại trong giờ mở cửa để xác nhận bàn mã ${code}.`,
+    doneText: (code: string, email: string, reply: string) =>
+      `Cảm ơn bạn đã chọn The Sea's Crown. Lễ tân sẽ kiểm tra bàn cho mã ${code} và phản hồi qua email ${email} ${reply}.`,
+    replySoon: 'trong khoảng 30 phút',
+    replyBy: (time: string, date: string) => `trước ${time} ngày ${date}`,
     bookingCodeLabel: 'Mã đặt bàn của bạn',
     copyCode: 'Sao chép mã',
     copiedCode: 'Đã sao chép!',
@@ -269,7 +272,8 @@ export const BOOKING_COPY = {
     namePlaceholder: 'e.g. Alex Nguyen',
     phone: 'Phone number',
     phonePlaceholder: 'e.g. 0901 234 567',
-    email: 'Email for confirmation (optional)',
+    email: 'Email for our reply *',
+    emailNeeded: 'Please enter an email so the restaurant can reply about your booking.',
     emailPlaceholder: 'you@example.com',
     note: 'Special requests & notes',
     notePlaceholder: 'Allergies, high chair, birthday table setup, VAT invoice…',
@@ -290,8 +294,10 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Reservation Pass',
     doneTitle: 'Booking request received!',
-    doneText: (code: string) =>
-      `Thank you for choosing The Sea's Crown. Our host team will call you during opening hours to confirm reservation ${code}.`,
+    doneText: (code: string, email: string, reply: string) =>
+      `Thank you for choosing The Sea's Crown. Our host team will check a table for ${code} and reply to ${email} ${reply}.`,
+    replySoon: 'within about 30 minutes',
+    replyBy: (time: string, date: string) => `by ${time} on ${date}`,
     bookingCodeLabel: 'Your Reservation Code',
     copyCode: 'Copy code',
     copiedCode: 'Copied!',

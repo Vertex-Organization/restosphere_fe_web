@@ -17,6 +17,7 @@ import {
   bookingSlots,
   isBookableSlot,
   isLunch,
+  replyBy,
   sessionRange,
   slotDate,
   type Slot,
@@ -186,6 +187,8 @@ export function BookingForm({
     setFailedField('')
   }
   const [done, setDone] = useState<Reservation | null>(null)
+  // "trong khoảng 30 phút" / "trước 10:30 ngày 16/12", fixed when the request goes through.
+  const [replyText, setReplyText] = useState('')
   const [duplicate, setDuplicate] = useState<{
     request: ReservationRequest
     detail: string
@@ -278,6 +281,20 @@ export function BookingForm({
       return
     }
     setDone(reservation)
+    const reply = replyBy(
+      new Date(),
+      settings?.openMinutes,
+      settings?.closeMinutes,
+      settings?.closedDays,
+    )
+    setReplyText(
+      reply.soon
+        ? t.replySoon
+        : t.replyBy(
+            `${String(reply.at.getHours()).padStart(2, '0')}:${String(reply.at.getMinutes()).padStart(2, '0')}`,
+            `${String(reply.at.getDate()).padStart(2, '0')}/${String(reply.at.getMonth() + 1).padStart(2, '0')}`,
+          ),
+    )
     if (unpaidDeposit) return
     clearDraft()
     setRestored(null)
@@ -401,6 +418,12 @@ export function BookingForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!onlineAllowed || sending || !slot) return
+    // The restaurant answers every web request by email, so a new booking needs one.
+    if (!editing && !email.trim()) {
+      setFailed(t.emailNeeded)
+      setFailedField('email')
+      return
+    }
     if (chosen.length > 0 && !acceptedPolicy) {
       setFailed(t.depositPolicyNeeded)
       setFailedField('depositPolicy')
@@ -463,7 +486,11 @@ export function BookingForm({
               {t.doneBadge}
             </span>
             <h3>{changed ? t.editingDoneTitle : t.doneTitle}</h3>
-            <p>{changed ? t.editingDoneText(done.code) : t.doneText(done.code)}</p>
+            <p>
+              {changed
+                ? t.editingDoneText(done.code)
+                : t.doneText(done.code, done.email || email, replyText)}
+            </p>
           </div>
 
           <div className="bk-ticket-code-box">
@@ -771,6 +798,7 @@ export function BookingForm({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 type="email"
+                required={!editing}
                 autoComplete="email"
                 placeholder={t.emailPlaceholder}
               />

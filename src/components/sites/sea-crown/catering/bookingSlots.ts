@@ -54,3 +54,40 @@ export const isLunch = (slot: Slot) => slot.minutes < LUNCH_ENDS
 /** "10:00 – 14:30" for the slots shown in one session. */
 export const sessionRange = (slots: Slot[]) =>
   slots.length ? `${slots[0].time} – ${slots[slots.length - 1].time}` : ''
+
+/** How long reception has to answer a new booking request while the restaurant is open. */
+export const REPLY_MINUTES = 30
+
+const localDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/**
+ * When the guest can expect the restaurant's email about a request sent at `now`: within
+ * REPLY_MINUTES while reception is on shift, otherwise REPLY_MINUTES after the next opening
+ * (skipping closed days). Times are the browser's wall clock, like the rest of the booking form.
+ */
+export function replyBy(
+  now: Date,
+  open: number | undefined,
+  close: number | undefined,
+  closedDays: { startDate: string; endDate: string }[] = [],
+): { soon: true } | { soon: false; at: Date } {
+  const hours = open == null || close == null ? FALLBACK_HOURS : { open, close }
+  const minute = now.getHours() * 60 + now.getMinutes()
+  const isClosed = (day: Date) => {
+    const key = localDay(day)
+    return closedDays.some((c) => c.startDate <= key && key <= c.endDate)
+  }
+  // Still within today's shift, or in the part of last night's shift that runs past midnight.
+  const inShift =
+    (minute >= hours.open && minute + REPLY_MINUTES <= hours.close) ||
+    minute + 1440 + REPLY_MINUTES <= hours.close
+  if (inShift && !isClosed(now)) return { soon: true }
+  for (let ahead = minute < hours.open ? 0 : 1; ahead < 60; ahead++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead)
+    if (isClosed(day)) continue
+    day.setMinutes(hours.open + REPLY_MINUTES)
+    return { soon: false, at: day }
+  }
+  return { soon: true }
+}
