@@ -50,10 +50,11 @@ function Arrow({ right = false }: { right?: boolean }) {
 }
 
 /**
- * Signature dishes served on a half-visible walnut table that hangs from the
- * top of the hero. One plate is served at a time: turning the table (drag,
- * swipe, arrow keys, the dish strip) brings the next plate to the front while
- * the previous one fades out. Tapping the served plate opens its details.
+ * Signature dishes served on a half-visible table, dressed in a woven Christmas
+ * tartan, that hangs from the top of the hero. One plate is served at a time:
+ * turning the table (drag, swipe, arrow keys, the dish strip) brings the next
+ * plate to the front while the previous one fades out. Tapping the served plate
+ * opens its details.
  */
 export function PalazzoTable({ language }: { language: Language }) {
   const { copy, courses } = palazzoContent[language]
@@ -431,7 +432,7 @@ export function PalazzoTable({ language }: { language: Language }) {
         >
           <img
             className="sb-palazzo-tabletop"
-            src={asset(`${imageRoot}/walnut-table.png`)}
+            src={asset(`${imageRoot}/tartan-table.webp`)}
             alt=""
             aria-hidden="true"
             draggable="false"

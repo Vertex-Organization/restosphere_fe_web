@@ -120,7 +120,8 @@
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
-  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 30%));
+  /* A thin light halo keeps a red logo readable over red surfaces such as the tartan table. */
+  filter: drop-shadow(0 0 1.5px rgb(255 247 232 / 90%)) drop-shadow(0 8px 18px rgb(0 0 0 / 30%));
 }
 .sb-header-right {
   display: flex;
