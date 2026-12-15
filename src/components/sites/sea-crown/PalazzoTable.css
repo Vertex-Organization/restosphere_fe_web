@@ -72,6 +72,14 @@
   user-select: none;
 }
 
+/* The cloth hangs past the table edge; grabbing that hem turns the table too. */
+.sb-palazzo-table::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+}
+
 .sb-palazzo-table:active {
   cursor: grabbing;
 }
