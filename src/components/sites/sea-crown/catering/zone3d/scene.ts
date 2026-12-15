@@ -182,7 +182,7 @@ export async function buildZoneView(
             .add(new THREE.Vector3(plan.floor.w / 2, 0, plan.floor.d / 2)),
     )
     rig.hemi.color.set(n ? (plan.outdoor ? 0x1e2c40 : 0x4a3a2c) : 0xd6dde2)
-    rig.hemi.intensity = n ? (plan.outdoor ? 0.35 : 0.5) : 0.55
+    rig.hemi.intensity = n ? (plan.outdoor ? 0.35 : 0.8) : plan.outdoor ? 0.55 : 0.85
     // Indoors the lamps stay on by day, softer; outdoors they are nearly off.
     rig.points.forEach(
       (p) => (p.intensity = p.userData.night * (n ? 0.75 : plan.outdoor ? 0.15 : 0.35)),
@@ -403,7 +403,7 @@ function makeKit(lite: boolean) {
           ior: 1.5,
         }),
     wine: new THREE.MeshPhysicalMaterial({ color: 0x5a0710, roughness: 0.1, clearcoat: 1 }),
-    wall: new THREE.MeshStandardMaterial({ color: 0x2b241f, roughness: 0.88 }),
+    wall: new THREE.MeshStandardMaterial({ color: 0x463a31, roughness: 0.88 }),
     plaster: new THREE.MeshStandardMaterial({ color: 0x3a312a, roughness: 0.92 }),
     wallTwoSided: new THREE.MeshStandardMaterial({
       color: 0x2b241f,
@@ -415,7 +415,7 @@ function makeKit(lite: boolean) {
       roughness: 0.92,
       side: THREE.DoubleSide,
     }),
-    ceiling: new THREE.MeshStandardMaterial({ color: 0x1d1814, roughness: 0.9 }),
+    ceiling: new THREE.MeshStandardMaterial({ color: 0x6b5b4a, roughness: 0.9 }),
     planter: new THREE.MeshStandardMaterial({ color: 0x3b352f, roughness: 0.75 }),
     planterCap: new THREE.MeshStandardMaterial({ color: 0x6d655b, roughness: 0.6 }),
     soil: new THREE.MeshStandardMaterial({ color: 0x21170f, roughness: 1 }),
@@ -1844,6 +1844,21 @@ function addLights(scene: THREE.Scene, plan: ZonePlan, spots: THREE.Vector3[], l
       }
       scene.add(light)
     })
+  // Indoors the lamps sit over the tables, so the room's edges and corners fall dark: a coarse grid
+  // of soft, wide fill lights under the ceiling (no shadows) lifts them without washing out the
+  // lamps' warm pools. Phones get one row.
+  if (!plan.outdoor) {
+    const cols = [1 / 6, 1 / 2, 5 / 6]
+    const rows = lite ? [1 / 2] : [1 / 4, 3 / 4]
+    for (const fx of cols)
+      for (const fz of rows) {
+        const fill = new THREE.PointLight(PALETTE.warm, lite ? 4 : 3, 12, 1.1)
+        fill.position.set(x + w * fx, 2.9, z + d * fz)
+        fill.userData.night = fill.intensity
+        points.push(fill)
+        scene.add(fill)
+      }
+  }
   return { hemi, key, points }
 }
 
