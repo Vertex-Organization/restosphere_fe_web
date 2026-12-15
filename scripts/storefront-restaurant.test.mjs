@@ -114,3 +114,22 @@ test('admin opening hours follow the same rule as the server', () => {
   ])
     assert.equal(rules.openingHoursError(bad), rules.OPENING_HOURS_HINT, bad)
 })
+
+test('admin weekly hours follow the same rule as the server', () => {
+  const week = rules.defaultWeek()
+  assert.equal(week.length, 7)
+  assert.equal(rules.weeklyHoursError(week), '')
+  const overnight = week.map((d) => ({ ...d, openTime: '18:00', closeTime: '02:00' }))
+  assert.equal(rules.weeklyHoursError(overnight), '')
+  assert.equal(rules.closesOvernight(overnight[0]), true)
+  assert.equal(rules.closesOvernight(week[0]), false)
+  const mondayOff = week.map((d) => (d.dayOfWeek === 1 ? { ...d, open: false, openTime: '' } : d))
+  assert.equal(rules.weeklyHoursError(mondayOff), '')
+  assert.match(rules.weeklyHoursError(week.slice(0, 6)), /7 ngày/)
+  assert.match(
+    rules.weeklyHoursError(week.map((d) => ({ ...d, closeTime: '11:00' }))),
+    /ít nhất 2 giờ/,
+  )
+  assert.match(rules.weeklyHoursError(week.map((d) => ({ ...d, openTime: '' }))), /HH:mm/)
+  assert.match(rules.weeklyHoursError(week.map((d) => ({ ...d, open: false }))), /ít nhất một ngày/)
+})

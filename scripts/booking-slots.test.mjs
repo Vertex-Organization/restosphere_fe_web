@@ -79,3 +79,44 @@ test('reply time: within 30 minutes on shift, otherwise 30 minutes after the nex
   // Overnight shift until 01:00: 00:10 is still on shift.
   assert.deepEqual(replyBy(at('2026-12-16T00:10:00'), 600, 1500), { soon: true })
 })
+
+test('weekly hours: each date reads its own weekday, a weekly day off has no window', async () => {
+  const { hoursOn, isoWeekday } =
+    await import('../src/components/sites/sea-crown/catering/bookingSlots.ts')
+  const weeklyHours = [1, 2, 3, 4, 5, 6, 7].map((dayOfWeek) =>
+    dayOfWeek === 1
+      ? { dayOfWeek, open: false, openMinutes: null, closeMinutes: null }
+      : dayOfWeek >= 6
+        ? { dayOfWeek, open: true, openMinutes: 17 * 60, closeMinutes: 26 * 60 }
+        : { dayOfWeek, open: true, openMinutes: 600, closeMinutes: 1320 },
+  )
+  // 14/12/2026 is a Monday, 19/12 a Saturday, 20/12 a Sunday.
+  assert.equal(isoWeekday('2026-12-14'), 1)
+  assert.equal(isoWeekday('2026-12-20'), 7)
+  assert.equal(hoursOn('2026-12-14', { weeklyHours }), 'closed')
+  assert.deepEqual(hoursOn('2026-12-15', { weeklyHours }), { open: 600, close: 1320 })
+  assert.deepEqual(hoursOn('2026-12-19', { weeklyHours }), { open: 1020, close: 1560 })
+  // Old servers send no weeklyHours: the single window applies.
+  assert.equal(hoursOn('2026-12-14', {}), undefined)
+  assert.equal(hoursOn('', { weeklyHours }), undefined)
+  // Saturday 17:00–02:00: last arrival 00:00 the next morning.
+  assert.deepEqual(times(1020, 1560).slice(-2), ['23:30', '00:00'])
+})
+
+test('reply time skips a weekly day off and follows each day opening', async () => {
+  const { replyBy } = await import('../src/components/sites/sea-crown/catering/bookingSlots.ts')
+  const weeklyHours = [1, 2, 3, 4, 5, 6, 7].map((dayOfWeek) =>
+    dayOfWeek === 1
+      ? { dayOfWeek, open: false }
+      : { dayOfWeek, open: true, openMinutes: dayOfWeek === 2 ? 660 : 600, closeMinutes: 1320 },
+  )
+  // Sunday 13/12 late: Monday is off, Tuesday opens at 11:00.
+  const reply = replyBy(new Date('2026-12-13T23:00:00'), 600, 1320, [], weeklyHours)
+  assert.equal(reply.soon, false)
+  assert.equal(reply.at.toString(), new Date('2026-12-15T11:30:00').toString())
+  // Monday midday: closed all day, so not answered soon.
+  assert.equal(replyBy(new Date('2026-12-14T12:00:00'), 600, 1320, [], weeklyHours).soon, false)
+  assert.deepEqual(replyBy(new Date('2026-12-15T12:00:00'), 600, 1320, [], weeklyHours), {
+    soon: true,
+  })
+})

@@ -110,6 +110,8 @@ export const BOOKING_COPY = {
     bookingWindow: (lastDate: string) => `Nhận đặt bàn đến hết ngày ${lastDate}.`,
     closedDay: (date: string, reason: string) =>
       `Nhà hàng nghỉ ngày ${date}${reason ? ` (${reason})` : ''}, vui lòng chọn ngày khác.`,
+    weeklyOff: (isoDay: number) =>
+      `Nhà hàng nghỉ vào ${['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'][isoDay - 1]} hằng tuần, vui lòng chọn ngày khác.`,
     beyondWindow: (lastDate: string) =>
       `Nhà hàng chỉ nhận đặt bàn đến hết ngày ${lastDate}, vui lòng chọn ngày sớm hơn.`,
     guests: 'Số lượng khách',
@@ -285,6 +287,8 @@ export const BOOKING_COPY = {
     bookingWindow: (lastDate: string) => `Bookings are accepted up to ${lastDate}.`,
     closedDay: (date: string, reason: string) =>
       `The restaurant is closed on ${date}${reason ? ` (${reason})` : ''}. Please choose another date.`,
+    weeklyOff: (isoDay: number) =>
+      `The restaurant is closed every ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][isoDay - 1]}, please pick another day.`,
     beyondWindow: (lastDate: string) =>
       `Bookings are only accepted up to ${lastDate}. Please choose an earlier date.`,
     guests: 'Party size',

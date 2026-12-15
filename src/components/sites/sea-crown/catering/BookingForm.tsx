@@ -24,6 +24,8 @@ import { CONTACT_FIELDS, validateContact, type ContactField } from './contactVal
 import { clearDraft, draftExpiresAt, saveDraft, type BookingDraft } from './bookingDraft'
 import {
   bookingSlots,
+  hoursOn,
+  isoWeekday,
   isBookableSlot,
   isLunch,
   replyBy,
@@ -97,9 +99,13 @@ function availableSlots(date: string, guests: number, settings?: ReservationSett
   const largeGroup = !!settings && guests >= settings.largeGroupGuests
   const notice = largeGroup ? settings.largeGroupNoticeHours * 60 : 60
   const earliest = dayMinutes(now.date) + minutesOf(now.time) + notice - dayMinutes(date)
-  return bookingSlots(settings?.openMinutes, settings?.closeMinutes, DURATION_MINUTES).filter(
-    (slot) => slot.minutes >= earliest && isBookableSlot(date, slot, settings),
-  )
+  const hours = hoursOn(date, settings)
+  if (hours === 'closed') return []
+  return bookingSlots(
+    hours?.open ?? settings?.openMinutes,
+    hours?.close ?? settings?.closeMinutes,
+    DURATION_MINUTES,
+  ).filter((slot) => slot.minutes >= earliest && isBookableSlot(date, slot, settings))
 }
 
 const beyondWindow = (date: string, settings?: ReservationSettings | null) =>
@@ -107,6 +113,9 @@ const beyondWindow = (date: string, settings?: ReservationSettings | null) =>
 
 const closedOn = (date: string, settings?: ReservationSettings | null) =>
   settings?.closedDays?.find((d) => d.startDate <= date && date <= d.endDate)
+
+const weeklyOff = (date: string, settings?: ReservationSettings | null) =>
+  hoursOn(date, settings) === 'closed'
 
 const defaultTime = (slots: Slot[]) =>
   slots.find((s) => s.time === '18:30')?.time ?? slots[0]?.time ?? ''
@@ -373,6 +382,7 @@ export function BookingForm({
       settings?.openMinutes,
       settings?.closeMinutes,
       settings?.closedDays,
+      settings?.weeklyHours,
     )
     setReplyText(
       reply.soon
@@ -807,14 +817,16 @@ export function BookingForm({
                 <p className="bk-error">
                   {settings && closedOn(date, settings)
                     ? t.closedDay(dayMonthYear(date), closedOn(date, settings)?.reason ?? '')
-                    : settings && beyondWindow(date, settings)
-                      ? t.beyondWindow(dayMonthYear(settings.lastBookableDate))
-                      : settings && guests >= settings.largeGroupGuests
-                        ? t.largeGroupNotice(
-                            settings.largeGroupGuests,
-                            settings.largeGroupNoticeHours,
-                          )
-                        : t.noSlots}
+                    : settings && weeklyOff(date, settings)
+                      ? t.weeklyOff(isoWeekday(date))
+                      : settings && beyondWindow(date, settings)
+                        ? t.beyondWindow(dayMonthYear(settings.lastBookableDate))
+                        : settings && guests >= settings.largeGroupGuests
+                          ? t.largeGroupNotice(
+                              settings.largeGroupGuests,
+                              settings.largeGroupNoticeHours,
+                            )
+                          : t.noSlots}
                 </p>
               ) : (
                 <div className="bk-time-sessions">

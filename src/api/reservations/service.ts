@@ -1,3 +1,4 @@
+import type { WeekdayHours } from '../../components/sites/sea-crown/catering/bookingSlots'
 import { ApiError, apiRequest } from '../client'
 import type {
   BookingSearch,
@@ -28,6 +29,8 @@ export interface ReservationSettings {
   /** Opening window in minutes from local midnight; close may exceed 1440 for overnight. Absent = no limit. */
   openMinutes?: number
   closeMinutes?: number
+  /** Monday first; a weekly day off has open false. Absent or null = openMinutes/closeMinutes every day. */
+  weeklyHours?: WeekdayHours[] | null
   /** capacity = seats of the zone's usable tables; a larger party cannot pick the zone. */
   areas: {
     id: string

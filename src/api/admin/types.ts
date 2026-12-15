@@ -21,6 +21,15 @@ export interface AdminUser {
   initials: string
 }
 
+/** One weekday of the opening hours; dayOfWeek is ISO (1 = Monday, 7 = Sunday). */
+export interface OpeningHoursDay {
+  dayOfWeek: number
+  open: boolean
+  /** HH:mm; a close at or before the open runs past midnight. Empty when closed. */
+  openTime: string
+  closeTime: string
+}
+
 export interface RestaurantProfile {
   name: string
   description: string
@@ -35,6 +44,11 @@ export interface RestaurantProfile {
   coverUrl: string
   /** Footer bubble images of the guest site, at most 6. */
   bubbleImageUrls: string[]
+  /**
+   * Monday first; empty when no hours are configured. When sent, the server derives openingHours
+   * from it as the summary the guest site shows.
+   */
+  weeklyHours?: OpeningHoursDay[]
 }
 
 export interface AdminSettings {

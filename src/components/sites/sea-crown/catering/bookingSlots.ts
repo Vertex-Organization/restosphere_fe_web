@@ -3,6 +3,42 @@ export const SLOT_STEP_MINUTES = 30
 const FALLBACK_HOURS = { open: 10 * 60, close: 23 * 60 + 30 }
 const LUNCH_ENDS = 15 * 60
 
+/** One weekday of the admin's opening hours from /reservations/settings (ISO dayOfWeek, Monday 1). */
+export interface WeekdayHours {
+  dayOfWeek: number
+  open: boolean
+  openMinutes?: number | null
+  /** Past 1440 when the day closes after midnight. */
+  closeMinutes?: number | null
+}
+
+export type DayHours = { open: number; close: number } | 'closed' | undefined
+
+/** ISO weekday (Monday 1 … Sunday 7) of a yyyy-MM-dd date. */
+export function isoWeekday(date: string) {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay()
+  return day === 0 ? 7 : day
+}
+
+function weekdayHours(isoDay: number, weekly?: WeekdayHours[] | null): DayHours {
+  const day = weekly?.find((d) => d.dayOfWeek === isoDay)
+  if (!day) return undefined
+  if (!day.open || day.openMinutes == null || day.closeMinutes == null) return 'closed'
+  return { open: day.openMinutes, close: day.closeMinutes }
+}
+
+/**
+ * The shift that opens on `date`: its window, 'closed' on a weekly day off, or undefined when the
+ * server sends no per-day hours (then the single openMinutes/closeMinutes apply).
+ */
+export function hoursOn(
+  date: string,
+  settings?: { weeklyHours?: WeekdayHours[] | null } | null,
+): DayHours {
+  if (!Number.isFinite(Date.parse(`${date}T00:00:00Z`))) return undefined
+  return weekdayHours(isoWeekday(date), settings?.weeklyHours)
+}
+
 export interface Slot {
   /** HH:mm on the wall clock. */
   time: string
@@ -71,22 +107,34 @@ export function replyBy(
   open: number | undefined,
   close: number | undefined,
   closedDays: { startDate: string; endDate: string }[] = [],
+  weekly?: WeekdayHours[] | null,
 ): { soon: true } | { soon: false; at: Date } {
-  const hours = open == null || close == null ? FALLBACK_HOURS : { open, close }
+  const fallback = open == null || close == null ? FALLBACK_HOURS : { open, close }
   const minute = now.getHours() * 60 + now.getMinutes()
   const isClosed = (day: Date) => {
     const key = localDay(day)
     return closedDays.some((c) => c.startDate <= key && key <= c.endDate)
   }
+  // The shift that opens on this day, null when the restaurant does not open that day.
+  const shiftOf = (day: Date) => {
+    if (isClosed(day)) return null
+    const hours = weekdayHours(day.getDay() === 0 ? 7 : day.getDay(), weekly)
+    return hours === 'closed' ? null : (hours ?? fallback)
+  }
+  const dayAt = (ahead: number) =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead)
+  const today = shiftOf(now)
+  const lastNight = shiftOf(dayAt(-1))
   // Still within today's shift, or in the part of last night's shift that runs past midnight.
   const inShift =
-    (minute >= hours.open && minute + REPLY_MINUTES <= hours.close) ||
-    minute + 1440 + REPLY_MINUTES <= hours.close
-  if (inShift && !isClosed(now)) return { soon: true }
-  for (let ahead = minute < hours.open ? 0 : 1; ahead < 60; ahead++) {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead)
-    if (isClosed(day)) continue
-    day.setMinutes(hours.open + REPLY_MINUTES)
+    (!!today && minute >= today.open && minute + REPLY_MINUTES <= today.close) ||
+    (!!lastNight && minute + 1440 + REPLY_MINUTES <= lastNight.close)
+  if (inShift) return { soon: true }
+  for (let ahead = 0; ahead < 60; ahead++) {
+    const day = dayAt(ahead)
+    const shift = shiftOf(day)
+    if (!shift || (ahead === 0 && minute >= shift.open)) continue
+    day.setMinutes(shift.open + REPLY_MINUTES)
     return { soon: false, at: day }
   }
   return { soon: true }

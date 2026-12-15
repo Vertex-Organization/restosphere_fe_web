@@ -1,7 +1,14 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { useAdminData } from '../../hooks/admin/AdminDataProvider'
 import { ApiError } from '../../api/client'
-import { MAX_BUBBLES, openingHoursError } from '../../api/admin/restaurantRules'
+import {
+  MAX_BUBBLES,
+  WEEKDAYS,
+  closesOvernight,
+  defaultWeek,
+  weeklyHoursError,
+  type WeekDayHours,
+} from '../../api/admin/restaurantRules'
 import { Button, DemoNotice, Field, Icon, PageHeader, SectionCard } from '../../components/admin/ui'
 
 // Mirrors the server limits so most mistakes are caught before the PUT.
@@ -10,7 +17,6 @@ const MAX_LENGTHS = [
   ['hotline', 'Hotline', 30],
   ['address', 'Địa chỉ', 255],
   ['description', 'Mô tả ngắn', 255],
-  ['openingHours', 'Giờ mở cửa', 255],
   ['email', 'Email liên hệ', 255],
 ] as const
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -133,6 +139,96 @@ function UploadField({ kind, label, url }: { kind: 'logo' | 'cover'; label: stri
 }
 
 /** Images that float in the guest site footer; none configured means the logo is used. */
+/** The 7-day opening-hours table; an empty week means no hours are configured yet. */
+function WeeklyHours({
+  days,
+  onChange,
+}: {
+  days: WeekDayHours[]
+  onChange: (days: WeekDayHours[]) => void
+}) {
+  if (!days.length)
+    return (
+      <div className="a-hours-empty">
+        <p>Chưa cài giờ mở cửa: khách và lễ tân đặt bàn được vào bất kỳ giờ nào.</p>
+        <Button icon="clock" type="button" onClick={() => onChange(defaultWeek())}>
+          Cài giờ mở cửa
+        </Button>
+      </div>
+    )
+  const edit = (index: number, patch: Partial<WeekDayHours>) =>
+    onChange(days.map((day, i) => (i === index ? { ...day, ...patch } : day)))
+  const copyFirst = () => {
+    const first = days[0]
+    onChange(
+      days.map((day) => ({
+        ...day,
+        open: first.open,
+        openTime: first.openTime,
+        closeTime: first.closeTime,
+      })),
+    )
+  }
+  return (
+    <div className="a-hours">
+      {days.map((day, index) => {
+        const name = WEEKDAYS[day.dayOfWeek - 1]
+        return (
+          <div className="a-hours-row" key={day.dayOfWeek}>
+            <strong>{name}</strong>
+            <label className="a-switch" title={day.open ? 'Mở cửa' : 'Nghỉ'}>
+              <input
+                type="checkbox"
+                aria-label={`${name} mở cửa`}
+                checked={day.open}
+                onChange={(event) =>
+                  edit(index, {
+                    open: event.target.checked,
+                    openTime: day.openTime || '10:00',
+                    closeTime: day.closeTime || '22:00',
+                  })
+                }
+              />
+              <span aria-hidden="true" />
+            </label>
+            {day.open ? (
+              <div className="a-hours-times">
+                <input
+                  className="a-input"
+                  type="time"
+                  aria-label={`${name} giờ mở`}
+                  value={day.openTime}
+                  onChange={(event) => edit(index, { openTime: event.target.value })}
+                />
+                <span aria-hidden="true">–</span>
+                <input
+                  className="a-input"
+                  type="time"
+                  aria-label={`${name} giờ đóng`}
+                  value={day.closeTime === '24:00' ? '00:00' : day.closeTime}
+                  onChange={(event) => edit(index, { closeTime: event.target.value })}
+                />
+                {closesOvernight(day) && <small>đóng sau nửa đêm</small>}
+              </div>
+            ) : (
+              <span className="a-hours-off">Nghỉ cả ngày</span>
+            )}
+          </div>
+        )
+      })}
+      <div className="a-hours-actions">
+        <Button type="button" icon="copy" onClick={copyFirst}>
+          Dùng giờ Thứ Hai cho cả tuần
+        </Button>
+        <small>
+          Giờ đến muộn nhất là giờ đóng trừ 2 tiếng. Giờ đóng sớm hơn giờ mở nghĩa là đóng sau nửa
+          đêm.
+        </small>
+      </div>
+    </div>
+  )
+}
+
 function BubbleImages({ urls }: { urls: string[] }) {
   const { execute, busy, error, status, run, upload } = useImageAction()
   const full = urls.length >= MAX_BUBBLES
@@ -171,11 +267,16 @@ function BubbleImages({ urls }: { urls: string[] }) {
 export default function AdminRestaurantPage() {
   const { data, execute } = useAdminData()
   const source = data?.restaurant
-  const [form, setForm] = useState(() => source)
+  const [form, setForm] = useState(() =>
+    source ? { ...source, weeklyHours: source.weeklyHours ?? [] } : source,
+  )
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   if (!form || !source) return null
-  const change = (key: Exclude<keyof typeof form, 'bubbleImageUrls'>, value: string) => {
+  const change = (
+    key: Exclude<keyof typeof form, 'bubbleImageUrls' | 'weeklyHours'>,
+    value: string,
+  ) => {
     setForm((current) => (current ? { ...current, [key]: value } : current))
     setMessage('')
     setError('')
@@ -198,7 +299,8 @@ export default function AdminRestaurantPage() {
         return
       }
     }
-    const hoursError = openingHoursError(form.openingHours)
+    const weeklyHours = form.weeklyHours ?? []
+    const hoursError = weeklyHours.length ? weeklyHoursError(weeklyHours) : ''
     if (hoursError) {
       setError(hoursError)
       return
@@ -210,7 +312,11 @@ export default function AdminRestaurantPage() {
       }
     }
     try {
-      await execute({ type: 'restaurant.update', restaurant: form })
+      // Without a week the server keeps the old opening-hours text as it is.
+      await execute({
+        type: 'restaurant.update',
+        restaurant: { ...form, weeklyHours: weeklyHours.length ? weeklyHours : undefined },
+      })
       setMessage('Đã lưu thông tin nhà hàng.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không lưu được thông tin.')
@@ -225,7 +331,7 @@ export default function AdminRestaurantPage() {
           <>
             <Button
               onClick={() => {
-                setForm(source)
+                setForm({ ...source, weeklyHours: source.weeklyHours ?? [] })
                 setMessage('')
                 setError('')
               }}
@@ -289,19 +395,21 @@ export default function AdminRestaurantPage() {
                 />
               </Field>
             </div>
-            <Field
-              label="Giờ mở cửa"
-              hint="Dạng giờ mở - giờ đóng, ví dụ 10:00 - 22:00; đóng qua đêm ghi 18:00 - 02:00."
-            >
-              <input
-                className="a-input"
-                value={form.openingHours}
-                onChange={(event) => change('openingHours', event.target.value)}
-                placeholder="Ví dụ: 10:00 - 22:00"
-                aria-invalid={!!openingHoursError(form.openingHours)}
-              />
-            </Field>
           </div>
+        </SectionCard>
+        <SectionCard
+          icon="clock"
+          title="Giờ mở cửa"
+          description="Theo từng ngày trong tuần. Trang đặt bàn của khách và lễ tân chỉ nhận giờ trong khung này."
+        >
+          <WeeklyHours
+            days={form.weeklyHours ?? []}
+            onChange={(weeklyHours) => {
+              setForm((current) => (current ? { ...current, weeklyHours } : current))
+              setMessage('')
+              setError('')
+            }}
+          />
         </SectionCard>
         <SectionCard icon="board" title="Hình ảnh" description="PNG, JPG hoặc WebP, tối đa 5 MB.">
           <div className="a-upload-grid">
