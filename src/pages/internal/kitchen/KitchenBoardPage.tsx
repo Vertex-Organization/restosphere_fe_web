@@ -26,7 +26,9 @@ import { StationMenu } from '../../../components/kitchen/StationMenu'
 import { RejectItemDialog } from '../../../components/kitchen/KitchenOrderItem'
 import { KitchenActionConfirmDialog } from '../../../components/kitchen/KitchenOrderItem'
 import { KitchenDishRow, KitchenReadyDishRow } from '../../../components/kitchen/KitchenTicketCard'
+import { NewDishPopups } from '../../../components/kitchen/NewDishPopups'
 import { useKitchenSnapshot } from '../../../hooks/kitchen/kitchenDataContext'
+import { useNewDishPopups } from '../../../hooks/kitchen/useNewDishPopups'
 import { useNow } from '../../../hooks/kitchen/useNow'
 
 const refs = (items: KitchenOrderItem[]) => items.map((i) => ({ id: i.id, version: i.version }))
@@ -43,6 +45,7 @@ const TABS: { id: BoardTab; label: string }[] = [
 export default function KitchenBoardPage() {
   const { data, run, isPending, flashNew, station, setStation } = useKitchenSnapshot()
   const now = useNow()
+  const newDishes = useNewDishPopups(data, station)
   const [rejectItem, setRejectItem] = useState<KitchenOrderItem | null>(null)
   const [reportItem, setReportItem] = useState<KitchenOrderItem | null>(null)
   const [rejectPreorderItem, setRejectPreorderItem] = useState<KitchenPreorderItem | null>(null)
@@ -165,6 +168,7 @@ export default function KitchenBoardPage() {
 
   return (
     <div className="k-board" data-tab={tab}>
+      <NewDishPopups popups={newDishes.popups} onDismiss={newDishes.dismiss} />
       {rejectItem && <RejectItemDialog item={rejectItem} onClose={() => setRejectItem(null)} />}
       {reportItem && <ReportManagerDialog item={reportItem} onClose={() => setReportItem(null)} />}
       {rejectPreorderItem && (

@@ -1,0 +1,157 @@
+/* "New dish" popups on the kitchen board, stacked in the top-right corner. */
+
+.k-newdish-stack {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: min(340px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.k-newdish {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--k-primary);
+  border-left-width: 4px;
+  border-radius: var(--k-radius);
+  background: var(--k-surface);
+  color: var(--k-text);
+  font: inherit;
+  text-align: left;
+  box-shadow: 0 10px 28px rgba(24, 52, 59, 0.18);
+  cursor: pointer;
+  pointer-events: auto;
+  animation:
+    k-newdish-in 280ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both,
+    k-newdish-nudge 420ms ease-in-out 300ms 1,
+    k-newdish-glow 900ms ease-in-out 300ms 2,
+    k-newdish-out 220ms ease-in 1780ms forwards;
+}
+.k-newdish:focus-visible {
+  outline: 2px solid var(--k-primary);
+  outline-offset: 2px;
+}
+.k-newdish-photo {
+  display: block;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--k-sunken);
+  border: 1px solid var(--k-border);
+}
+.k-newdish-photo--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--k-text-2);
+}
+.k-newdish-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.k-newdish-kicker {
+  color: var(--k-primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.k-newdish-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-newdish-table {
+  color: var(--k-text-2);
+  font-size: 12px;
+}
+.k-newdish-qty {
+  flex: none;
+  min-width: 44px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--k-primary);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.k-newdish-more {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--k-text);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  animation: k-newdish-in 280ms ease-out both;
+}
+
+@keyframes k-newdish-in {
+  from {
+    opacity: 0;
+    transform: translateX(110%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes k-newdish-nudge {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-5px) rotate(-1deg);
+  }
+  40%,
+  80% {
+    transform: translateX(5px) rotate(1deg);
+  }
+}
+@keyframes k-newdish-glow {
+  0%,
+  100% {
+    box-shadow: 0 10px 28px rgba(24, 52, 59, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 10px 28px rgba(24, 52, 59, 0.18),
+      0 0 0 5px rgba(22, 107, 99, 0.28);
+  }
+}
+@keyframes k-newdish-out {
+  to {
+    opacity: 0;
+    transform: translateX(40%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-newdish,
+  .k-newdish-more {
+    animation: none;
+  }
+  .k-newdish {
+    box-shadow:
+      0 10px 28px rgba(24, 52, 59, 0.18),
+      0 0 0 3px rgba(22, 107, 99, 0.28);
+  }
+}
