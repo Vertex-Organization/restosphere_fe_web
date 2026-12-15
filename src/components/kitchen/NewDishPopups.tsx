@@ -49,7 +49,7 @@ function CountUp({ target }: { target: number }) {
   return <>{value}</>
 }
 
-/** Single top-right notice on the kitchen board: stacked photos of the dishes that
+/** Single top-right notice on the kitchen board: a row of photos of the dishes that
  * just arrived, and how many portions came down. */
 export function NewDishPopups({
   notice,

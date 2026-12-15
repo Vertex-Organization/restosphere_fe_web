@@ -3,7 +3,7 @@ import type { KitchenData } from './types'
 
 /** How long the "new dishes" notice stays on the kitchen board. */
 export const NEW_DISH_POPUP_MS = 2000
-/** Photos stacked in the notice; further dishes show as a "+N" bubble. */
+/** Photos shown in the notice; further dishes show as a "+N" bubble. */
 export const NEW_DISH_PHOTO_LIMIT = 4
 
 export interface NewDishPopup {
@@ -61,7 +61,7 @@ export function mergeDishPopups(
   return merged
 }
 
-/** What the single notice shows: stacked photos, a "+N" for the rest, the total count. */
+/** What the single notice shows: a row of photos, a "+N" for the rest, the total count. */
 export function summarizeDishPopups(dishes: readonly NewDishPopup[], limit = NEW_DISH_PHOTO_LIMIT) {
   const extra = dishes.length > limit ? dishes.length - (limit - 1) : 0
   return {
