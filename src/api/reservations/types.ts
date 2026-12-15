@@ -52,14 +52,22 @@ export interface BookingSearchResult {
   areaName?: string
   /** Initials and the given name only (L. M. Khoa). */
   name: string
-  items: { name: string; quantity: number }[]
+  /** price: unit price the booking was made at (whole VND). */
+  items: { name: string; quantity: number; price?: number }[]
   depositAmount?: number
   depositPaid: boolean
+  /** When the deposit must arrive; set once reception approved and asked for it. */
+  depositDueAt?: string
+  /** payOS link of the deposit while it is open and unpaid. */
+  depositUrl?: string
   upcoming: boolean
   changeable: boolean
   /** Why the booking cannot be changed online (Vietnamese). */
   changeBlockedReason?: string
   cancellable: boolean
+  /** When a cancelled, declined or no-show booking was closed, and the reason given. */
+  closedAt?: string
+  closedReason?: string
 }
 
 export interface BookingSearch {
@@ -83,7 +91,8 @@ export interface ChangeGrant {
 export interface Deposit {
   /** Whole VND. */
   amount: number
-  dueAt: string
+  /** Set once reception approves and asks for the deposit; absent before that. */
+  dueAt?: string
   paidAt?: string
   /** Transfer note the customer must use. */
   reference: string

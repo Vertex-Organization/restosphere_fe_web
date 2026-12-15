@@ -1065,6 +1065,10 @@
 }
 
 /* Full-width row above the two form columns; must not occupy a grid cell. */
+.bk-form-top:empty {
+  display: none;
+}
+
 .bk-form-top {
   grid-column: 1 / -1;
   display: flex;
@@ -1718,6 +1722,8 @@ html:has(.bk-dup-dialog[open]) {
   border-radius: 50%;
   background: #c2410c;
   color: #fff;
+  /* Room for the pulsing ring, so it never runs into the title below. */
+  margin-bottom: 14px;
 }
 
 /* A soft ring that keeps pulsing and one short shake of the sign, so the warning is noticed. */
@@ -1741,7 +1747,7 @@ html:has(.bk-dup-dialog[open]) {
     opacity: 0.7;
   }
   to {
-    transform: scale(1.6);
+    transform: scale(1.4);
     opacity: 0;
   }
 }
@@ -2363,7 +2369,7 @@ html:has(.bk-dup-dialog[open]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px 20px;
 }
 
@@ -2778,11 +2784,85 @@ html:has(.bk-dup-dialog[open]) {
   }
 }
 
+/* What the guest waits for after booking: one labelled line per fact. */
+.bk-done-reply {
+  display: grid;
+  gap: 0;
+  margin: 4px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
+}
+
+.bk-done-reply > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
+}
+
+.bk-done-reply dt {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.bk-done-reply dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bk-done-thanks {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Hotline ticker along the bottom edge of the ticket, right to left, looping. */
+.bk-done-hotline {
+  margin: 0 -36px -36px;
+  overflow: hidden;
+  border-top: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
+  border-radius: 0 0 22px 22px;
+  background: color-mix(in srgb, var(--color-plum) 6%, transparent);
+}
+
+.bk-done-hotline-track {
+  display: flex;
+  width: max-content;
+  animation: bk-ticker 32s linear infinite;
+}
+
+.bk-done-hotline:hover .bk-done-hotline-track {
+  animation-play-state: paused;
+}
+
+.bk-done-hotline p {
+  margin: 0;
+  padding: 12px 0;
+  padding-right: 72px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.bk-done-hotline a {
+  color: var(--color-plum);
+  font-weight: 700;
+}
+
+@keyframes bk-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bk-crab-walker,
   .bk-crab-walker *,
   .bk-crab-plate,
-  .bk-crab-bubble {
+  .bk-crab-bubble,
+  .bk-done-hotline-track {
     animation: none;
   }
 }
@@ -2805,4 +2885,20 @@ html:has(.bk-dup-dialog[open]) {
 .sb-catering-field input[aria-invalid='true']:focus {
   border-color: #c0392b;
   box-shadow: 0 0 0 2px rgb(192 57 43 / 18%);
+}
+
+@media (max-width: 767px) {
+  .bk-done-reply > div {
+    grid-template-columns: 1fr;
+  }
+
+  .bk-done-hotline {
+    margin: 0 -18px -22px;
+  }
+}
+
+/* The booking code never breaks across lines, even on 320px phones. */
+.bk-done .bk-ticket-code-box strong {
+  white-space: nowrap;
+  font-size: clamp(20px, 6.4vw, 26px);
 }

@@ -10,8 +10,8 @@ const POLL_MS = 5000
 const COPY = {
   vi: {
     title: 'Thanh toán tiền cọc để giữ lịch',
-    intro: (amount: string) =>
-      `Lịch có đặt món trước nên cần cọc ${amount} (50% tạm tính món). Thanh toán qua payOS bằng ứng dụng ngân hàng; trang sẽ tự chuyển khi nhà hàng nhận được tiền.`,
+    intro: (amount: string, rate: number) =>
+      `Lịch có đặt món trước nên cần cọc ${amount} (${rate}% tiền món). Thanh toán qua payOS bằng ứng dụng ngân hàng; trang sẽ tự chuyển khi nhà hàng nhận được tiền.`,
     policy: 'Tiền cọc không được hoàn lại dù hủy hoặc không đến.',
     pay: 'Thanh toán cọc qua payOS',
     amount: 'Số tiền',
@@ -24,8 +24,8 @@ const COPY = {
   },
   en: {
     title: 'Pay the deposit to hold your booking',
-    intro: (amount: string) =>
-      `Your booking includes pre-ordered dishes, so a ${amount} deposit (50% of the dishes) is required. Pay through payOS with your banking app; this page updates once the restaurant receives it.`,
+    intro: (amount: string, rate: number) =>
+      `Your booking includes pre-ordered dishes, so a ${amount} deposit (${rate}% of the dishes) is required. Pay through payOS with your banking app; this page updates once the restaurant receives it.`,
     policy: 'The deposit is non-refundable, whether you cancel or do not show up.',
     pay: 'Pay the deposit with payOS',
     amount: 'Amount',
@@ -41,11 +41,14 @@ const COPY = {
 export default function DepositPanel({
   reservation,
   language,
+  depositRate,
   onPaid,
   onRetry,
 }: {
   reservation: Reservation
   language: Language
+  /** Share of the dishes taken as deposit, from the restaurant's settings. */
+  depositRate: number
   onPaid: (next: Reservation) => void
   /** Back to the filled-in form, to book and pay again. */
   onRetry: () => void
@@ -54,7 +57,7 @@ export default function DepositPanel({
   const deposit = reservation.deposit!
   const link = deposit.payos
   const [now, setNow] = useState(() => Date.now())
-  const left = Math.max(0, new Date(deposit.dueAt).getTime() - now)
+  const left = deposit.dueAt ? Math.max(0, new Date(deposit.dueAt).getTime() - now) : 0
   const expired = left === 0
   const [cancelled, setCancelled] = useState(false)
   const closed = expired || cancelled
@@ -95,7 +98,7 @@ export default function DepositPanel({
   return (
     <div className="bk-done bk-ticket bk-deposit" role="status">
       <h3>{t.title}</h3>
-      <p>{t.intro(formatMoney(deposit.amount, language))}</p>
+      <p>{t.intro(formatMoney(deposit.amount, language), depositRate)}</p>
       <p className="bk-demo-note">{t.policy}</p>
       {link ? (
         <div className="bk-deposit-body">

@@ -19,6 +19,8 @@ export interface ReservationSettings {
   largeGroupGuests: number
   largeGroupNoticeHours: number
   bookingWindowDays: number
+  /** Share of the pre-ordered dishes taken as deposit (0–100). */
+  depositRatePercent?: number
   /** Last date (yyyy-MM-dd, restaurant timezone) a booking may start on. */
   lastBookableDate: string
   /** Upcoming closed ranges (inclusive yyyy-MM-dd); no booking may start on them. */

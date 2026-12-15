@@ -58,3 +58,24 @@ test('session labels follow the slots actually offered', () => {
   assert.equal(sessionRange(slots.filter((s) => !isLunch(s))), '15:00 – 20:00')
   assert.equal(sessionRange([]), '')
 })
+
+test('reply time: within 30 minutes on shift, otherwise 30 minutes after the next opening', async () => {
+  const { replyBy } = await import('../src/components/sites/sea-crown/catering/bookingSlots.ts')
+  const at = (s) => new Date(s)
+  // Open 10:00–22:00.
+  assert.deepEqual(replyBy(at('2026-12-15T14:00:00'), 600, 1320), { soon: true })
+  // Too close to closing for a 30-minute reply: answered next morning.
+  const late = replyBy(at('2026-12-15T21:45:00'), 600, 1320)
+  assert.equal(late.soon, false)
+  assert.equal(late.at.toString(), at('2026-12-16T10:30:00').toString())
+  // Before opening: answered the same morning.
+  const early = replyBy(at('2026-12-15T07:00:00'), 600, 1320)
+  assert.equal(early.at.toString(), at('2026-12-15T10:30:00').toString())
+  // Closed tomorrow: the day after.
+  const closed = replyBy(at('2026-12-15T23:00:00'), 600, 1320, [
+    { startDate: '2026-12-16', endDate: '2026-12-16' },
+  ])
+  assert.equal(closed.at.toString(), at('2026-12-17T10:30:00').toString())
+  // Overnight shift until 01:00: 00:10 is still on shift.
+  assert.deepEqual(replyBy(at('2026-12-16T00:10:00'), 600, 1500), { soon: true })
+})

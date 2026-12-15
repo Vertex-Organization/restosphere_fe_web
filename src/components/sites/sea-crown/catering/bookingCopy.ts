@@ -146,18 +146,19 @@ export const BOOKING_COPY = {
     zoneViewUnsupported: 'Trình duyệt không hỗ trợ xem 3D (WebGL).',
     areaFullPicked: 'Khu này đã kín chỗ vào giờ đã chọn. Hãy chọn khu khác hoặc đổi giờ.',
     restaurantFull: 'Nhà hàng đã kín chỗ vào giờ này cho số khách đã chọn. Hãy chọn giờ khác.',
-    depositPolicy:
-      'Tôi đã đọc và đồng ý: tiền cọc (50% tạm tính món đặt trước) không được hoàn lại dù hủy hoặc không đến.',
+    depositPolicy: (rate: number) =>
+      `Tôi đã đọc và đồng ý: tiền cọc (${rate}% tiền món đặt trước) không được hoàn lại dù hủy hoặc không đến.`,
     depositPolicyNeeded: 'Vui lòng đồng ý chính sách không hoàn cọc để tiếp tục.',
-    depositNotice:
-      'Đặt món trước cần cọc 50% tạm tính, thanh toán qua payOS. Tiền cọc không hoàn lại.',
+    depositNotice: (rate: number) =>
+      `Đặt món trước cần cọc ${rate}% tiền món. Lễ tân duyệt xong sẽ gửi link thanh toán payOS qua email. Tiền cọc không hoàn lại.`,
     step1: 'Thời gian & Không gian tiệc',
     step2: 'Thông tin người đặt & Thực đơn',
     name: 'Họ và tên người đặt',
     namePlaceholder: 'VD: Nguyễn Văn An',
     phone: 'Số điện thoại liên hệ',
     phonePlaceholder: 'VD: 0901 234 567',
-    email: 'Email nhận xác nhận',
+    email: 'Email nhận phản hồi',
+    emailNeeded: 'Vui lòng nhập email để nhà hàng gửi phản hồi về lịch đặt.',
     emailPlaceholder: 'you@example.com',
     note: 'Ghi chú & yêu cầu đặc biệt',
     notePlaceholder: 'Dị ứng thực phẩm, ghế trẻ em, yêu cầu trang trí sinh nhật, xuất hóa đơn VAT…',
@@ -178,8 +179,17 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Phiếu Xác Nhận Đặt Tiệc',
     doneTitle: 'Đã ghi nhận yêu cầu đặt bàn!',
-    doneText: (code: string) =>
-      `Cảm ơn bạn đã chọn The Sea's Crown. Nhân viên lễ tân sẽ gọi lại trong giờ mở cửa để xác nhận bàn mã ${code}.`,
+    doneText: 'Yêu cầu đặt bàn của quý khách đã được gửi tới nhà hàng.',
+    doneReplyEmail: 'Phản hồi qua email',
+    doneReplyTime: 'Thời gian phản hồi',
+    doneDeposit: 'Gửi kèm email',
+    doneDepositValue: (amount: string) => `Mã QR đặt cọc ${amount}`,
+    doneThanks: 'Xin chân thành cảm ơn quý khách!',
+    doneHotline: 'Mọi thắc mắc xin vui lòng liên hệ hotline',
+    doneContactFallback: 'Mọi thắc mắc xin vui lòng liên hệ nhà hàng',
+    doneEmailFallback: 'Mọi thắc mắc xin vui lòng gửi email tới nhà hàng:',
+    replySoon: 'trong khoảng 30 phút',
+    replyBy: (time: string, date: string) => `trước ${time} ngày ${date}`,
     bookingCodeLabel: 'Mã đặt bàn của bạn',
     copyCode: 'Sao chép mã',
     copiedCode: 'Đã sao chép!',
@@ -192,7 +202,6 @@ export const BOOKING_COPY = {
     draftForget: 'Xóa thông tin đã lưu',
     depositDropped:
       'Lịch trước đã bị hủy vì chưa nhận được cọc. Thông tin vẫn được giữ nguyên, bạn có thể gửi lại để thanh toán.',
-    lookup: 'Tra cứu / đổi lịch đã đặt',
     onlineClosed:
       'Hệ thống đang tạm ngừng nhận đặt bàn trực tuyến. Vui lòng liên hệ trực tiếp qua số hotline.',
     duplicateTitle: 'Bạn đã có lịch đặt trùng giờ',
@@ -313,18 +322,19 @@ export const BOOKING_COPY = {
     areaFullPicked: 'This zone is full at the chosen time. Please pick another zone or time.',
     restaurantFull:
       'We are fully booked at this time for your party size. Please pick another time.',
-    depositPolicy:
-      'I have read and agree: the deposit (50% of the pre-ordered dishes) is non-refundable, whether I cancel or do not show up.',
+    depositPolicy: (rate: number) =>
+      `I have read and agree: the deposit (${rate}% of the pre-ordered dishes) is non-refundable, whether I cancel or do not show up.`,
     depositPolicyNeeded: 'Please accept the non-refundable deposit policy to continue.',
-    depositNotice:
-      'Pre-ordering requires a 50% deposit paid through payOS. The deposit is non-refundable.',
+    depositNotice: (rate: number) =>
+      `Pre-ordering requires a ${rate}% deposit on the dishes. Once our host team approves, a payOS payment link is emailed to you. The deposit is non-refundable.`,
     step1: 'Date, Time & Seating Zone',
     step2: 'Host Details & Pre-order Summary',
     name: 'Host full name',
     namePlaceholder: 'e.g. Alex Nguyen',
     phone: 'Phone number',
     phonePlaceholder: 'e.g. 0901 234 567',
-    email: 'Email for confirmation',
+    email: 'Email for our reply',
+    emailNeeded: 'Please enter an email so the restaurant can reply about your booking.',
     emailPlaceholder: 'you@example.com',
     note: 'Special requests & notes',
     notePlaceholder: 'Allergies, high chair, birthday table setup, VAT invoice…',
@@ -345,8 +355,17 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Reservation Pass',
     doneTitle: 'Booking request received!',
-    doneText: (code: string) =>
-      `Thank you for choosing The Sea's Crown. Our host team will call you during opening hours to confirm reservation ${code}.`,
+    doneText: 'Your booking request has been sent to the restaurant.',
+    doneReplyEmail: 'Reply by email to',
+    doneReplyTime: 'Reply time',
+    doneDeposit: 'Included in the email',
+    doneDepositValue: (amount: string) => `QR code for the ${amount} deposit`,
+    doneThanks: 'Thank you very much!',
+    doneHotline: 'For any questions, please call our hotline',
+    doneContactFallback: 'For any questions, please contact the restaurant',
+    doneEmailFallback: 'For any questions, please email the restaurant:',
+    replySoon: 'within about 30 minutes',
+    replyBy: (time: string, date: string) => `by ${time} on ${date}`,
     bookingCodeLabel: 'Your Reservation Code',
     copyCode: 'Copy code',
     copiedCode: 'Copied!',
@@ -359,7 +378,6 @@ export const BOOKING_COPY = {
     draftForget: 'Clear saved details',
     depositDropped:
       'The earlier booking was cancelled because no deposit arrived. Your details are kept; send the request again to pay.',
-    lookup: 'Find or change a booking',
     onlineClosed:
       'Online reservations are temporarily paused. Please contact us directly via our hotline.',
     duplicateTitle: 'You already have a booking at this time',

@@ -12,6 +12,8 @@ import type {
   ReservationRequest,
 } from '../../../../api/reservations/types'
 import { MenuIcon } from '../menu/MenuIcons'
+import { usePublicRestaurant } from '../../../../api/storefront/restaurant'
+import { telHref } from '../../../../api/storefront/restaurantView'
 import DepositPanel from './DepositPanel'
 import { DuplicateBookingDialog } from './DuplicateBookingDialog'
 import { GuestTablePicker } from './GuestTablePicker'
@@ -24,6 +26,7 @@ import {
   bookingSlots,
   isBookableSlot,
   isLunch,
+  replyBy,
   sessionRange,
   slotDate,
   type Slot,
@@ -140,7 +143,12 @@ export function BookingForm({
   grant,
 }: BookingFormProps) {
   const t = BOOKING_COPY[language]
+  // Hotline from Admin › Thông tin nhà hàng, shown under the done text when configured.
+  const restaurant = usePublicRestaurant()
+  const hotline = telHref(restaurant?.hotline)
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
+  // How much of the pre-ordered dishes the admin takes as deposit; the server's default is all of it.
+  const depositRate = settings?.depositRatePercent ?? 100
   const today = restaurantNow(settings?.timezone).date
   // A booking being changed fills the form; otherwise what the guest typed in the last day does.
   const own = grant?.reservation
@@ -212,6 +220,8 @@ export function BookingForm({
   const contactInvalid = (field: ContactField) =>
     (contactTouched[field] && !!contactErrors[field]) || failedField === field
   const [done, setDone] = useState<Reservation | null>(null)
+  // "trong khoảng 30 phút" / "trước 10:30 ngày 16/12", fixed when the request goes through.
+  const [replyText, setReplyText] = useState('')
   const [duplicate, setDuplicate] = useState<{
     request: ReservationRequest
     detail: string
@@ -346,7 +356,8 @@ export function BookingForm({
     onCartClear()
   }
 
-  // A deposit that is paid, or a booking that needs none, ends the draft. A booking dropped before
+  // A booking ends the draft unless a payOS link is open and unpaid. Web deposits are asked for by
+  // email once reception approves, so a new booking normally has none yet. A booking dropped before
   // its deposit came in sends the guest back to the filled-in form.
   function finish(reservation: Reservation) {
     const unpaidDeposit = !!reservation.deposit && !reservation.deposit.paidAt
@@ -357,7 +368,21 @@ export function BookingForm({
       return
     }
     setDone(reservation)
-    if (unpaidDeposit) return
+    const reply = replyBy(
+      new Date(),
+      settings?.openMinutes,
+      settings?.closeMinutes,
+      settings?.closedDays,
+    )
+    setReplyText(
+      reply.soon
+        ? t.replySoon
+        : t.replyBy(
+            `${String(reply.at.getHours()).padStart(2, '0')}:${String(reply.at.getMinutes()).padStart(2, '0')}`,
+            `${String(reply.at.getDate()).padStart(2, '0')}/${String(reply.at.getMonth() + 1).padStart(2, '0')}`,
+          ),
+    )
+    if (unpaidDeposit && reservation.deposit?.payos) return
     clearDraft()
     setRestored(null)
     setUnpaid(undefined)
@@ -444,7 +469,9 @@ export function BookingForm({
       })
       setDuplicate(null)
       const unpaidDeposit =
-        reservation.deposit && !reservation.deposit.paidAt && reservation.status === 'PENDING'
+        reservation.deposit?.payos &&
+        !reservation.deposit.paidAt &&
+        reservation.status === 'PENDING'
       if (unpaidDeposit) {
         setUnpaid({ code: reservation.code, phone: reservation.phone })
         saveDraft({
@@ -525,11 +552,12 @@ export function BookingForm({
     }
   }
 
-  if (done?.deposit && !done.deposit.paidAt && done.status === 'PENDING') {
+  if (done?.deposit?.payos && !done.deposit.paidAt && done.status === 'PENDING') {
     return (
       <DepositPanel
         reservation={done}
         language={language}
+        depositRate={depositRate}
         onPaid={finish}
         onRetry={() => setDone(null)}
       />
@@ -556,7 +584,26 @@ export function BookingForm({
               {t.doneBadge}
             </span>
             <h3>{changed ? t.editingDoneTitle : t.doneTitle}</h3>
-            <p>{changed ? t.editingDoneText(done.code) : t.doneText(done.code)}</p>
+            <p>{changed ? t.editingDoneText(done.code) : t.doneText}</p>
+            {!changed && (
+              <dl className="bk-done-reply">
+                <div>
+                  <dt>{t.doneReplyEmail}</dt>
+                  <dd>{done.email || email}</dd>
+                </div>
+                <div>
+                  <dt>{t.doneReplyTime}</dt>
+                  <dd>{replyText}</dd>
+                </div>
+                {done.deposit && !done.deposit.paidAt && !done.deposit.payos && (
+                  <div>
+                    <dt>{t.doneDeposit}</dt>
+                    <dd>{t.doneDepositValue(formatMoney(done.deposit.amount, language))}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {!changed && <p className="bk-done-thanks">{t.doneThanks}</p>}
           </div>
 
           <div className="bk-ticket-code-box">
@@ -642,13 +689,36 @@ export function BookingForm({
           </div>
         )}
 
+        {/* Lookup lives in the site header now, on every page. */}
         <div className="bk-ticket-footer">
-          <a className="bk-link" href={`/${language}/reservation-status`}>
-            {t.lookup}
-          </a>
           <button type="button" className="sb-catering-submit" onClick={bookAgain}>
             {t.doneAgain}
           </button>
+        </div>
+
+        {/* Always shown, whatever was booked: the hotline, else the restaurant email, else a
+            plain line. Eight copies: the track slides by half (four copies, wider than any
+            screen) so the loop never shows an empty stretch; copies are hidden from screen
+            readers. */}
+        <div className="bk-done-hotline">
+          <div className="bk-done-hotline-track">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((copy) => (
+              <p key={copy} aria-hidden={copy > 0 || undefined}>
+                {hotline ? (
+                  <>
+                    {t.doneHotline} <a href={hotline}>{restaurant?.hotline}</a>
+                  </>
+                ) : restaurant?.email ? (
+                  <>
+                    {t.doneEmailFallback}{' '}
+                    <a href={`mailto:${restaurant.email}`}>{restaurant.email}</a>
+                  </>
+                ) : (
+                  t.doneContactFallback
+                )}
+              </p>
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -657,9 +727,6 @@ export function BookingForm({
   return (
     <form className="bk-form" noValidate onSubmit={submit} onChange={clearFailure}>
       <div className="bk-form-top">
-        <a className="bk-link" href={`/${language}/reservation-status`}>
-          {t.lookup}
-        </a>
         {settingsError && <p role="alert">{settingsError}</p>}
         {!settings && !settingsError && (
           <p role="status">
@@ -929,6 +996,7 @@ export function BookingForm({
                 aria-invalid={contactInvalid('email')}
                 aria-describedby={contactInvalid('email') ? 'bk-email-error' : undefined}
                 type="email"
+                required={!editing}
                 autoComplete="email"
                 placeholder={t.emailPlaceholder}
               />
@@ -1044,14 +1112,14 @@ export function BookingForm({
 
           {chosen.length > 0 && (
             <div className="bk-policy">
-              <p className="bk-summary-note">{t.depositNotice}</p>
+              <p className="bk-summary-note">{t.depositNotice(depositRate)}</p>
               <label className="bk-check">
                 <input
                   type="checkbox"
                   checked={acceptedPolicy}
                   onChange={(event) => setAcceptedPolicy(event.target.checked)}
                 />
-                <span>{t.depositPolicy}</span>
+                <span>{t.depositPolicy(depositRate)}</span>
               </label>
               {fieldError('depositPolicy')}
             </div>
