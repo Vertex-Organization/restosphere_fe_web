@@ -431,7 +431,7 @@ export function PalazzoTable({ language }: { language: Language }) {
         >
           <img
             className="sb-palazzo-tabletop"
-            src={asset(`${imageRoot}/walnut-table.png`)}
+            src={asset(`${imageRoot}/walnut-table-fan.webp`)}
             alt=""
             aria-hidden="true"
             draggable="false"

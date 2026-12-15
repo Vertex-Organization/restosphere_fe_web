@@ -92,9 +92,8 @@
 }
 
 .sb-palazzo-table-sheen {
-  background:
-    radial-gradient(circle at 38% 34%, rgb(255 226 180 / 16%) 0%, transparent 45%),
-    radial-gradient(circle at 50% 50%, transparent 62%, rgb(0 0 0 / 35%) 100%);
+  /* Even, centred light so no slice of the rotating top looks darker than the rest. */
+  background: radial-gradient(circle at 50% 50%, rgb(255 226 180 / 5%) 0%, transparent 88%, rgb(0 0 0 / 12%) 100%);
 }
 
 .sb-palazzo-plates {

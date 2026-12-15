@@ -414,7 +414,6 @@ function TikTokSection({ language }: { language: Language }) {
               <div className="sb-video-preview">
                 <video src={asset(name)} autoPlay muted loop playsInline preload="metadata" />
                 <div className="sb-video-gradient" />
-                <span>TT{i + 1}</span>
               </div>
             </div>
           ))}
