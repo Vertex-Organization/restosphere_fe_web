@@ -132,6 +132,8 @@ export function BookingForm({
 }: BookingFormProps) {
   const t = BOOKING_COPY[language]
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
+  // How much of the pre-ordered dishes the admin takes as deposit; the server's default is all of it.
+  const depositRate = settings?.depositRatePercent ?? 100
   const today = restaurantNow(settings?.timezone).date
   // A booking being changed fills the form; otherwise what the guest typed in the last day does.
   const own = grant?.reservation
@@ -460,6 +462,7 @@ export function BookingForm({
       <DepositPanel
         reservation={done}
         language={language}
+        depositRate={depositRate}
         onPaid={finish}
         onRetry={() => setDone(null)}
       />
@@ -914,14 +917,14 @@ export function BookingForm({
 
           {chosen.length > 0 && (
             <div className="bk-policy">
-              <p className="bk-summary-note">{t.depositNotice}</p>
+              <p className="bk-summary-note">{t.depositNotice(depositRate)}</p>
               <label className="bk-check">
                 <input
                   type="checkbox"
                   checked={acceptedPolicy}
                   onChange={(event) => setAcceptedPolicy(event.target.checked)}
                 />
-                <span>{t.depositPolicy}</span>
+                <span>{t.depositPolicy(depositRate)}</span>
               </label>
               {fieldError('depositPolicy')}
             </div>
