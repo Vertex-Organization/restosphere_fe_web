@@ -1,6 +1,5 @@
 import { authenticatedRequest } from '../auth'
 import { withoutTechnicalIds } from '../client'
-import { list as listTableChanges } from '../tableChanges'
 import { decideApproval, listApprovals } from './approvals'
 import { managerPath, type ManagerPage } from '../../routes/managerRouter'
 import { businessDay } from './dates'
@@ -480,7 +479,6 @@ export const managerService = {
       reservations,
       employees,
       shifts,
-      tableChanges,
       approvals,
       notifications,
       orders,
@@ -497,7 +495,6 @@ export const managerService = {
       authenticatedRequest<ReservationDto[]>('manager/reservations'),
       authenticatedRequest<EmployeeDto[]>('manager/employees'),
       authenticatedRequest<Shift[]>('manager/shifts'),
-      listTableChanges(),
       listApprovals(),
       authenticatedRequest<NotificationDto[]>('manager/notifications'),
       authenticatedRequest<OrderDto[]>('manager/orders'),
@@ -521,7 +518,6 @@ export const managerService = {
       reservations: reservations.map(toReservation),
       employees: employees.map(toEmployee),
       shifts,
-      tableChanges,
       approvals,
       notifications: notifications.map(toNotification),
       orders: orders.map(toOrder),

@@ -1,4 +1,3 @@
-import type { TableChangeRequest } from '../tableChanges'
 import type { ApprovalRequest } from './approvals'
 
 export type Permission =
@@ -215,7 +214,6 @@ export interface ManagerData {
   shifts: Shift[]
   categories: MenuCategory[]
   menu: MenuItem[]
-  tableChanges: TableChangeRequest[]
   approvals: ApprovalRequest[]
   notifications: ManagerNotification[]
   bills: Bill[]

@@ -10,7 +10,6 @@ import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { useNow } from '../../hooks/kitchen/useNow'
 import { managerPath } from '../../routes/managerRouter'
 import { DataTable, Icon, Link, PageHeading, Panel, Status } from '../../components/manager/ui'
-import { describeTableChange, TABLE_CHANGE_TYPE_LABEL } from '../../api/tableChanges'
 
 type Attention = {
   id: string
@@ -49,14 +48,6 @@ export default function ManagerDashboardPage() {
         path: managerPath('approvals', c.id),
         tone: 'danger' as const,
       })),
-    ...s.pending.map((a) => ({
-      id: `change-${a.id}`,
-      kind: TABLE_CHANGE_TYPE_LABEL[a.type],
-      title: describeTableChange(a),
-      detail: `${a.requestedBy.name} · ${time(a.requestedAt)}`,
-      path: managerPath('approvals', a.id),
-      tone: 'info' as const,
-    })),
     ...s.lateOrders.map((o) => ({
       id: `order-${o.id}`,
       kind: 'Món chờ lâu',
