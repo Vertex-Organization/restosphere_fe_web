@@ -3,6 +3,8 @@ import { managerSignOut, useManagerUser } from '../api/manager/auth'
 import { useManagerData } from '../hooks/manager/ManagerDataProvider'
 import { Icon } from '../components/manager/ui'
 import type { IconName } from '../components/billing/Icon'
+import { useAutoDismiss } from '../hooks/useAutoDismiss'
+import { TOAST_SUCCESS_MS } from '../hooks/toastTiming'
 import { StaffWorkspace } from './StaffWorkspace'
 import { WorkspacePageSearch } from './WorkspacePageSearch'
 import { managerPath, useManagerUrl, type ManagerPage } from '../routes/managerRouter'
@@ -66,6 +68,7 @@ export function ManagerLayout({
 }) {
   const { data, error, notice, refresh, dismiss } = useManagerData()
   const { url } = useManagerUrl()
+  const toastHandlers = useAutoDismiss(notice, TOAST_SUCCESS_MS, dismiss)
   const user = useManagerUser()!
   const pending = data?.approvals.filter((a) => a.status === 'PENDING').length ?? 0
   const unread = data?.notifications.filter((n) => !n.readBy.includes(user.id)).length ?? 0
@@ -112,7 +115,7 @@ export function ManagerLayout({
       }
       overlay={
         notice && (
-          <div className="m-toast" role="status">
+          <div className="m-toast" role="status" {...toastHandlers}>
             <Icon name="checkCircle" />
             <span>{notice}</span>
             <button type="button" aria-label="Đóng thông báo" onClick={dismiss}>

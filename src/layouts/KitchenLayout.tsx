@@ -9,6 +9,8 @@ import { leaveKitchen as signOut } from '../hooks/kitchen/leaveKitchen'
 import { useNow } from '../hooks/kitchen/useNow'
 import { kitchenPaths, type KitchenRoute } from '../routes/kitchenRouter'
 import { StaffWorkspace } from './StaffWorkspace'
+import { useAutoDismiss } from '../hooks/useAutoDismiss'
+import { toastDuration } from '../hooks/toastTiming'
 import './KitchenLayout.css'
 
 interface NavItem {
@@ -56,10 +58,19 @@ const NAV: NavItem[] = [
 
 function FeedbackSlot() {
   const { feedback, dismissFeedback } = useKitchenData()
+  const autoDismiss = useAutoDismiss(
+    feedback?.id,
+    toastDuration(feedback?.tone ?? 'success'),
+    dismissFeedback,
+  )
   return (
     <div className="k-feedback" role="status" aria-live="polite">
       {feedback && (
-        <span key={feedback.id} className={`k-feedback-msg k-feedback-msg--${feedback.tone}`}>
+        <span
+          key={feedback.id}
+          className={`k-feedback-msg k-feedback-msg--${feedback.tone}`}
+          {...autoDismiss}
+        >
           <Icon name={feedback.tone === 'success' ? 'checkCircle' : 'alert'} size={15} />
           <span className="k-feedback-text" title={feedback.text}>
             {feedback.text}

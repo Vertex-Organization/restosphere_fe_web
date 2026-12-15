@@ -13,10 +13,6 @@ import { useKitchenAlerts } from './useKitchenAlerts'
 import { useKitchenStation } from './useKitchenStation'
 import { KitchenDataContext, type Feedback, type KitchenDataValue } from './kitchenDataContext'
 
-/** Polling interval. The backend has no push channel yet; when it gets
- * WebSocket/SSE, `kitchenService.subscribe` can drive refreshes instead. */
-const SUCCESS_VISIBLE_MS = 6000
-
 function messageOf(error: unknown) {
   if (error instanceof Error) return error.message
   return 'Không thể hoàn tất thao tác. Vui lòng thử lại.'
@@ -95,15 +91,6 @@ export function KitchenDataProvider({
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [refresh])
-
-  useEffect(() => {
-    if (feedback?.tone !== 'success') return
-    const timer = window.setTimeout(
-      () => setFeedback((f) => (f?.id === feedback.id ? null : f)),
-      SUCCESS_VISIBLE_MS,
-    )
-    return () => window.clearTimeout(timer)
-  }, [feedback])
 
   const run = useCallback(
     async (command: KitchenCommand, keys: string[]) => {
