@@ -135,20 +135,22 @@
 }
 .sb-header-right .sb-pill:hover,
 .sb-header-right .sb-pill[aria-current] {
-  border-color: var(--color-cream);
+  border-color: var(--color-gold);
   background: var(--color-cream);
   color: var(--color-ink);
 }
+/* "Đặt tiệc" is the call to action: gold on every page, so it never sinks into a light
+   (cream) page the way a cream pill did. */
 .sb-header-right .sb-magnetic-link:last-child .sb-pill {
-  border-color: var(--color-cream);
-  background: var(--color-cream);
+  border-color: var(--color-gold);
+  background: var(--color-gold);
   color: var(--color-ink);
 }
 .sb-header-right .sb-magnetic-link:last-child .sb-pill:hover,
 .sb-header-right .sb-magnetic-link:last-child .sb-pill[aria-current] {
-  border-color: var(--color-gold);
-  background: var(--color-gold);
-  color: var(--color-ink);
+  border-color: var(--color-plum);
+  background: var(--color-plum);
+  color: var(--color-cream);
 }
 .sb-lookup {
   display: inline-flex;

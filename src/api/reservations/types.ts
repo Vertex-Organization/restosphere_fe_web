@@ -52,7 +52,8 @@ export interface BookingSearchResult {
   areaName?: string
   /** Initials and the given name only (L. M. Khoa). */
   name: string
-  items: { name: string; quantity: number }[]
+  /** price: unit price the booking was made at (whole VND). */
+  items: { name: string; quantity: number; price?: number }[]
   depositAmount?: number
   depositPaid: boolean
   /** When the deposit must arrive; set once reception approved and asked for it. */
@@ -64,6 +65,9 @@ export interface BookingSearchResult {
   /** Why the booking cannot be changed online (Vietnamese). */
   changeBlockedReason?: string
   cancellable: boolean
+  /** When a cancelled, declined or no-show booking was closed, and the reason given. */
+  closedAt?: string
+  closedReason?: string
 }
 
 export interface BookingSearch {

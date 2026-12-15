@@ -269,23 +269,45 @@
   border-bottom: 1px solid color-mix(in srgb, var(--color-dark) 10%, transparent);
 }
 
+.rs-detail-title {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
 .rs-detail-head h2 {
-  margin: 0 0 10px;
-  font-size: 22px;
+  margin: 0;
+  font-size: 24px;
   font-weight: 700;
   color: var(--color-dark);
 }
 
+/* Cancelled / declined / no-show: when and why, right under the header. */
+.rs-closed {
+  display: grid;
+  gap: 2px;
+  margin: 20px 0 0;
+  padding: 12px 14px;
+  border-left: 3px solid #b91c1c;
+  border-radius: 0 12px 12px 0;
+  background: #fef2f2;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-dark);
+}
+
+/* Four facts as a 2 x 2 grid. */
 .rs-facts {
   display: grid;
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 24px;
   margin: 20px 0 0;
 }
 
 .rs-facts > div {
   display: grid;
-  grid-template-columns: 140px 1fr;
-  gap: 12px;
+  gap: 4px;
+  align-content: start;
 }
 
 .rs-facts dt {
@@ -300,8 +322,68 @@
   display: grid;
   gap: 2px;
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--color-dark);
+}
+
+.rs-block {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid color-mix(in srgb, var(--color-dark) 10%, transparent);
+}
+
+.rs-block h3 {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.rs-muted {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.rs-deposit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.rs-deposit-row strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-dark);
+}
+
+.rs-deposit-row span {
+  font-size: 14px;
+  color: #854d0e;
+}
+
+.rs-deposit-row span.is-paid {
+  color: #166534;
+}
+
+.rs-deposit-row span.is-off {
+  color: var(--color-muted);
+}
+
+.rs-help {
+  margin: 28px 0 0;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.rs-help a {
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--color-plum);
 }
 
 .rs-facts small {
@@ -311,7 +393,7 @@
 
 .rs-dishes {
   display: grid;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -321,6 +403,24 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  font-size: 15px;
+  color: var(--color-dark);
+}
+
+.rs-dishes em {
+  font-style: normal;
+  color: var(--color-muted);
+}
+
+.rs-dishes strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rs-subtotal {
+  padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--color-dark) 15%, transparent);
+  font-weight: 700;
 }
 
 .rs-actions {
@@ -415,12 +515,7 @@
   }
 
   .rs-detail-head {
-    flex-direction: column-reverse;
-  }
-
-  .rs-facts > div {
-    grid-template-columns: 1fr;
-    gap: 4px;
+    flex-direction: row;
   }
 
   .rs-card {

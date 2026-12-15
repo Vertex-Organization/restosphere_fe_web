@@ -9,6 +9,8 @@ import { ChangeCodeStep } from './catering/ChangeCodeStep'
 import { forgetSearch, handOverGrant, readSearch } from './catering/changeHandoff'
 import { formatMoney } from './catering/bookingCopy'
 import { dayMonthYear } from './dates'
+import { usePublicRestaurant } from '../../../api/storefront/restaurant'
+import { telHref } from '../../../api/storefront/restaurantView'
 import type { Language } from './siteData'
 import './CateringPage.css'
 import './catering/Booking.css'
@@ -18,7 +20,7 @@ const COPY = {
   vi: {
     title: 'Tra cứu lịch đặt bàn',
     intro:
-      'Nhập số điện thoại để xem mọi lịch đã đặt, hoặc nhập mã đặt bàn để mở đúng lịch đó. Muốn đổi hay hủy lịch, bạn xác thực bằng mã OTP gửi về email đã đặt.',
+      'Nhập số điện thoại hoặc mã đặt bàn để xem lịch của quý khách. Đổi hoặc hủy lịch cần mã xác thực gửi về email đã dùng khi đặt.',
     label: 'Số điện thoại hoặc mã đặt bàn',
     placeholder: '0903 111 222 hoặc RS-131226-001',
     search: 'Tìm lịch',
@@ -36,19 +38,28 @@ const COPY = {
     code: 'Mã đặt bàn',
     codeHidden: 'Mã đầy đủ có trong email xác nhận',
     name: 'Tên khách',
-    when: 'Thời gian',
+    guestsLabel: 'Số khách',
     area: 'Khu vực',
+    noArea: 'Không yêu cầu khu',
     dishes: 'Món đặt trước',
-    noDishes: 'Chưa đặt món trước',
+    noDishes: 'Lịch này không đặt món trước.',
+    subtotal: 'Tạm tính',
     deposit: 'Tiền cọc',
-    depositPaid: 'đã nhận',
-    depositDue: 'chưa nhận',
-    depositWaiting: 'chờ nhà hàng duyệt, link cọc sẽ gửi qua email',
-    depositBy: (when: string) => `chưa nhận, hạn chuyển ${when}`,
+    depositPaid: 'Đã nhận',
+    depositPaidClosed: 'Đã nhận · không hoàn lại khi hủy hoặc không đến',
+    depositUnpaidClosed: 'Không thu',
+    depositDue: 'Chưa nhận',
+    depositWaiting: 'Chờ nhà hàng duyệt, link cọc sẽ gửi qua email',
+    depositBy: (when: string) => `Chưa nhận · hạn chuyển ${when}`,
+    closed: (status: string, when: string) =>
+      `${status === 'REJECTED' ? 'Nhà hàng từ chối' : status === 'NO_SHOW' ? 'Ghi nhận không đến' : 'Đã hủy'} lúc ${when}`,
+    reason: 'Lý do',
+    closedNote: 'Lịch đã đóng nên không đổi hay hủy được nữa.',
+    help: 'Mọi thắc mắc xin vui lòng liên hệ hotline',
     payDeposit: 'Thanh toán cọc',
     change: 'Đổi thông tin lịch đặt',
     cancel: 'Hủy lịch',
-    pastNote: 'Lịch đã qua nên không đổi hay hủy được.',
+    pastNote: 'Lịch đã qua nên không đổi hay hủy được nữa.',
     reasonTitle: 'Hủy lịch đặt bàn',
     reasonText: 'Cho nhà hàng biết lý do để phục vụ bạn tốt hơn lần sau.',
     reasonLabel: 'Lý do hủy',
@@ -60,7 +71,7 @@ const COPY = {
   en: {
     title: 'Find your booking',
     intro:
-      'Enter your phone number to see all your bookings, or your booking code to open that one. To change or cancel, confirm with a one-time code sent to the email you booked with.',
+      'Enter your phone number or booking code to see your booking. Changing or cancelling needs a one-time code sent to the email you booked with.',
     label: 'Phone number or booking code',
     placeholder: '0903 111 222 or RS-131226-001',
     search: 'Search',
@@ -78,15 +89,24 @@ const COPY = {
     code: 'Booking code',
     codeHidden: 'The full code is in your confirmation email',
     name: 'Guest',
-    when: 'Time',
+    guestsLabel: 'Guests',
     area: 'Area',
+    noArea: 'No area requested',
     dishes: 'Pre-ordered dishes',
-    noDishes: 'No dishes pre-ordered',
+    noDishes: 'No dishes pre-ordered.',
+    subtotal: 'Subtotal',
     deposit: 'Deposit',
-    depositPaid: 'received',
-    depositDue: 'not received',
-    depositWaiting: 'awaiting approval, the payment link will be emailed',
-    depositBy: (when: string) => `not received, due ${when}`,
+    depositPaid: 'Received',
+    depositPaidClosed: 'Received · not refunded on cancellation or no-show',
+    depositUnpaidClosed: 'Not charged',
+    depositDue: 'Not received',
+    depositWaiting: 'Awaiting approval, the payment link will be emailed',
+    depositBy: (when: string) => `Not received · due ${when}`,
+    closed: (status: string, when: string) =>
+      `${status === 'REJECTED' ? 'Declined by the restaurant' : status === 'NO_SHOW' ? 'Marked as no-show' : 'Cancelled'} at ${when}`,
+    reason: 'Reason',
+    closedNote: 'This booking is closed and can no longer be changed or cancelled.',
+    help: 'For any questions, please call our hotline',
     payDeposit: 'Pay deposit',
     change: 'Change my booking',
     cancel: 'Cancel booking',
@@ -148,6 +168,8 @@ function firstQuery() {
  */
 export default function ReservationStatusPage({ language }: { language: Language }) {
   const t = COPY[language]
+  const restaurant = usePublicRestaurant()
+  const hotline = telHref(restaurant?.hotline)
   const [query, setQuery] = useState(firstQuery)
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
@@ -222,6 +244,20 @@ export default function ReservationStatusPage({ language }: { language: Language
   const booking = results.find((r) => r.ref === selected) ?? null
   const upcoming = results.filter((r) => r.upcoming)
   const past = results.filter((r) => !r.upcoming)
+  const closedStatus = !!booking && ['CANCELLED', 'REJECTED', 'NO_SHOW'].includes(booking.status)
+  // A dish added after confirmation is a second line on the server: show it once, summed.
+  const dishLines = Object.values(
+    (booking?.items ?? []).reduce<Record<string, BookingSearchResult['items'][number]>>(
+      (lines, item) => {
+        const seen = lines[item.name]
+        lines[item.name] = seen ? { ...seen, quantity: seen.quantity + item.quantity } : { ...item }
+        return lines
+      },
+      {},
+    ),
+  )
+  const subtotal =
+    booking?.items.reduce((sum, item) => sum + (item.price ?? 0) * item.quantity, 0) ?? 0
 
   function closeDialog() {
     setVerifying(null)
@@ -363,9 +399,9 @@ export default function ReservationStatusPage({ language }: { language: Language
               </button>
             )}
             <header className="rs-detail-head">
-              <div>
-                <h2 id="rs-detail-title">{t.detail}</h2>
+              <div className="rs-detail-title">
                 <StatusBadge status={booking.status} language={language} />
+                <h2 id="rs-detail-title">{t.detail}</h2>
               </div>
               <div className="rs-detail-slot">
                 <strong>{booking.time.slice(0, 5)}</strong>
@@ -373,6 +409,17 @@ export default function ReservationStatusPage({ language }: { language: Language
                 <em>{weekday(booking.date, language)}</em>
               </div>
             </header>
+            {closedStatus && booking.closedAt && (
+              <p className="rs-closed" role="note">
+                <strong>{t.closed(booking.status, dueLabel(booking.closedAt))}</strong>
+                {booking.closedReason && (
+                  <span>
+                    {t.reason}: {booking.closedReason}
+                  </span>
+                )}
+              </p>
+            )}
+            {/* Four short facts in a grid; the time lives in the tile above. */}
             <dl className="rs-facts">
               <div>
                 <dt>{t.code}</dt>
@@ -386,56 +433,73 @@ export default function ReservationStatusPage({ language }: { language: Language
                 <dd>{booking.name}</dd>
               </div>
               <div>
-                <dt>{t.when}</dt>
-                <dd>
-                  {booking.time.slice(0, 5)} · {dayMonthYear(booking.date)} ·{' '}
-                  {t.guests(booking.guests)}
-                </dd>
+                <dt>{t.guestsLabel}</dt>
+                <dd>{t.guests(booking.guests)}</dd>
               </div>
-              {booking.areaName && (
-                <div>
-                  <dt>{t.area}</dt>
-                  <dd>{booking.areaName}</dd>
-                </div>
-              )}
               <div>
-                <dt>{t.dishes}</dt>
-                <dd>
-                  {booking.items.length === 0 ? (
-                    t.noDishes
-                  ) : (
-                    <ul className="rs-dishes">
-                      {booking.items.map((item) => (
-                        <li key={item.name}>
-                          <span>{item.name}</span>
-                          <span>× {item.quantity}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </dd>
+                <dt>{t.area}</dt>
+                <dd>{booking.areaName || t.noArea}</dd>
               </div>
-              {!!booking.depositAmount && (
-                <div>
-                  <dt>{t.deposit}</dt>
-                  <dd>
-                    {formatMoney(booking.depositAmount, language)} ·{' '}
-                    {booking.depositPaid
-                      ? t.depositPaid
-                      : booking.depositDueAt
-                        ? t.depositBy(dueLabel(booking.depositDueAt))
-                        : booking.status === 'PENDING'
-                          ? t.depositWaiting
-                          : t.depositDue}
-                    {!booking.depositPaid && booking.depositUrl && (
-                      <a className="sb-catering-submit rs-pay" href={booking.depositUrl}>
-                        {t.payDeposit}
-                      </a>
-                    )}
-                  </dd>
-                </div>
-              )}
             </dl>
+            <section className="rs-block" aria-labelledby="rs-dishes-title">
+              <h3 id="rs-dishes-title">{t.dishes}</h3>
+              {booking.items.length === 0 ? (
+                <p className="rs-muted">{t.noDishes}</p>
+              ) : (
+                <ul className="rs-dishes">
+                  {dishLines.map((item) => (
+                    <li key={item.name}>
+                      <span>
+                        {item.name} <em>× {item.quantity}</em>
+                      </span>
+                      {item.price !== undefined && (
+                        <strong>{formatMoney(item.price * item.quantity, language)}</strong>
+                      )}
+                    </li>
+                  ))}
+                  {subtotal > 0 && (
+                    <li className="rs-subtotal">
+                      <span>{t.subtotal}</span>
+                      <strong>{formatMoney(subtotal, language)}</strong>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </section>
+            {!!booking.depositAmount && (
+              <section className="rs-block rs-deposit" aria-labelledby="rs-deposit-title">
+                <h3 id="rs-deposit-title">{t.deposit}</h3>
+                <div className="rs-deposit-row">
+                  <strong>{formatMoney(booking.depositAmount, language)}</strong>
+                  <span
+                    className={
+                      closedStatus && !booking.depositPaid
+                        ? 'is-off'
+                        : booking.depositPaid
+                          ? 'is-paid'
+                          : undefined
+                    }
+                  >
+                    {closedStatus
+                      ? booking.depositPaid
+                        ? t.depositPaidClosed
+                        : t.depositUnpaidClosed
+                      : booking.depositPaid
+                        ? t.depositPaid
+                        : booking.depositDueAt
+                          ? t.depositBy(dueLabel(booking.depositDueAt))
+                          : booking.status === 'PENDING'
+                            ? t.depositWaiting
+                            : t.depositDue}
+                  </span>
+                </div>
+                {!closedStatus && !booking.depositPaid && booking.depositUrl && (
+                  <a className="sb-catering-submit rs-pay" href={booking.depositUrl}>
+                    {t.payDeposit}
+                  </a>
+                )}
+              </section>
+            )}
             {booking.upcoming ? (
               <div className="rs-actions">
                 {booking.changeable ? (
@@ -462,9 +526,16 @@ export default function ReservationStatusPage({ language }: { language: Language
                 )}
               </div>
             ) : (
-              <p className="rs-blocked">{t.pastNote}</p>
+              <p className="rs-blocked rs-actions">{closedStatus ? t.closedNote : t.pastNote}</p>
             )}
           </section>
+        )}
+
+        {/* Always at hand, whatever the search found. */}
+        {hotline && (
+          <p className="rs-help">
+            {t.help} <a href={hotline}>{restaurant?.hotline}</a>
+          </p>
         )}
       </div>
 
