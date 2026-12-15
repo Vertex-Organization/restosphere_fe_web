@@ -191,17 +191,16 @@ export function KitchenDishRow({
                 Ưu tiên
               </span>
             )}
-            {cancelText && (
-              <span
-                className="k-priority-tag k-cancel-request-tag"
-                tabIndex={0}
-                title={cancelText}
-                aria-label={cancelText}
-              >
-                XIN HỦY · chờ duyệt
-              </span>
-            )}
           </div>
+          {cancelText && (
+            <span className="k-cancel-note" title={cancelText} aria-label={cancelText}>
+              <Icon name="alert" size={12} />
+              <b>Chờ duyệt hủy</b>
+              <span>
+                {item.cancel?.requestedByName ?? 'Phục vụ'}: {item.cancel?.reason}
+              </span>
+            </span>
+          )}
           {note && (
             <span className={isAlertNote(item.note) ? 'k-note k-note--alert' : 'k-note'}>
               <Icon name="note" size={12} />
