@@ -9,7 +9,9 @@
 
 .bk-seating {
   grid-column: 1;
-  grid-row: 2 / span 2;
+  /* No fixed start row: the top row (lookup link, banners) is hidden when it is empty,
+     and a fixed row 2 then pushed the card below step 1. */
+  grid-row: auto / span 2;
   min-width: 0;
   padding: 32px 20px;
   border-radius: 20px;
