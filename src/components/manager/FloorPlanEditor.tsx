@@ -542,21 +542,22 @@ export function FloorPlanEditor({
             +
           </button>
         </div>
-        <span className="m-fp-spacer" />
-        <span className="m-fp-status" role="status">
-          {busy ? 'Đang lưu…' : dirty ? `${changes} thay đổi chưa lưu` : 'Không có thay đổi'}
-        </span>
-        <button type="button" className="k-btn" onClick={discard} disabled={busy}>
-          {dirty ? 'Hủy' : 'Thoát chỉnh sửa'}
-        </button>
-        <button
-          type="button"
-          className="k-btn k-btn--primary"
-          disabled={!dirty || busy}
-          onClick={() => void save()}
-        >
-          Lưu mặt bằng
-        </button>
+        <div className="m-fp-group m-fp-commit">
+          <span className="m-fp-status" role="status">
+            {busy ? 'Đang lưu…' : dirty ? `${changes} thay đổi chưa lưu` : 'Không có thay đổi'}
+          </span>
+          <button type="button" className="k-btn" onClick={discard} disabled={busy}>
+            {dirty ? 'Hủy' : 'Thoát chỉnh sửa'}
+          </button>
+          <button
+            type="button"
+            className="k-btn k-btn--primary"
+            disabled={!dirty || busy}
+            onClick={() => void save()}
+          >
+            Lưu mặt bằng
+          </button>
+        </div>
       </div>
       {(error || notice) && (
         <p
