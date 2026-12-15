@@ -8,7 +8,7 @@ function PopupPhoto({ dish }: { dish: NewDishPopup }) {
   if (!dish.imageUrl || failed) {
     return (
       <span className="k-newdish-photo k-newdish-photo--empty" title={dish.name}>
-        <Icon name={dish.categoryId === 'drink' ? 'cup' : 'utensils'} size={20} />
+        <Icon name={dish.categoryId === 'drink' ? 'cup' : 'utensils'} size={14} />
       </span>
     )
   }
@@ -16,8 +16,8 @@ function PopupPhoto({ dish }: { dish: NewDishPopup }) {
     <img
       className="k-newdish-photo"
       src={dish.imageUrl}
-      width={48}
-      height={48}
+      width={32}
+      height={32}
       alt=""
       title={dish.name}
       decoding="async"
@@ -55,10 +55,9 @@ export function NewDishPopups({
               <span className="k-newdish-photo k-newdish-photo--more">+{summary.extra}</span>
             )}
           </span>
-          <span className="k-newdish-count" aria-hidden="true">
-            <strong>{summary.total}</strong>
-            <span>món mới</span>
-          </span>
+          <strong className="k-newdish-count" aria-hidden="true">
+            {summary.total}
+          </strong>
         </button>
       )}
     </div>
