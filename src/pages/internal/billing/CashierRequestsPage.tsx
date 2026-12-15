@@ -34,6 +34,7 @@ const TYPE_LOOK: Record<RequestType, { icon: IconName; tone: string }> = {
   PAYMENT_VOID: { icon: 'undo', tone: 'danger' },
   MERGE_TABLE: { icon: 'users', tone: 'info' },
   SPLIT_TABLE: { icon: 'users', tone: 'info' },
+  CANCEL_ITEM: { icon: 'xCircle', tone: 'danger' },
 }
 
 const inTab = (r: CashierRequest, tab: Tab, now: number, olderShown: boolean) => {
@@ -51,6 +52,10 @@ function headline(data: CashierData, r: CashierRequest) {
   if (r.type === 'BILL_ADJUSTMENT') {
     const item = data.items.find((i) => i.id === r.itemId)
     return item ? `Bỏ ${item.quantity}× ${item.name}` : 'Bỏ một món khỏi hóa đơn'
+  }
+  if (r.type === 'CANCEL_ITEM') {
+    const item = data.items.find((i) => i.id === r.itemId)
+    return item ? `Hủy ${item.quantity}× ${item.name}` : 'Hủy một món'
   }
   const payment = data.payments.find((p) => p.id === r.paymentId)
   return payment
@@ -177,11 +182,13 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
   const look = TYPE_LOOK[r.type]
   const decided = r.status === 'APPROVED' || r.status === 'REJECTED'
   const tableChange = isTableChange(r)
+  // Table changes and a waiter's dish cancel are decided by a cashier or a manager.
+  const staffDecided = tableChange || r.type === 'CANCEL_ITEM'
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const deciding = isPending(`request:${r.id}`)
-  const canDecide = tableChange && r.status === 'PENDING' && r.requestedBy !== user.id
+  const canDecide = staffDecided && r.status === 'PENDING' && r.requestedBy !== user.id
 
   const decide = async (approve: boolean) => {
     if (deciding) return
@@ -267,9 +274,9 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
         </li>
         {r.status === 'PENDING' && (
           <li className="c-tl c-tl--current">
-            <b>{tableChange ? 'Chờ duyệt' : 'Chờ Quản lý duyệt'}</b>
+            <b>{staffDecided ? 'Chờ duyệt' : 'Chờ Quản lý duyệt'}</b>
             <span>
-              {tableChange
+              {staffDecided
                 ? 'Thu ngân hoặc Quản lý duyệt, không tự duyệt yêu cầu của mình.'
                 : 'Thu ngân không tự duyệt yêu cầu của mình.'}
             </span>
@@ -279,10 +286,10 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
           <li className={r.status === 'APPROVED' ? 'c-tl c-tl--done' : 'c-tl c-tl--rejected'}>
             <b>
               {r.status === 'APPROVED'
-                ? tableChange
+                ? staffDecided
                   ? 'Đã duyệt'
                   : 'Quản lý đã duyệt'
-                : tableChange
+                : staffDecided
                   ? 'Đã từ chối'
                   : 'Quản lý từ chối'}
             </b>

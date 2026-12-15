@@ -190,7 +190,13 @@ export interface Payment {
 }
 
 export type RequestType =
-  'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID' | 'MERGE_TABLE' | 'SPLIT_TABLE'
+  | 'DISCOUNT'
+  | 'BILL_ADJUSTMENT'
+  | 'PAYMENT_VOID'
+  | 'MERGE_TABLE'
+  | 'SPLIT_TABLE'
+  /** A waiter asks to cancel a dish the kitchen started, finished or served; cashier or manager decides. */
+  | 'CANCEL_ITEM'
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 
 export interface CashierRequest {
@@ -206,7 +212,7 @@ export interface CashierRequest {
   amount: number
   /** PAYMENT_VOID */
   paymentId?: string
-  /** BILL_ADJUSTMENT: the line to remove from the bill. */
+  /** BILL_ADJUSTMENT / CANCEL_ITEM: the line to remove from the bill. */
   itemId?: string
   /** DISCOUNT */
   discount?: { mode: DiscountMode; value: number; amount: number }

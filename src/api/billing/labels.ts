@@ -77,6 +77,7 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   PAYMENT_VOID: 'Hủy thanh toán',
   MERGE_TABLE: 'Ghép bàn',
   SPLIT_TABLE: 'Tách bàn',
+  CANCEL_ITEM: 'Hủy món',
 }
 
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {

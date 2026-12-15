@@ -192,6 +192,7 @@ const REQUEST_TYPES: RequestType[] = [
   'PAYMENT_VOID',
   'MERGE_TABLE',
   'SPLIT_TABLE',
+  'CANCEL_ITEM',
 ]
 const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'VOIDED']
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'PAYOS', 'MANUAL_TRANSFER']
@@ -260,7 +261,7 @@ function toPayment(dto: PaymentDto): Payment {
   }
 }
 
-/** Request types without a cashier UI counterpart (CANCEL_ITEM, RESERVATION, MENU_STATUS) are dropped. */
+/** Request types without a cashier UI counterpart (RESERVATION, MENU_STATUS) are dropped. */
 function toRequest(dto: RequestDto): CashierRequest | null {
   const type = REQUEST_TYPES.find((value) => value === dto.type)
   const status = REQUEST_STATUSES.find((value) => value === dto.status)
