@@ -206,6 +206,27 @@ export function Header({ language, page }: { language: Language; page: string })
           <MagneticLink href={`/${language}/menu`} current={page === '/menu'}>
             {language === 'en' ? 'Menu' : 'Thực đơn'}
           </MagneticLink>
+          {/* Lookup sits in the header on every page so a guest can find or change a booking
+              in one tap; on phones it is a round icon under "Đặt tiệc". */}
+          <MagneticLink
+            href={`/${language}/reservation-status`}
+            current={page === '/reservation-status'}
+          >
+            <span className="sb-lookup">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path
+                  d="m16 16 4.5 4.5"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="sb-lookup-label">
+                {language === 'en' ? 'Find my booking' : 'Tra cứu lịch đặt'}
+              </span>
+            </span>
+          </MagneticLink>
           <MagneticLink href={`/${language}/catering`} current={page === '/catering'}>
             {language === 'en' ? 'Catering' : 'Đặt tiệc'}
           </MagneticLink>
@@ -367,6 +388,9 @@ export function Footer({ language }: { language: Language }) {
           <a href={`/${language}`}>{en ? 'Home' : 'Trang chủ'}</a>
           <a href={`/${language}/menu`}>{en ? 'Menu' : 'Thực đơn'}</a>
           <a href={`/${language}/catering`}>{en ? 'Catering' : 'Đặt tiệc'}</a>
+          <a href={`/${language}/reservation-status`}>
+            {en ? 'Find my booking' : 'Tra cứu / đổi lịch đặt'}
+          </a>
         </nav>
         <div className="sb-footer-contact">
           <div>

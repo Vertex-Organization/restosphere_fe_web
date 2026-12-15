@@ -602,28 +602,37 @@ export function BookingForm({
           </div>
         )}
 
+        {/* Lookup lives in the site header now, on every page. */}
         <div className="bk-ticket-footer">
-          <a className="bk-link" href={`/${language}/reservation-status`}>
-            {t.lookup}
-          </a>
           <button type="button" className="sb-catering-submit" onClick={bookAgain}>
             {t.doneAgain}
           </button>
         </div>
 
-        {hotline && (
-          // Two copies side by side so the line loops without a gap; the copy is hidden from
-          // screen readers.
-          <div className="bk-done-hotline">
-            <div className="bk-done-hotline-track">
-              {[0, 1].map((copy) => (
-                <p key={copy} aria-hidden={copy === 1 || undefined}>
-                  {t.doneHotline} <a href={hotline}>{restaurant?.hotline}</a>
-                </p>
-              ))}
-            </div>
+        {/* Always shown, whatever was booked: the hotline, else the restaurant email, else a
+            plain line. Eight copies: the track slides by half (four copies, wider than any
+            screen) so the loop never shows an empty stretch; copies are hidden from screen
+            readers. */}
+        <div className="bk-done-hotline">
+          <div className="bk-done-hotline-track">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((copy) => (
+              <p key={copy} aria-hidden={copy > 0 || undefined}>
+                {hotline ? (
+                  <>
+                    {t.doneHotline} <a href={hotline}>{restaurant?.hotline}</a>
+                  </>
+                ) : restaurant?.email ? (
+                  <>
+                    {t.doneEmailFallback}{' '}
+                    <a href={`mailto:${restaurant.email}`}>{restaurant.email}</a>
+                  </>
+                ) : (
+                  t.doneContactFallback
+                )}
+              </p>
+            ))}
           </div>
-        )}
+        </div>
       </div>
     )
   }
@@ -631,9 +640,6 @@ export function BookingForm({
   return (
     <form className="bk-form" noValidate onSubmit={submit} onChange={clearFailure}>
       <div className="bk-form-top">
-        <a className="bk-link" href={`/${language}/reservation-status`}>
-          {t.lookup}
-        </a>
         {settingsError && <p role="alert">{settingsError}</p>}
         {!settings && !settingsError && (
           <p role="status">

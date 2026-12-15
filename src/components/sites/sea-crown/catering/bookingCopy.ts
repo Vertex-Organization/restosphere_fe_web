@@ -159,6 +159,8 @@ export const BOOKING_COPY = {
     doneDepositValue: (amount: string) => `Mã QR đặt cọc ${amount}`,
     doneThanks: 'Xin chân thành cảm ơn quý khách!',
     doneHotline: 'Mọi thắc mắc xin vui lòng liên hệ hotline',
+    doneContactFallback: 'Mọi thắc mắc xin vui lòng liên hệ nhà hàng',
+    doneEmailFallback: 'Mọi thắc mắc xin vui lòng gửi email tới nhà hàng:',
     replySoon: 'trong khoảng 30 phút',
     replyBy: (time: string, date: string) => `trước ${time} ngày ${date}`,
     bookingCodeLabel: 'Mã đặt bàn của bạn',
@@ -173,7 +175,6 @@ export const BOOKING_COPY = {
     draftForget: 'Xóa thông tin đã lưu',
     depositDropped:
       'Lịch trước đã bị hủy vì chưa nhận được cọc. Thông tin vẫn được giữ nguyên, bạn có thể gửi lại để thanh toán.',
-    lookup: 'Tra cứu / đổi lịch đã đặt',
     onlineClosed:
       'Hệ thống đang tạm ngừng nhận đặt bàn trực tuyến. Vui lòng liên hệ trực tiếp qua số hotline.',
     duplicateTitle: 'Bạn đã có lịch đặt trùng giờ',
@@ -306,6 +307,8 @@ export const BOOKING_COPY = {
     doneDepositValue: (amount: string) => `QR code for the ${amount} deposit`,
     doneThanks: 'Thank you very much!',
     doneHotline: 'For any questions, please call our hotline',
+    doneContactFallback: 'For any questions, please contact the restaurant',
+    doneEmailFallback: 'For any questions, please email the restaurant:',
     replySoon: 'within about 30 minutes',
     replyBy: (time: string, date: string) => `by ${time} on ${date}`,
     bookingCodeLabel: 'Your Reservation Code',
@@ -320,7 +323,6 @@ export const BOOKING_COPY = {
     draftForget: 'Clear saved details',
     depositDropped:
       'The earlier booking was cancelled because no deposit arrived. Your details are kept; send the request again to pay.',
-    lookup: 'Find or change a booking',
     onlineClosed:
       'Online reservations are temporarily paused. Please contact us directly via our hotline.',
     duplicateTitle: 'You already have a booking at this time',

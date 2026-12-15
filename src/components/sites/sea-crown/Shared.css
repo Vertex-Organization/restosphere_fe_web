@@ -150,6 +150,18 @@
   background: var(--color-gold);
   color: var(--color-ink);
 }
+.sb-lookup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* Same height and baseline as the text-only pills beside it. */
+  height: 20px;
+  vertical-align: top;
+}
+.sb-lookup svg {
+  flex-shrink: 0;
+}
+
 .sb-intro {
   position: fixed;
   inset: 0;
@@ -410,6 +422,31 @@
     padding-inline: 16px;
     font-size: 13px;
   }
+  /* Phones: "Đặt tiệc" on top, the lookup pill under it (mirrors the stacked left side). */
+  .sb-header-right {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sb-header-right .sb-magnetic-link:has(.sb-lookup) {
+    order: 2;
+  }
+  /* A round icon button right under "Đặt tiệc", clear of the page title. */
+  .sb-header-right .sb-pill:has(.sb-lookup) {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  .sb-lookup-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .sb-footer-content {
     grid-template-columns: 1fr;
     gap: 48px;

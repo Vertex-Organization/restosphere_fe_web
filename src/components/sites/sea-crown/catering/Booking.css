@@ -1048,6 +1048,10 @@
 }
 
 /* Full-width row above the two form columns; must not occupy a grid cell. */
+.bk-form-top:empty {
+  display: none;
+}
+
 .bk-form-top {
   grid-column: 1 / -1;
   display: flex;
@@ -2126,7 +2130,7 @@ html:has(.bk-dup-dialog[open]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px 20px;
 }
 
@@ -2355,7 +2359,7 @@ html:has(.bk-dup-dialog[open]) {
 .bk-done-hotline-track {
   display: flex;
   width: max-content;
-  animation: bk-ticker 22s linear infinite;
+  animation: bk-ticker 32s linear infinite;
 }
 
 .bk-done-hotline:hover .bk-done-hotline-track {
@@ -2365,7 +2369,7 @@ html:has(.bk-dup-dialog[open]) {
 .bk-done-hotline p {
   margin: 0;
   padding: 12px 0;
-  padding-right: 80vw;
+  padding-right: 72px;
   font-size: 14px;
   white-space: nowrap;
 }
