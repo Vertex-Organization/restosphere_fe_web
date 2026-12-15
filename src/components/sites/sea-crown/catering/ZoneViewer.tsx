@@ -13,6 +13,8 @@ type ZoneViewerProps = {
   areas: ReservationSettings['areas']
   /** Start in the night view (the booking is in the evening). */
   night: boolean
+  /** Point on the page (the button that opened it) the dialog grows out of and shrinks back to. */
+  origin?: { x: number; y: number }
   onClose: () => void
 }
 
@@ -26,6 +28,7 @@ export default function ZoneViewer({
   area,
   areas,
   night: startNight,
+  origin,
   onClose,
 }: ZoneViewerProps) {
   const t = BOOKING_COPY[language]
@@ -48,6 +51,9 @@ export default function ZoneViewer({
   const [night, setNight] = useState(startNight)
   const [ready, setReady] = useState(false)
   const [step, setStep] = useState<ZoneLoadStep>()
+  // The 3D scene is only built once the opening animation has finished: building it blocks the
+  // page for a moment, which would freeze the animation halfway.
+  const [opened, setOpened] = useState(false)
   // The latest day/night choice, applied once the scene exists.
   const nightNow = useRef(startNight)
   // Full screen: the browser's own where it exists, otherwise the dialog fills the window
@@ -71,9 +77,46 @@ export default function ZoneViewer({
     }
   }
 
+  // Where the dialog opened from; it shrinks back to the same spot.
+  const from = useRef(origin)
+  // Set once the closing animation has started, so a second close does nothing.
+  const closing = useRef(false)
+  const close = () => {
+    if (closing.current) return
+    closing.current = true
+    const element = dialog.current
+    const animation = element && !document.fullscreenElement && reveal(element, from.current, true)
+    if (animation) {
+      let left = false
+      const leave = () => {
+        if (left) return
+        left = true
+        onClose()
+      }
+      animation.finished.then(leave, leave)
+      // Close even where the animation never runs (a tab in the background).
+      setTimeout(leave, CLOSE_MS + 200)
+    } else onClose()
+  }
+
   useEffect(() => {
     const element = dialog.current
-    if (element && !element.open) element.showModal()
+    if (element && !element.open) {
+      element.showModal()
+      const animation = reveal(element, from.current, false)
+      let started = false
+      const done = () => {
+        if (started) return
+        started = true
+        // Two frames, so the last frame of the animation is on screen before the build starts.
+        requestAnimationFrame(() => requestAnimationFrame(() => setOpened(true)))
+      }
+      if (animation) {
+        animation.finished.then(done, done)
+        // A tab in the background does not run animations; start building anyway.
+        setTimeout(done, OPEN_MS + 300)
+      } else done()
+    }
     // Lock the page behind the dialog, so scrolling to zoom never scrolls the booking page.
     const root = document.documentElement
     const previous = [root.style.overflow, document.body.style.overflow]
@@ -93,7 +136,7 @@ export default function ZoneViewer({
 
   useEffect(() => {
     const host = mount.current
-    if (!host || !webgl) return
+    if (!host || !webgl || !opened) return
     let alive = true
     let built: ZoneView | null = null
     buildZoneView(host, kind, plan, zone, nightNow.current, () => setReady(true), setStep).then(
@@ -109,7 +152,7 @@ export default function ZoneViewer({
       built?.dispose()
       view.current = null
     }
-  }, [webgl, kind, plan, zone])
+  }, [webgl, opened, kind, plan, zone])
 
   useEffect(() => {
     view.current?.setAutoRotate(rotating)
@@ -128,8 +171,13 @@ export default function ZoneViewer({
       data-lenis-prevent
       aria-labelledby="bk-zone-title"
       onClose={onClose}
+      onCancel={(event) => {
+        // Escape: shrink back into the button instead of vanishing.
+        event.preventDefault()
+        close()
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget) close()
       }}
     >
       <div className="bk-zone-panel">
@@ -155,7 +203,7 @@ export default function ZoneViewer({
             type="button"
             className="bk-zone-close"
             aria-label={t.zoneViewClose}
-            onClick={onClose}
+            onClick={close}
           >
             ×
           </button>
@@ -215,6 +263,42 @@ export default function ZoneViewer({
       </div>
     </dialog>
   )
+}
+
+/**
+ * Grows the dialog out of a small circle at `origin` (or shrinks it back there when `closing`),
+ * fading the backdrop with it. Does nothing, and returns null, for guests who prefer less motion.
+ */
+const OPEN_MS = 520
+const CLOSE_MS = 320
+
+function reveal(
+  element: HTMLDialogElement,
+  origin: { x: number; y: number } | undefined,
+  closing: boolean,
+) {
+  if (!element.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null
+  const box = element.getBoundingClientRect()
+  const x = (origin?.x ?? box.left + box.width / 2) - box.left
+  const y = (origin?.y ?? box.top + box.height / 2) - box.top
+  // Far enough to cover the farthest corner of the dialog.
+  const radius = Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y))
+  const frames = [
+    { clipPath: `circle(14px at ${x}px ${y}px)`, opacity: 0.6 },
+    { clipPath: `circle(${radius}px at ${x}px ${y}px)`, opacity: 1 },
+  ]
+  const timing: KeyframeAnimationOptions = {
+    duration: closing ? CLOSE_MS : OPEN_MS,
+    easing: closing ? 'cubic-bezier(0.55, 0, 0.75, 0.2)' : 'cubic-bezier(0.22, 1, 0.36, 1)',
+    direction: closing ? 'reverse' : 'normal',
+    fill: closing ? 'forwards' : 'none',
+  }
+  try {
+    element.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, pseudoElement: '::backdrop' })
+  } catch {
+    // Older browsers cannot animate the backdrop; the dialog itself still animates.
+  }
+  return element.animate(frames, timing)
 }
 
 function hasWebGL() {

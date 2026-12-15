@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import type { Dish } from '../../../../api/menu/types'
 import { ApiError } from '../../../../api/client'
 import {
@@ -53,7 +53,9 @@ type BookingFormProps = {
 }
 
 // three.js is loaded only when a guest opens a zone view.
-const ZoneViewer = lazy(() => import('./ZoneViewer'))
+// Fetched on hover or focus of a zone's view button, so the dialog usually opens without waiting.
+const loadZoneViewer = () => import('./ZoneViewer')
+const ZoneViewer = lazy(loadZoneViewer)
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
@@ -312,6 +314,8 @@ export function BookingForm({
   const pickedAreaTooSmall = area !== '' && areaTooSmall(area)
   const pickedAreaInfo = settings?.areas.find((a) => a.id === area)
   const [viewing, setViewing] = useState<string | null>(null)
+  // Centre of the button that opened the 3D view: the dialog grows out of it and shrinks back.
+  const [viewOrigin, setViewOrigin] = useState<{ x: number; y: number }>()
   const viewingArea = settings?.areas.find((a) => a.id === viewing)
 
   // Keep what the guest typed for a day, so a failed or abandoned deposit payment can be retried
@@ -908,7 +912,21 @@ export function BookingForm({
                         <button
                           type="button"
                           className="bk-area-view"
-                          onClick={() => setViewing(a.id)}
+                          onPointerEnter={() => void loadZoneViewer()}
+                          onFocus={() => void loadZoneViewer()}
+                          onClick={(event) => {
+                            const box = event.currentTarget.getBoundingClientRect()
+                            setViewOrigin({
+                              x: box.left + box.width / 2,
+                              y: box.top + box.height / 2,
+                            })
+                            // Open once the viewer code is in, so the dialog's opening animation
+                            // is not held up by the download (usually already fetched on hover).
+                            loadZoneViewer().then(
+                              () => setViewing(a.id),
+                              () => setViewing(a.id),
+                            )
+                          }}
                         >
                           {t.viewArea}
                         </button>
@@ -933,10 +951,25 @@ export function BookingForm({
                 area === '' && <p className="bk-summary-note">{t.noAreaHint}</p>
               )}
               {viewingArea && (
-                <Suspense fallback={<CrabLoader language={language} overlay />}>
+                <Suspense
+                  fallback={
+                    <div
+                      className="bk-zone-reveal"
+                      style={
+                        {
+                          '--ox': `${viewOrigin?.x ?? window.innerWidth / 2}px`,
+                          '--oy': `${viewOrigin?.y ?? window.innerHeight / 2}px`,
+                        } as CSSProperties
+                      }
+                    >
+                      <CrabLoader language={language} overlay />
+                    </div>
+                  }
+                >
                   <ZoneViewer
                     language={language}
                     area={viewingArea}
+                    origin={viewOrigin}
                     areas={settings?.areas ?? []}
                     // Evening bookings open on the night view.
                     night={!time || time >= '17:30'}

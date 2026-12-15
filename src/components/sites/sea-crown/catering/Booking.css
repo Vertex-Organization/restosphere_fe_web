@@ -1380,6 +1380,31 @@
 }
 
 /* Zone 3D view */
+
+/* While the viewer code loads, the crab cover grows out of the button that was pressed. */
+.bk-zone-reveal {
+  display: contents;
+}
+
+.bk-zone-reveal .bk-crab-loader.is-overlay {
+  animation: bk-zone-reveal 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bk-zone-reveal {
+  from {
+    clip-path: circle(14px at var(--ox) var(--oy));
+  }
+  to {
+    clip-path: circle(150vmax at var(--ox) var(--oy));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-zone-reveal .bk-crab-loader.is-overlay {
+    animation: none;
+  }
+}
+
 .bk-zone-dialog {
   overscroll-behavior: contain;
   width: min(1080px, calc(100vw - 32px));
