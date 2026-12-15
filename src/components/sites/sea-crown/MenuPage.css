@@ -161,7 +161,15 @@
     border-color 0.2s ease;
 }
 
-.menu-tab span {
+/* A long category name is cut with an ellipsis instead of stretching the bar. */
+.menu-tab .menu-tab-label {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-tab .menu-tab-count {
   display: inline-grid;
   place-items: center;
   min-width: 20px;
@@ -188,7 +196,7 @@
   box-shadow: 0 4px 14px -6px rgb(201 165 107 / 70%);
 }
 
-.menu-tab[aria-pressed='true'] span {
+.menu-tab[aria-pressed='true'] .menu-tab-count {
   background: rgb(17 18 20 / 16%);
 }
 

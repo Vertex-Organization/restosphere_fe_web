@@ -303,9 +303,10 @@ export default function MenuPage({ language }: MenuPageProps) {
                   className="menu-tab"
                   aria-pressed={activeCategory === chip.id}
                   onClick={() => pickCategory(chip.id)}
+                  title={chip.label}
                 >
-                  {chip.label}
-                  <span>{chip.count}</span>
+                  <span className="menu-tab-label">{chip.label}</span>
+                  <span className="menu-tab-count">{chip.count}</span>
                 </button>
               ))}
             </nav>

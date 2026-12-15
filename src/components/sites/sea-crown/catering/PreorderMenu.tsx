@@ -140,6 +140,7 @@ export function PreorderMenu({
                   className="bk-chip"
                   aria-pressed={category === id}
                   onClick={() => setCategory(id)}
+                  title={label}
                 >
                   {label}
                 </button>
