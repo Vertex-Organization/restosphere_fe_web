@@ -152,15 +152,12 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Phiếu Xác Nhận Đặt Tiệc',
     doneTitle: 'Đã ghi nhận yêu cầu đặt bàn!',
-    doneText: (reply: string) => `Lễ tân sẽ phản hồi qua email ${reply}.`,
-    doneSteps: (email: string, deposit?: string) =>
-      deposit
-        ? [
-            'Lễ tân kiểm tra bàn trống',
-            `Email duyệt gửi tới ${email}, kèm mã QR cọc ${deposit}`,
-            'Nhận đủ cọc là bàn được giữ',
-          ]
-        : ['Lễ tân kiểm tra bàn trống', `Email xác nhận gửi tới ${email}`],
+    doneText: (email: string, reply: string, withDeposit: boolean) =>
+      `Yêu cầu đặt bàn của quý khách đã được gửi tới nhà hàng. Nhà hàng sẽ phản hồi${
+        withDeposit ? ', kèm mã QR đặt cọc,' : ''
+      } qua email ${email} của quý khách ${reply}.`,
+    doneThanks: 'Xin chân thành cảm ơn quý khách!',
+    doneHotline: 'Mọi thắc mắc xin vui lòng liên hệ hotline',
     replySoon: 'trong khoảng 30 phút',
     replyBy: (time: string, date: string) => `trước ${time} ngày ${date}`,
     bookingCodeLabel: 'Mã đặt bàn của bạn',
@@ -301,15 +298,12 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Reservation Pass',
     doneTitle: 'Booking request received!',
-    doneText: (reply: string) => `Our host team will reply by email ${reply}.`,
-    doneSteps: (email: string, deposit?: string) =>
-      deposit
-        ? [
-            'We check for a free table',
-            `Approval email to ${email}, with a QR code for the ${deposit} deposit`,
-            'Your table is held once the deposit arrives',
-          ]
-        : ['We check for a free table', `Confirmation email to ${email}`],
+    doneText: (email: string, reply: string, withDeposit: boolean) =>
+      `Your booking request has been sent to the restaurant. We will reply${
+        withDeposit ? ', with a QR code for the deposit,' : ''
+      } by email to ${email} ${reply}.`,
+    doneThanks: 'Thank you very much!',
+    doneHotline: 'For any questions, please call our hotline',
     replySoon: 'within about 30 minutes',
     replyBy: (time: string, date: string) => `by ${time} on ${date}`,
     bookingCodeLabel: 'Your Reservation Code',

@@ -8,6 +8,8 @@ import type {
   ReservationRequest,
 } from '../../../../api/reservations/types'
 import { MenuIcon } from '../menu/MenuIcons'
+import { usePublicRestaurant } from '../../../../api/storefront/restaurant'
+import { telHref } from '../../../../api/storefront/restaurantView'
 import DepositPanel from './DepositPanel'
 import { DuplicateBookingDialog } from './DuplicateBookingDialog'
 import { GuestTablePicker } from './GuestTablePicker'
@@ -131,6 +133,9 @@ export function BookingForm({
   grant,
 }: BookingFormProps) {
   const t = BOOKING_COPY[language]
+  // Hotline from Admin › Thông tin nhà hàng, shown under the done text when configured.
+  const restaurant = usePublicRestaurant()
+  const hotline = telHref(restaurant?.hotline)
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
   // How much of the pre-ordered dishes the admin takes as deposit; the server's default is all of it.
   const depositRate = settings?.depositRatePercent ?? 100
@@ -492,20 +497,20 @@ export function BookingForm({
               {t.doneBadge}
             </span>
             <h3>{changed ? t.editingDoneTitle : t.doneTitle}</h3>
-            <p>{changed ? t.editingDoneText(done.code) : t.doneText(replyText)}</p>
-            {!changed && (
-              <ol className="bk-done-steps">
-                {t
-                  .doneSteps(
+            <p>
+              {changed
+                ? t.editingDoneText(done.code)
+                : t.doneText(
                     done.email || email,
-                    done.deposit && !done.deposit.paidAt && !done.deposit.payos
-                      ? formatMoney(done.deposit.amount, language)
-                      : undefined,
-                  )
-                  .map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-              </ol>
+                    replyText,
+                    !!done.deposit && !done.deposit.paidAt && !done.deposit.payos,
+                  )}
+            </p>
+            {!changed && <p className="bk-done-thanks">{t.doneThanks}</p>}
+            {hotline && (
+              <p className="bk-done-hotline">
+                {t.doneHotline} <a href={hotline}>{restaurant?.hotline}</a>.
+              </p>
             )}
           </div>
 

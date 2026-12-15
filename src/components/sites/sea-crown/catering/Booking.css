@@ -2311,38 +2311,22 @@ html:has(.bk-dup-dialog[open]) {
   background: #fff;
 }
 
-/* What happens next after a web booking: short numbered steps instead of one long paragraph. */
-.bk-done-steps {
-  display: grid;
-  gap: 6px;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: bk-step;
-}
-
-.bk-done-steps li {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 15px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.bk-done-steps li::before {
-  counter-increment: bk-step;
-  content: counter(bk-step);
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1px solid currentColor;
-  font-size: 12px;
+/* Thanks and hotline under the done text. */
+.bk-done-thanks {
+  margin: 0;
   font-weight: 600;
-  opacity: 0.75;
+}
+
+.bk-done-hotline {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.bk-done-hotline a {
+  color: inherit;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* The booking code never breaks across lines, even on 320px phones. */
