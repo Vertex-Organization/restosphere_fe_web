@@ -22,7 +22,7 @@ const COPY = {
     intro:
       'Nhập số điện thoại hoặc mã đặt bàn để xem lịch của quý khách. Đổi hoặc hủy lịch cần mã xác thực gửi về email đã dùng khi đặt.',
     label: 'Số điện thoại hoặc mã đặt bàn',
-    placeholder: '0903 111 222 hoặc RS-131226-001',
+    placeholder: 'Số điện thoại hoặc mã trong email đặt bàn',
     search: 'Tìm lịch',
     searching: 'Đang tìm…',
     failed: 'Chưa tra cứu được. Vui lòng thử lại.',
@@ -73,7 +73,7 @@ const COPY = {
     intro:
       'Enter your phone number or booking code to see your booking. Changing or cancelling needs a one-time code sent to the email you booked with.',
     label: 'Phone number or booking code',
-    placeholder: '0903 111 222 or RS-131226-001',
+    placeholder: 'Phone number or the code in your booking email',
     search: 'Search',
     searching: 'Searching…',
     failed: 'We could not search right now. Please try again.',
