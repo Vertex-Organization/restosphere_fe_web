@@ -152,11 +152,16 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Phiếu Xác Nhận Đặt Tiệc',
     doneTitle: 'Đã ghi nhận yêu cầu đặt bàn!',
-    doneText: (code: string, email: string, reply: string) =>
-      `Cảm ơn bạn đã chọn The Sea's Crown. Lễ tân sẽ kiểm tra bàn cho mã ${code} và phản hồi qua email ${email} ${reply}.`,
+    doneText: (reply: string) => `Lễ tân sẽ phản hồi qua email ${reply}.`,
+    doneSteps: (email: string, deposit?: string) =>
+      deposit
+        ? [
+            'Lễ tân kiểm tra bàn trống',
+            `Email duyệt gửi tới ${email}, kèm mã QR cọc ${deposit}`,
+            'Nhận đủ cọc là bàn được giữ',
+          ]
+        : ['Lễ tân kiểm tra bàn trống', `Email xác nhận gửi tới ${email}`],
     replySoon: 'trong khoảng 30 phút',
-    doneDeposit: (amount: string) =>
-      ` Email duyệt sẽ kèm link chuyển cọc ${amount}; bàn được giữ khi nhà hàng nhận đủ cọc.`,
     replyBy: (time: string, date: string) => `trước ${time} ngày ${date}`,
     bookingCodeLabel: 'Mã đặt bàn của bạn',
     copyCode: 'Sao chép mã',
@@ -296,11 +301,16 @@ export const BOOKING_COPY = {
 
     doneBadge: 'Reservation Pass',
     doneTitle: 'Booking request received!',
-    doneText: (code: string, email: string, reply: string) =>
-      `Thank you for choosing The Sea's Crown. Our host team will check a table for ${code} and reply to ${email} ${reply}.`,
+    doneText: (reply: string) => `Our host team will reply by email ${reply}.`,
+    doneSteps: (email: string, deposit?: string) =>
+      deposit
+        ? [
+            'We check for a free table',
+            `Approval email to ${email}, with a QR code for the ${deposit} deposit`,
+            'Your table is held once the deposit arrives',
+          ]
+        : ['We check for a free table', `Confirmation email to ${email}`],
     replySoon: 'within about 30 minutes',
-    doneDeposit: (amount: string) =>
-      ` The approval email includes a link to pay the ${amount} deposit; your table is held once it is received.`,
     replyBy: (time: string, date: string) => `by ${time} on ${date}`,
     bookingCodeLabel: 'Your Reservation Code',
     copyCode: 'Copy code',

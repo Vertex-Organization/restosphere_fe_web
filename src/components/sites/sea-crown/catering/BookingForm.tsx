@@ -492,14 +492,21 @@ export function BookingForm({
               {t.doneBadge}
             </span>
             <h3>{changed ? t.editingDoneTitle : t.doneTitle}</h3>
-            <p>
-              {changed
-                ? t.editingDoneText(done.code)
-                : t.doneText(done.code, done.email || email, replyText) +
-                  (done.deposit && !done.deposit.paidAt && !done.deposit.payos
-                    ? t.doneDeposit(formatMoney(done.deposit.amount, language))
-                    : '')}
-            </p>
+            <p>{changed ? t.editingDoneText(done.code) : t.doneText(replyText)}</p>
+            {!changed && (
+              <ol className="bk-done-steps">
+                {t
+                  .doneSteps(
+                    done.email || email,
+                    done.deposit && !done.deposit.paidAt && !done.deposit.payos
+                      ? formatMoney(done.deposit.amount, language)
+                      : undefined,
+                  )
+                  .map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+              </ol>
+            )}
           </div>
 
           <div className="bk-ticket-code-box">
