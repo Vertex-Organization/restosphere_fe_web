@@ -194,10 +194,10 @@ export function KitchenDishRow({
           </div>
           {cancelText && (
             <span className="k-cancel-note" title={cancelText} aria-label={cancelText}>
-              <Icon name="alert" size={12} />
-              <b>Chờ duyệt hủy</b>
+              <Icon name="alert" size={13} />
+              <b>CHỜ DUYỆT HỦY</b>
               <span>
-                {item.cancel?.requestedByName ?? 'Phục vụ'}: {item.cancel?.reason}
+                {item.cancel?.requestedByName ?? 'Phục vụ'}: <q>{item.cancel?.reason}</q>
               </span>
             </span>
           )}
@@ -224,8 +224,9 @@ export function KitchenDishRow({
           <button
             type="button"
             className="k-btn k-btn--primary"
-            disabled={pending}
+            disabled={pending || cancelPending}
             aria-busy={pending}
+            title={cancelPending ? 'Đang chờ duyệt hủy, chưa thể bắt đầu' : undefined}
             onClick={() => onStart(item)}
           >
             Bắt đầu
@@ -235,8 +236,9 @@ export function KitchenDishRow({
           <button
             type="button"
             className="k-btn k-btn--primary"
-            disabled={pending}
+            disabled={pending || cancelPending}
             aria-busy={pending}
+            title={cancelPending ? 'Đang chờ duyệt hủy, chưa thể hoàn thành' : undefined}
             onClick={() => onComplete(item)}
           >
             Hoàn thành

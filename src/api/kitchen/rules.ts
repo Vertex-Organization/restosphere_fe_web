@@ -24,8 +24,12 @@ export function hasPermission(user: StaffMember | undefined | null, permission: 
   return !!user && user.role === 'KITCHEN' && user.permissions.includes(permission)
 }
 
-export const canStart = (item: KitchenOrderItem) => item.status === 'SUBMITTED'
-export const canComplete = (item: KitchenOrderItem) => item.status === 'PREPARING'
+/** A dish a waiter asked to cancel stays frozen until a manager or cashier decides. */
+export const hasPendingCancel = (item: KitchenOrderItem) => item.cancel?.status === 'PENDING'
+export const canStart = (item: KitchenOrderItem) =>
+  item.status === 'SUBMITTED' && !hasPendingCancel(item)
+export const canComplete = (item: KitchenOrderItem) =>
+  item.status === 'PREPARING' && !hasPendingCancel(item)
 
 export function shortName(name: string) {
   return name.trim().split(/\s+/).at(-1) ?? name
