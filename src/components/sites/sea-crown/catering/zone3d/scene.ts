@@ -1467,6 +1467,126 @@ function buildGarden(
 // ---------------------------------------------------------------------------------------------
 // Indoor hall (C)
 
+/**
+ * The open kitchen behind the hall's pass (hall coordinates, x 6.25..14.2, z -4.1..0): white tiled
+ * walls, a light floor, a steel cooking line with a hood on the back wall, a prep island and bright
+ * cool-white ceiling panels, so guests see a clean working kitchen through the pass.
+ */
+function kitchen(scene: THREE.Scene, kit: Kit, H: number) {
+  const x1 = 6.3
+  const x2 = 14.15
+  const back = -4.05
+  const cx = (x1 + x2) / 2
+  const w = x2 - x1
+  const tile = new THREE.MeshStandardMaterial({ color: 0xeeebe4, roughness: 0.35 })
+  const floorTile = new THREE.MeshStandardMaterial({ color: 0xc9c5bd, roughness: 0.55 })
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, metalness: 0.75, roughness: 0.3 })
+  const panel = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: 0xf4f7ff,
+    emissiveIntensity: 0.7,
+  })
+  // Room shell.
+  const f = mesh(new THREE.PlaneGeometry(w, -back), floorTile, cx, 0.002, back / 2, false)
+  f.rotation.x = -Math.PI / 2
+  scene.add(f)
+  const c = mesh(new THREE.PlaneGeometry(w, -back), tile, cx, H, back / 2, false)
+  c.rotation.x = Math.PI / 2
+  scene.add(c)
+  // Closed roof over the kitchen, matching the service block around it, so no light shows from
+  // above and the kitchen is only seen through the pass.
+  scene.add(box(w + 0.3, 0.3, -back + 0.15, kit.plaster, cx, H + 0.15, back / 2 - 0.05, false))
+  scene.add(box(w + 0.6, 0.3, -back + 0.45, kit.frame, cx, H + 0.35, back / 2 - 0.05, false))
+  scene.add(box(w, H, 0.1, tile, cx, H / 2, back - 0.05, false))
+  scene.add(box(0.06, H, -back - 0.3, tile, x1 - 0.02, H / 2, (back - 0.3) / 2, false))
+  scene.add(box(0.1, H, -back - 0.3, tile, x2 + 0.05, H / 2, (back - 0.3) / 2, false))
+
+  // Cooking line on the back wall: steel base units, worktop, cooktops and a hood.
+  const lineZ = back + 0.38
+  scene.add(box(w - 0.3, 0.86, 0.7, steel, cx, 0.43, lineZ))
+  scene.add(box(w - 0.26, 0.04, 0.74, steel, cx, 0.88, lineZ))
+  for (let x = x1 + 0.6; x < x2 - 0.5; x += 0.75) {
+    scene.add(box(0.7, 0.02, 0.012, kit.frame, x + 0.35, 0.6, lineZ + 0.355, false))
+    scene.add(box(0.012, 0.8, 0.012, kit.frame, x, 0.44, lineZ + 0.355, false))
+  }
+  const hob = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.4 })
+  for (const x of [cx - 1.6, cx - 0.6, cx + 0.4]) {
+    scene.add(box(0.8, 0.02, 0.6, hob, x, 0.91, lineZ, false))
+    for (const [dx, dz] of [
+      [-0.2, -0.15],
+      [0.2, -0.15],
+      [-0.2, 0.15],
+      [0.2, 0.15],
+    ])
+      scene.add(
+        mesh(
+          new THREE.TorusGeometry(0.08, 0.008, 6, 20),
+          kit.frame,
+          x + dx,
+          0.925,
+          lineZ + dz,
+        ).rotateX(Math.PI / 2),
+      )
+  }
+  // Pots on the hobs.
+  for (const [x, r, h] of [
+    [cx - 1.8, 0.14, 0.26],
+    [cx - 0.4, 0.17, 0.2],
+    [cx + 0.6, 0.12, 0.14],
+  ])
+    scene.add(mesh(new THREE.CylinderGeometry(r, r * 0.95, h, 24), steel, x, 0.92 + h / 2, lineZ))
+  const hood = mesh(
+    new RoundedBoxGeometry(3.6, 0.55, 0.95, 2, 0.03),
+    steel,
+    cx - 0.6,
+    2.35,
+    back + 0.5,
+  )
+  scene.add(hood)
+  scene.add(box(3.4, 0.02, 0.8, panel, cx - 0.6, 2.065, back + 0.5, false))
+  // Open steel shelves on the rest of the back wall.
+  for (const y of [1.55, 1.95])
+    scene.add(box(2, 0.03, 0.35, steel, x2 - 1.25, y, back + 0.2, false))
+  for (let i = 0; i < 6; i++)
+    scene.add(
+      mesh(
+        new THREE.CylinderGeometry(0.1, 0.1, 0.03, 20),
+        kit.porcelain,
+        x2 - 2.05 + i * 0.32,
+        1.58 + (i % 2) * 0.03,
+        back + 0.2,
+        false,
+      ),
+    )
+
+  // Prep island in the middle: steel top, undershelf, legs.
+  const iz = back / 2 - 0.2
+  scene.add(box(4.2, 0.05, 0.9, steel, cx, 0.9, iz))
+  scene.add(box(4.0, 0.03, 0.8, steel, cx, 0.2, iz, false))
+  for (const dx of [-2, 2])
+    for (const dz of [-0.4, 0.4])
+      scene.add(
+        mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.88, 8), steel, cx + dx, 0.44, iz + dz),
+      )
+  scene.add(box(0.5, 0.03, 0.35, kit.walnutMatte, cx - 1, 0.94, iz, false))
+  for (const x of [cx + 0.4, cx + 1.1])
+    scene.add(mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.09, 24), steel, x, 0.97, iz))
+
+  // Bright, even kitchen light: ceiling panels and two lamps.
+  for (const x of [cx - 2.2, cx, cx + 2.2])
+    for (const z of [back * 0.3, back * 0.72]) {
+      // Facing down only, so the dollhouse view from above does not show them through the roof.
+      const p = mesh(new THREE.PlaneGeometry(1.1, 0.5), panel, x, H - 0.01, z, false)
+      p.rotation.x = Math.PI / 2
+      scene.add(p)
+    }
+  for (const x of [cx - 2, cx + 2]) {
+    const light = new THREE.PointLight(0xfff4e6, 9, 9, 1.4)
+    light.position.set(x, H - 0.35, back / 2)
+    scene.add(light)
+  }
+}
+
 function buildHall(
   scene: THREE.Scene,
   plan: ZonePlan,
@@ -1489,7 +1609,8 @@ function buildHall(
   scene.add(box(0.9, H - 2.2, 0.3, kit.wall, 5.5, (H + 2.2) / 2, -0.15))
   corridor(scene, kit, H, lamps, leaves)
   scene.add(box(w - 14.2, H, 0.3, kit.wall, (14.2 + w) / 2, H / 2, -0.15))
-  scene.add(box(8, 1.2, 0.3, kit.wall, 10.2, H - 0.6, -0.15))
+  // Slim header over the kitchen pass, so the open kitchen behind it shows from the dining room.
+  scene.add(box(8, 0.55, 0.3, kit.wall, 10.2, H - 0.275, -0.15))
   const slat = new THREE.BoxGeometry(0.05, H - 0.4, 0.04)
   const slats = new THREE.InstancedMesh(slat, kit.walnut, 120)
   let k = 0
@@ -1500,19 +1621,7 @@ function buildHall(
   scene.add(slats)
   scene.add(mesh(new RoundedBoxGeometry(8, 1.05, 0.6, 2, 0.02), kit.steel, 10.2, 0.525, 0.05))
   scene.add(mesh(new RoundedBoxGeometry(8.1, 0.05, 0.8, 2, 0.015), kit.walnut, 10.2, 1.08, 0.1))
-  scene.add(
-    box(
-      8,
-      2.3,
-      0.05,
-      new THREE.MeshStandardMaterial({ color: 0x5f5c58, metalness: 0.6, roughness: 0.4 }),
-      10.2,
-      1.15,
-      -1.6,
-      false,
-    ),
-  )
-  for (const y of [1.4, 1.9]) scene.add(box(7.6, 0.04, 0.35, kit.steel, 10.2, y, -1.4, false))
+  kitchen(scene, kit, H)
   for (let i = 0; i < 5; i++) {
     scene.add(
       mesh(
@@ -1531,6 +1640,10 @@ function buildHall(
         0.1,
         false,
       ),
+    )
+    // Drop rod up to the header over the pass.
+    scene.add(
+      mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.57, 4), kit.frame, 7 + i * 1.6, 2.58, 0.1),
     )
     scene.add(
       mesh(new THREE.CircleGeometry(0.15, 20), kit.glow, 7 + i * 1.6, 2.05, 0.1, false).rotateX(
@@ -1881,7 +1994,9 @@ function surroundings(scene: THREE.Scene, kit: Kit, kind: ZoneKind) {
   } else {
     // Kitchen and service rooms behind the hall's back wall.
     // (the corridor to garden A and the wash-up are built in detail, so the block starts past them).
-    block(15.6, 0.4, 32.4, 5.6)
+    // The open kitchen (see kitchen()) takes hall x 6.25..14.2, z -4.1..0, so the block wraps it.
+    block(15.6, 0.4, 32.4, 1.7)
+    block(23.4, 1.7, 32.4, 5.6)
     block(10.6, 0.4, 15.6, 0.8)
   }
   const gardens = [
