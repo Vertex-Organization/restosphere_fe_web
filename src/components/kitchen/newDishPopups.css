@@ -3,8 +3,8 @@
 
 .k-newdish-stack {
   position: fixed;
-  top: 72px;
-  right: 20px;
+  top: var(--k-newdish-top, 72px);
+  right: var(--k-newdish-right, 20px);
   z-index: 60;
   pointer-events: none;
 }
@@ -12,9 +12,9 @@
   display: flex;
   /* Room around the cards so the scroll box does not clip their motion or shadow. */
   box-sizing: border-box;
-  max-height: calc(100vh - 22px);
+  max-height: calc(100vh - var(--k-newdish-top, 72px) + 50px);
   margin: -50px -20px 0 -40px;
-  padding: 50px 20px 30px 40px;
+  padding: 50px 20px 20px 40px;
   overflow-y: auto;
   scrollbar-width: none;
   flex-direction: column;
@@ -80,7 +80,8 @@
 }
 .k-newdish-qty {
   flex: none;
-  font-size: 20px;
+  font-size: 28px;
+  line-height: 1;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   animation: k-newdish-badge 360ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
@@ -105,7 +106,7 @@
   font-size: 13px;
 }
 .k-newdish--compact .k-newdish-qty {
-  font-size: 15px;
+  font-size: 20px;
 }
 
 /* Falls from above, lands with a small squash, settles. */

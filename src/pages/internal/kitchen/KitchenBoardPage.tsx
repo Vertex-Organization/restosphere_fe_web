@@ -46,6 +46,7 @@ export default function KitchenBoardPage() {
   const { data, run, isPending, flashNew, station, setStation } = useKitchenSnapshot()
   const now = useNow()
   const newDishes = useNewDishPopups(data, station)
+  const lateOnlyRef = useRef<HTMLButtonElement>(null)
   const [rejectItem, setRejectItem] = useState<KitchenOrderItem | null>(null)
   const [reportItem, setReportItem] = useState<KitchenOrderItem | null>(null)
   const [rejectPreorderItem, setRejectPreorderItem] = useState<KitchenPreorderItem | null>(null)
@@ -168,7 +169,7 @@ export default function KitchenBoardPage() {
 
   return (
     <div className="k-board" data-tab={tab}>
-      <NewDishPopups notice={newDishes.notice} onDismiss={newDishes.dismiss} />
+      <NewDishPopups notice={newDishes.notice} onDismiss={newDishes.dismiss} anchor={lateOnlyRef} />
       {rejectItem && <RejectItemDialog item={rejectItem} onClose={() => setRejectItem(null)} />}
       {reportItem && <ReportManagerDialog item={reportItem} onClose={() => setReportItem(null)} />}
       {rejectPreorderItem && (
@@ -231,6 +232,7 @@ export default function KitchenBoardPage() {
         </div>
         <div className="k-board-bar-tools">
           <button
+            ref={lateOnlyRef}
             type="button"
             className="k-chip"
             aria-pressed={lateOnly}
