@@ -1,7 +1,7 @@
 import { authenticatedRequest } from '../auth'
 
-/** Kinds the manager decides here. Item cancels and bill adjustments are not in use. */
-export type ApprovalType = 'MENU_STATUS' | 'DISCOUNT' | 'PAYMENT_VOID' | 'RESERVATION'
+/** Kinds the manager decides here. Bill adjustments are not in use. */
+export type ApprovalType = 'MENU_STATUS' | 'DISCOUNT' | 'PAYMENT_VOID' | 'RESERVATION' | 'CANCEL_ITEM'
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 export type MenuStatusAsked = 'AVAILABLE' | 'SOLD_OUT' | 'DISCONTINUED'
 
@@ -43,6 +43,8 @@ export const APPROVAL_TYPE_LABEL: Record<ApprovalType, string> = {
   DISCOUNT: 'Giảm giá',
   PAYMENT_VOID: 'Hủy giao dịch',
   RESERVATION: 'Hủy đặt bàn',
+  // A waiter asks to cancel a dish the kitchen already started, finished or served.
+  CANCEL_ITEM: 'Hủy món',
 }
 
 export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
@@ -68,7 +70,9 @@ export const approveLabel = (type: ApprovalType) =>
       ? 'Duyệt giảm giá'
       : type === 'RESERVATION'
         ? 'Duyệt hủy đặt bàn'
-        : 'Duyệt hủy giao dịch'
+        : type === 'CANCEL_ITEM'
+          ? 'Duyệt hủy món'
+          : 'Duyệt hủy giao dịch'
 
 // The server requires a reason of 5 to 1000 characters for both approving and rejecting.
 export function validateApprovalDecision(reason: string) {
