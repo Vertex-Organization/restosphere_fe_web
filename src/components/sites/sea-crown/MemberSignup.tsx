@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FocusEvent, type FormEvent } from 'react'
 import { ApiError } from '../../../api/client'
-import { customerService } from '../../../api/customers/service'
+import { customerService, type MemberOffer } from '../../../api/customers/service'
 import { DateInput } from './DateInput'
+import { validateMember, validateMemberField, type MemberField } from './memberValidation'
 import type { Language } from './siteData'
 
 const COPY = {
@@ -20,6 +21,15 @@ const COPY = {
     notMailed: 'Nhà hàng sẽ nhận ra bạn qua số điện thoại khi đặt bàn.',
     again: 'Đăng ký thêm người khác',
     failed: 'Không thể đăng ký lúc này. Vui lòng thử lại.',
+    offersTitle: 'Mã giảm giá dành cho bạn',
+    offersHow: (phone: string) =>
+      `Khi thanh toán, đọc mã và số điện thoại ${phone} cho thu ngân. Mỗi mã dùng được một lần.`,
+    noOffers:
+      'Hiện chưa có mã giảm giá dành cho thành viên. Khi có mã mới, bạn chỉ cần đọc số điện thoại cho thu ngân để dùng.',
+    off: 'Giảm',
+    cap: (amount: string) => `tối đa ${amount}`,
+    min: (amount: string) => `cho hóa đơn từ ${amount}`,
+    until: (date: string) => `Hạn đến ${date}`,
   },
   en: {
     name: 'Full name',
@@ -36,36 +46,108 @@ const COPY = {
     notMailed: 'We will recognise you by your phone number when you book.',
     again: 'Register someone else',
     failed: 'We could not register you right now. Please try again.',
+    offersTitle: 'Your member discount codes',
+    offersHow: (phone: string) =>
+      `When you pay, tell the cashier the code and your phone number ${phone}. Each code works once.`,
+    noOffers:
+      'There are no member codes right now. When a new one comes out, just give the cashier your phone number to use it.',
+    off: 'Save',
+    cap: (amount: string) => `up to ${amount}`,
+    min: (amount: string) => `on bills from ${amount}`,
+    until: (date: string) => `Valid until ${date}`,
   },
 } satisfies Record<Language, unknown>
+
+/** yyyy-mm-dd of the visitor's own today; toISOString would give yesterday early in the morning. */
+function localToday() {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+const money = (value: number) => `${Math.round(value).toLocaleString('vi-VN')}đ`
+
+function describeOffer(offer: MemberOffer, t: (typeof COPY)[Language], language: Language) {
+  const parts = [
+    offer.mode === 'PERCENT'
+      ? `${t.off} ${offer.value}%` +
+        (offer.maxDiscount ? ` (${t.cap(money(offer.maxDiscount))})` : '')
+      : `${t.off} ${money(offer.value)}`,
+  ]
+  if (offer.minSubtotal > 0) parts.push(t.min(money(offer.minSubtotal)))
+  // endsAt is exclusive; show the last moment the code still works, in the restaurant's timezone.
+  const last = new Date(new Date(offer.endsAt).getTime() - 1000)
+  const date = last.toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+  })
+  return { summary: parts.join(' '), until: t.until(date) }
+}
 
 export function MemberSignup({ language }: { language: Language }) {
   const t = COPY[language]
   const [sending, setSending] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
-  const [member, setMember] = useState<{ name: string; email?: string; mailed: boolean }>()
-  const today = new Date().toISOString().slice(0, 10)
+  const [member, setMember] = useState<{
+    name: string
+    phone: string
+    email?: string
+    mailed: boolean
+    offers: MemberOffer[]
+  }>()
+  const today = localToday()
+
+  // After a field has been left (or the form submitted), keep its message in step with what is typed.
+  function check(field: MemberField, value: string, always: boolean) {
+    if (!always && !(field in fieldErrors)) return
+    const error = validateMemberField(field, value, language, today)
+    setFieldErrors((prev) => {
+      const next = { ...prev }
+      if (error) next[field] = error
+      else delete next[field]
+      return next
+    })
+  }
+  const onBlur = (e: FocusEvent<HTMLInputElement>) =>
+    check(e.currentTarget.name as MemberField, e.currentTarget.value, true)
+  const onInput = (e: FormEvent<HTMLInputElement>) =>
+    check(e.currentTarget.name as MemberField, e.currentTarget.value, false)
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     const text = (key: string) => String(form.get(key) ?? '').trim()
+    const values = {
+      fullName: text('fullName'),
+      phone: text('phone'),
+      email: text('email'),
+      birthday: text('birthday'),
+    }
+    const errors = validateMember(values, language, today)
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors)
+      setFormError('')
+      const first = Object.keys(errors)[0]
+      e.currentTarget.querySelector<HTMLInputElement>(`input[name="${first}"]`)?.focus()
+      return
+    }
     setSending(true)
     setFieldErrors({})
     setFormError('')
     try {
       const saved = await customerService.register({
-        fullName: text('fullName'),
-        phone: text('phone'),
-        email: text('email') || undefined,
-        birthday: text('birthday') || undefined,
+        fullName: values.fullName,
+        phone: values.phone,
+        email: values.email || undefined,
+        birthday: values.birthday || undefined,
         marketingConsent: form.get('marketingConsent') === 'on',
       })
       setMember({
         name: saved.fullName,
+        phone: saved.phone,
         email: saved.email || undefined,
         mailed: saved.welcomeEmailSent === true,
+        offers: saved.memberOffers ?? [],
       })
     } catch (err) {
       const byField =
@@ -86,6 +168,26 @@ export function MemberSignup({ language }: { language: Language }) {
         <span>
           {!member.email ? t.noEmail : member.mailed ? t.mailed(member.email) : t.notMailed}
         </span>
+        {member.offers.length ? (
+          <div className="sb-member-offers">
+            <strong>{t.offersTitle}</strong>
+            <ul>
+              {member.offers.map((offer) => {
+                const { summary, until } = describeOffer(offer, t, language)
+                return (
+                  <li key={offer.code}>
+                    <code>{offer.code}</code>
+                    <span>{summary}</span>
+                    <small>{until}</small>
+                  </li>
+                )
+              })}
+            </ul>
+            <span>{t.offersHow(member.phone)}</span>
+          </div>
+        ) : (
+          <span>{t.noOffers}</span>
+        )}
         <button type="button" onClick={() => setMember(undefined)}>
           {t.again}
         </button>
@@ -100,7 +202,7 @@ export function MemberSignup({ language }: { language: Language }) {
     )
 
   return (
-    <form className="sb-member-form" onSubmit={submit}>
+    <form className="sb-member-form" onSubmit={submit} noValidate>
       <label>
         {t.name} *
         <input
@@ -109,6 +211,8 @@ export function MemberSignup({ language }: { language: Language }) {
           maxLength={150}
           autoComplete="name"
           aria-invalid={!!fieldErrors.fullName}
+          onBlur={onBlur}
+          onInput={onInput}
         />
         {fieldError('fullName')}
       </label>
@@ -122,6 +226,8 @@ export function MemberSignup({ language }: { language: Language }) {
           placeholder="0901 234 567"
           maxLength={20}
           aria-invalid={!!fieldErrors.phone}
+          onBlur={onBlur}
+          onInput={onInput}
         />
         {fieldError('phone')}
       </label>
@@ -133,6 +239,8 @@ export function MemberSignup({ language }: { language: Language }) {
           maxLength={254}
           autoComplete="email"
           aria-invalid={!!fieldErrors.email}
+          onBlur={onBlur}
+          onInput={onInput}
         />
         {fieldError('email')}
       </label>
@@ -143,6 +251,7 @@ export function MemberSignup({ language }: { language: Language }) {
           max={today}
           autoComplete="bday"
           aria-invalid={!!fieldErrors.birthday}
+          onChange={(value) => check('birthday', value, true)}
         />
         {fieldError('birthday')}
       </label>

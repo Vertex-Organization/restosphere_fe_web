@@ -8,11 +8,24 @@ export interface MemberRegistration {
   marketingConsent: boolean
 }
 
+/** A member-only discount code the new member can use right away at the cashier. */
+export interface MemberOffer {
+  code: string
+  mode: 'PERCENT' | 'AMOUNT'
+  value: number
+  minSubtotal: number
+  maxDiscount?: number | null
+  /** Exclusive end of the validity window (ISO instant). */
+  endsAt: string
+}
+
 export interface Member extends MemberRegistration {
   id: string
   status: 'ACTIVE' | 'LOCKED'
   /** True only when the server actually queued the welcome email. */
   welcomeEmailSent?: boolean
+  /** Only on registration: member codes valid right now. */
+  memberOffers?: MemberOffer[] | null
 }
 
 export const customerService = {

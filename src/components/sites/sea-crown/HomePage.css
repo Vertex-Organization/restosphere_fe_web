@@ -397,6 +397,49 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.sb-member-offers {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px dashed color-mix(in srgb, var(--color-plum) 45%, transparent);
+  border-radius: 16px;
+}
+.sb-member-offers strong {
+  font-size: 15px;
+  color: var(--color-plum);
+}
+.sb-member-offers ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sb-member-offers li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.sb-member-offers code {
+  grid-row: span 2;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--color-plum);
+  color: var(--color-cream);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+.sb-member-offers li span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sb-member-offers small {
+  font-size: 12px;
+  opacity: 0.75;
+}
 .sb-sandwiches {
   position: relative;
   display: flex;
