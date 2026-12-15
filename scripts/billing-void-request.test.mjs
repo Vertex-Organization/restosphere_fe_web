@@ -72,6 +72,7 @@ const cash = {
   shiftId: 's1',
 }
 const data = (over = {}) => ({
+  config: { shiftsEnabled: true },
   shifts: [{ id: 's1', status: 'OPEN' }],
   requests: [],
   ...over,
@@ -101,6 +102,19 @@ test('only cash, only successful bill payments, only while the shift is open', (
     voidRequestBlock(data({ shifts: [{ id: 's1', status: 'CLOSED' }] }), cash, cashier),
     /Ca của giao dịch đã đóng/,
   )
+})
+
+test('with cashier shifts turned off a cash payment can be voided without a shift', () => {
+  const off = { config: { shiftsEnabled: false } }
+  assert.equal(
+    voidRequestBlock(data({ ...off, shifts: [] }), { ...cash, shiftId: undefined }, cashier),
+    null,
+  )
+  assert.equal(
+    voidRequestBlock(data({ ...off, shifts: [{ id: 's1', status: 'CLOSED' }] }), cash, cashier),
+    null,
+  )
+  assert.match(voidRequestBlock(data(off), { ...cash, method: 'PAYOS' }, cashier), /tiền mặt/)
 })
 
 test('a pending request or a missing permission hides the form', () => {
