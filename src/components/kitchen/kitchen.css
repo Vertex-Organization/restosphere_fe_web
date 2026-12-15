@@ -1239,6 +1239,12 @@ dialog.k-reject-dialog {
   color: #8f2a25;
   font-weight: 600;
 }
+/* A dish with a pending cancel request is flagged red so the kitchen notices it. */
+.k-dish-row--cancel-pending {
+  background: #fdecec;
+  box-shadow: inset 4px 0 0 var(--k-danger, #b42318);
+}
+
 .k-priority-tag {
   display: inline-block;
   align-self: flex-start;

@@ -25,6 +25,18 @@ const STATUS_OPTIONS: StatusFilter[] = [
   'VOIDED',
 ]
 
+/** What the kitchen did with the dish: done, cancelled, being cooked, or waiting for a cancel decision. */
+function KitchenStateBadge({ item }: { item: KitchenOrderItem }) {
+  if (item.cancel?.status === 'PENDING') return <Badge tone="danger">Chờ duyệt hủy</Badge>
+  if (item.status === 'CANCELLED' || item.status === 'VOIDED')
+    return <Badge tone="danger">Đã hủy</Badge>
+  if (item.status === 'REJECTED') return <Badge tone="danger">Bếp từ chối</Badge>
+  if (item.status === 'READY' || item.status === 'SERVED')
+    return <Badge tone="success">Hoàn thành</Badge>
+  if (item.status === 'PREPARING') return <Badge tone="warning">Đang làm</Badge>
+  return <Badge tone="neutral">Chờ làm</Badge>
+}
+
 function ServeStatusBadge({ status }: { status: SentItemStatus }) {
   if (status === 'READY') return <Badge tone="warning">Chờ đi món</Badge>
   if (status === 'SERVED') return <Badge tone="success">Đã đi món</Badge>
@@ -81,7 +93,13 @@ export default function KitchenHistoryPage() {
     )
   const cook = (id?: string) => (id ? staffName(data, id) : <span className="k-dash">—</span>)
   const finishedAt = (item: KitchenOrderItem) =>
-    item.status === 'REJECTED' ? item.rejectedAt : item.readyAt
+    item.status === 'REJECTED'
+      ? item.rejectedAt
+      : item.status === 'CANCELLED' || item.status === 'VOIDED'
+        ? item.cancel?.decidedAt
+        : item.readyAt
+  const named = (name?: string, id?: string) =>
+    name ? name : id ? staffName(data, id) : <span className="k-dash">—</span>
   const doneBy = (item: KitchenOrderItem) =>
     item.status === 'REJECTED' ? item.rejectedBy : (item.readyBy ?? item.startedBy)
   const servedLabel = (item: KitchenOrderItem, order: KitchenOrder) => {
@@ -150,12 +168,15 @@ export default function KitchenHistoryPage() {
               <th className="k-num">SL</th>
               <th className="k-center">Gửi</th>
               <th className="k-center">Bắt đầu</th>
-              <th className="k-center">Hoàn thành</th>
+              <th className="k-center">Trạng thái</th>
+              <th className="k-center">Giờ xong / hủy</th>
               <th className="k-history-worker">Người gửi</th>
               <th className="k-history-worker">Người làm</th>
+              <th className="k-history-worker">Người xin hủy</th>
+              <th className="k-history-worker">Người duyệt hủy</th>
               <th className="k-center">Giờ đi món</th>
               <th className="k-history-worker">Người đi món</th>
-              <th className="k-center">Trạng thái</th>
+              <th className="k-center">Đi món</th>
             </tr>
           </thead>
           <tbody>
@@ -179,9 +200,18 @@ export default function KitchenHistoryPage() {
                 <td className="k-num k-strong">{item.quantity}</td>
                 <td className="k-mono k-center">{time(item.submittedAt)}</td>
                 <td className="k-mono k-center">{time(item.startedAt)}</td>
+                <td className="k-center">
+                  <KitchenStateBadge item={item} />
+                </td>
                 <td className="k-mono k-center">{time(finishedAt(item))}</td>
                 <td className="k-nowrap k-history-worker">{cook(order.waiterId)}</td>
                 <td className="k-nowrap k-history-worker">{cook(doneBy(item))}</td>
+                <td className="k-nowrap k-history-worker">
+                  {named(item.cancel?.requestedByName, item.cancel?.requestedBy)}
+                </td>
+                <td className="k-nowrap k-history-worker">
+                  {named(item.cancel?.decidedByName, item.cancel?.decidedBy)}
+                </td>
                 <td className="k-mono k-center">{time(item.servedAt)}</td>
                 <td className="k-nowrap k-history-worker">{servedLabel(item, order)}</td>
                 <td className="k-center">

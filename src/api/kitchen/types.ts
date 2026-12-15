@@ -68,6 +68,20 @@ export interface KitchenOrderItem {
   rejectedBy?: string
   rejectionReason?: string
   history: StatusChange[]
+  /** A waiter's request to cancel this dish. PENDING: keep cooking until it is decided. */
+  cancel?: ItemCancel | null
+}
+
+export interface ItemCancel {
+  requestId: string
+  status: 'PENDING' | 'APPROVED'
+  reason: string
+  requestedAt: string
+  requestedBy?: string
+  requestedByName?: string
+  decidedAt?: string
+  decidedBy?: string
+  decidedByName?: string
 }
 
 /** Kitchen state of a dish ordered ahead with a booking (before the guest sits). */
@@ -150,7 +164,14 @@ export interface Incident {
 }
 
 export type NotificationKind =
-  'NEW_ORDER' | 'ADD_ON' | 'CANCELLED' | 'INCIDENT_REPLY' | 'PRIORITY' | 'MENU_REQUEST'
+  | 'NEW_ORDER'
+  | 'ADD_ON'
+  | 'CANCELLED'
+  | 'INCIDENT_REPLY'
+  | 'PRIORITY'
+  | 'MENU_REQUEST'
+  | 'CANCEL_ITEM_REQUEST'
+  | 'CANCEL_ITEM_REJECTED'
 
 export interface KitchenNotification {
   id: string

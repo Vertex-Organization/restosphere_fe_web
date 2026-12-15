@@ -164,9 +164,13 @@ export function KitchenDishRow({
   const priorityText = order.priority
     ? `Ưu tiên: ${order.priority.reason} · Yêu cầu bởi ${staffName(data, order.priority.by)}`
     : undefined
+  const cancelPending = item.cancel?.status === 'PENDING'
+  const cancelText = cancelPending
+    ? `${item.cancel?.requestedByName ?? 'Phục vụ'} xin hủy món: ${item.cancel?.reason} · Chờ quản lý/thu ngân duyệt, trong lúc đó vẫn làm tiếp`
+    : undefined
   return (
     <article
-      className={`k-dish-row k-dish-row--${dish.tone}`}
+      className={`k-dish-row k-dish-row--${dish.tone}${cancelPending ? ' k-dish-row--cancel-pending' : ''}`}
       role="listitem"
       aria-label={`${item.quantity} ${item.name}, bàn ${order.tableCode}, ${formatDishWait(dish.tone, dish.minutes).toLowerCase()}`}
     >
@@ -185,6 +189,16 @@ export function KitchenDishRow({
                 aria-label={priorityText}
               >
                 Ưu tiên
+              </span>
+            )}
+            {cancelText && (
+              <span
+                className="k-priority-tag k-cancel-request-tag"
+                tabIndex={0}
+                title={cancelText}
+                aria-label={cancelText}
+              >
+                XIN HỦY · chờ duyệt
               </span>
             )}
           </div>

@@ -53,6 +53,8 @@ const KNOWN_NOTIFICATION_LABELS: Record<NotificationKind, string> = {
   INCIDENT_REPLY: 'Phản hồi sự cố',
   PRIORITY: 'Yêu cầu ưu tiên',
   MENU_REQUEST: 'Yêu cầu thực đơn',
+  CANCEL_ITEM_REQUEST: 'Xin hủy món',
+  CANCEL_ITEM_REJECTED: 'Không hủy món',
 }
 
 /** Kinds the backend adds later still get a label instead of `undefined`. */
@@ -73,6 +75,9 @@ const NOTIFICATION_TITLES: Record<string, string> = {
   MENU_REQUEST: 'Kết quả yêu cầu thực đơn',
   READY: 'Món đã xong',
   ITEM_REJECTED: 'Bếp từ chối món',
+  ITEM_CANCELLED: 'Món đã bị hủy',
+  CANCEL_ITEM_REQUEST: 'Phục vụ xin hủy món, chờ duyệt',
+  CANCEL_ITEM_REJECTED: 'Không hủy món, tiếp tục làm',
   TRANSFER_RECEIVED: 'Đã nhận chuyển khoản',
   TRANSFER_FAILED: 'Chuyển khoản lỗi',
   REQUEST_DECIDED: 'Kết quả yêu cầu',
