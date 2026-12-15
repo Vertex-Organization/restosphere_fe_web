@@ -2,39 +2,44 @@ import { useEffect, useRef, useState } from 'react'
 import { submittedDishIds } from '../../api/kitchen/alerts'
 import {
   collectNewDishPopups,
+  mergeDishPopups,
   NEW_DISH_POPUP_MS,
   type NewDishPopup,
 } from '../../api/kitchen/newDishPopups'
 import type { StationId } from '../../api/kitchen/stations'
 import type { KitchenData } from '../../api/kitchen/types'
 
-/** Popups for dishes that arrive while the board is open. Each one leaves on its
- * own after NEW_DISH_POPUP_MS; dishes already waiting when the board opens get none. */
+interface Notice {
+  /** Changes with every new batch so the notice replays its attention animation. */
+  batch: number
+  dishes: NewDishPopup[]
+}
+
+/** One notice for dishes that arrive while the board is open. A new batch joins the
+ * notice and restarts its NEW_DISH_POPUP_MS timer; dishes already waiting get none. */
 export function useNewDishPopups(data: KitchenData, station: StationId) {
-  const [popups, setPopups] = useState<NewDishPopup[]>([])
+  const [notice, setNotice] = useState<Notice | null>(null)
   const seenIds = useRef<ReadonlySet<string> | null>(null)
-  const timers = useRef(new Set<number>())
+  const timer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     const arrived = collectNewDishPopups(seenIds.current, data, station)
     seenIds.current = submittedDishIds(data)
     if (!arrived.length) return
-    const keys = new Set(arrived.map((popup) => popup.key))
-    setPopups((current) => [...current.filter((popup) => !keys.has(popup.key)), ...arrived])
-    const timer = window.setTimeout(() => {
-      timers.current.delete(timer)
-      setPopups((current) => current.filter((popup) => !keys.has(popup.key)))
-    }, NEW_DISH_POPUP_MS)
-    timers.current.add(timer)
+    setNotice((current) => ({
+      batch: (current?.batch ?? 0) + 1,
+      dishes: mergeDishPopups(current?.dishes ?? [], arrived),
+    }))
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setNotice(null), NEW_DISH_POPUP_MS)
   }, [data, station])
 
-  useEffect(() => {
-    const active = timers.current
-    return () => active.forEach((timer) => window.clearTimeout(timer))
-  }, [])
+  useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  const dismiss = (key: string) =>
-    setPopups((current) => current.filter((popup) => popup.key !== key))
+  const dismiss = () => {
+    window.clearTimeout(timer.current)
+    setNotice(null)
+  }
 
-  return { popups, dismiss }
+  return { notice, dismiss }
 }

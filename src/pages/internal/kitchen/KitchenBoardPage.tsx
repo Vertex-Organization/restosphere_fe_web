@@ -168,7 +168,7 @@ export default function KitchenBoardPage() {
 
   return (
     <div className="k-board" data-tab={tab}>
-      <NewDishPopups popups={newDishes.popups} onDismiss={newDishes.dismiss} />
+      <NewDishPopups notice={newDishes.notice} onDismiss={newDishes.dismiss} />
       {rejectItem && <RejectItemDialog item={rejectItem} onClose={() => setRejectItem(null)} />}
       {reportItem && <ReportManagerDialog item={reportItem} onClose={() => setReportItem(null)} />}
       {rejectPreorderItem && (

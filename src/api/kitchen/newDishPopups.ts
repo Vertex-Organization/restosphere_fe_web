@@ -1,25 +1,22 @@
 import { inStation, type StationId } from './stations'
 import type { KitchenData } from './types'
 
-/** How long one "new dish" popup stays on the kitchen board. */
+/** How long the "new dishes" notice stays on the kitchen board. */
 export const NEW_DISH_POPUP_MS = 2000
-/** Popups shown at once; the rest collapse into a "+N" line so the board stays visible. */
-export const NEW_DISH_POPUP_LIMIT = 3
+/** Photos stacked in the notice; further dishes show as a "+N" bubble. */
+export const NEW_DISH_PHOTO_LIMIT = 4
 
 export interface NewDishPopup {
-  /** Stable across polls: the ids of the order items it stands for. */
-  key: string
   menuItemId: string
   name: string
   quantity: number
-  tables: string[]
   imageUrl?: string
   categoryId?: string
 }
 
-type PopupData = Pick<KitchenData, 'items' | 'orders' | 'menuItems' | 'menuCategories'>
+type PopupData = Pick<KitchenData, 'items' | 'menuItems' | 'menuCategories'>
 
-/** Dishes that reached the kitchen since `previous`, one popup per menu item with
+/** Dishes that reached the kitchen since `previous`, one entry per menu item with
  * quantities added up. Returns nothing on the first load, when `previous` is null. */
 export function collectNewDishPopups(
   previous: ReadonlySet<string> | null,
@@ -27,51 +24,49 @@ export function collectNewDishPopups(
   station: StationId,
 ): NewDishPopup[] {
   if (!previous) return []
-  const groups = new Map<string, { ids: string[]; popup: NewDishPopup }>()
-  for (const item of data.items) {
-    if (item.status !== 'SUBMITTED' || previous.has(item.id)) continue
-    if (!inStation(data, item.menuItemId, station)) continue
-    const table = data.orders.find((order) => order.id === item.orderId)?.tableCode
-    const group = groups.get(item.menuItemId)
-    if (group) {
-      group.ids.push(item.id)
-      group.popup.quantity += item.quantity
-      if (table && !group.popup.tables.includes(table)) group.popup.tables.push(table)
-      continue
-    }
-    const menu = data.menuItems.find((entry) => entry.id === item.menuItemId)
-    groups.set(item.menuItemId, {
-      ids: [item.id],
-      popup: {
-        key: '',
+  const arrived = data.items
+    .filter(
+      (item) =>
+        item.status === 'SUBMITTED' &&
+        !previous.has(item.id) &&
+        inStation(data, item.menuItemId, station),
+    )
+    .map((item) => {
+      const menu = data.menuItems.find((entry) => entry.id === item.menuItemId)
+      return {
         menuItemId: item.menuItemId,
         name: menu?.name ?? item.name,
         quantity: item.quantity,
-        tables: table ? [table] : [],
         imageUrl: menu?.imageUrl,
         categoryId: menu?.categoryId,
-      },
+      }
     })
-  }
-  return [...groups.values()].map(({ ids, popup }) => ({ ...popup, key: ids.sort().join('+') }))
+  return mergeDishPopups([], arrived)
 }
 
-/** Newest first, at most `limit` cards; `hidden` counts the dishes left out. */
-export function visibleDishPopups<T extends { quantity: number }>(
-  popups: readonly T[],
-  limit = NEW_DISH_POPUP_LIMIT,
-) {
-  const newestFirst = [...popups].reverse()
-  const hidden = newestFirst.slice(limit)
+/** Adds `arrived` to the dishes already in the notice; the newest dish goes first. */
+export function mergeDishPopups(
+  current: readonly NewDishPopup[],
+  arrived: readonly NewDishPopup[],
+): NewDishPopup[] {
+  let merged = [...current]
+  for (const dish of arrived) {
+    const existing = merged.find((entry) => entry.menuItemId === dish.menuItemId)
+    const quantity = dish.quantity + (existing?.quantity ?? 0)
+    merged = [
+      { ...dish, quantity },
+      ...merged.filter((entry) => entry.menuItemId !== dish.menuItemId),
+    ]
+  }
+  return merged
+}
+
+/** What the single notice shows: stacked photos, a "+N" for the rest, the total count. */
+export function summarizeDishPopups(dishes: readonly NewDishPopup[], limit = NEW_DISH_PHOTO_LIMIT) {
+  const extra = dishes.length > limit ? dishes.length - (limit - 1) : 0
   return {
-    shown: newestFirst.slice(0, limit),
-    hidden: hidden.length,
-    hiddenQuantity: hidden.reduce((sum, popup) => sum + popup.quantity, 0),
+    photos: dishes.slice(0, extra ? limit - 1 : limit),
+    extra,
+    total: dishes.reduce((sum, dish) => sum + dish.quantity, 0),
   }
-}
-
-export function tablesLabel(tables: readonly string[]) {
-  if (!tables.length) return ''
-  if (tables.length <= 2) return `Bàn ${tables.join(', ')}`
-  return `${tables.length} bàn`
 }
