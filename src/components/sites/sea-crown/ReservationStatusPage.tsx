@@ -43,6 +43,9 @@ const COPY = {
     deposit: 'Tiền cọc',
     depositPaid: 'đã nhận',
     depositDue: 'chưa nhận',
+    depositWaiting: 'chờ nhà hàng duyệt, link cọc sẽ gửi qua email',
+    depositBy: (when: string) => `chưa nhận, hạn chuyển ${when}`,
+    payDeposit: 'Thanh toán cọc',
     change: 'Đổi thông tin lịch đặt',
     cancel: 'Hủy lịch',
     pastNote: 'Lịch đã qua nên không đổi hay hủy được.',
@@ -82,6 +85,9 @@ const COPY = {
     deposit: 'Deposit',
     depositPaid: 'received',
     depositDue: 'not received',
+    depositWaiting: 'awaiting approval, the payment link will be emailed',
+    depositBy: (when: string) => `not received, due ${when}`,
+    payDeposit: 'Pay deposit',
     change: 'Change my booking',
     cancel: 'Cancel booking',
     pastNote: 'This booking has passed and can no longer be changed or cancelled.',
@@ -112,6 +118,13 @@ function weekday(date: string, language: Language) {
   return new Date(`${date}T12:00:00`).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-GB', {
     weekday: 'long',
   })
+}
+
+// "14:30 16/12" in the guest's local time.
+function dueLabel(iso: string) {
+  const d = new Date(iso)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${two(d.getHours())}:${two(d.getMinutes())} ${two(d.getDate())}/${two(d.getMonth() + 1)}`
 }
 
 function StatusBadge({ status, language }: { status: string; language: Language }) {
@@ -407,7 +420,18 @@ export default function ReservationStatusPage({ language }: { language: Language
                   <dt>{t.deposit}</dt>
                   <dd>
                     {formatMoney(booking.depositAmount, language)} ·{' '}
-                    {booking.depositPaid ? t.depositPaid : t.depositDue}
+                    {booking.depositPaid
+                      ? t.depositPaid
+                      : booking.depositDueAt
+                        ? t.depositBy(dueLabel(booking.depositDueAt))
+                        : booking.status === 'PENDING'
+                          ? t.depositWaiting
+                          : t.depositDue}
+                    {!booking.depositPaid && booking.depositUrl && (
+                      <a className="sb-catering-submit rs-pay" href={booking.depositUrl}>
+                        {t.payDeposit}
+                      </a>
+                    )}
                   </dd>
                 </div>
               )}

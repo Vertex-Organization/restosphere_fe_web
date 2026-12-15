@@ -431,3 +431,10 @@
     min-width: 78px;
   }
 }
+
+/* Deposit link sent after reception approved the booking. */
+.rs-pay {
+  display: inline-flex;
+  margin-top: 10px;
+  width: auto;
+}

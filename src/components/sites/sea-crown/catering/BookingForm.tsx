@@ -272,7 +272,8 @@ export function BookingForm({
     onCartClear()
   }
 
-  // A deposit that is paid, or a booking that needs none, ends the draft. A booking dropped before
+  // A booking ends the draft unless a payOS link is open and unpaid. Web deposits are asked for by
+  // email once reception approves, so a new booking normally has none yet. A booking dropped before
   // its deposit came in sends the guest back to the filled-in form.
   function finish(reservation: Reservation) {
     const unpaidDeposit = !!reservation.deposit && !reservation.deposit.paidAt
@@ -297,7 +298,7 @@ export function BookingForm({
             `${String(reply.at.getDate()).padStart(2, '0')}/${String(reply.at.getMonth() + 1).padStart(2, '0')}`,
           ),
     )
-    if (unpaidDeposit) return
+    if (unpaidDeposit && reservation.deposit?.payos) return
     clearDraft()
     setRestored(null)
     setUnpaid(undefined)
@@ -384,7 +385,9 @@ export function BookingForm({
       })
       setDuplicate(null)
       const unpaidDeposit =
-        reservation.deposit && !reservation.deposit.paidAt && reservation.status === 'PENDING'
+        reservation.deposit?.payos &&
+        !reservation.deposit.paidAt &&
+        reservation.status === 'PENDING'
       if (unpaidDeposit) {
         setUnpaid({ code: reservation.code, phone: reservation.phone })
         saveDraft({
@@ -457,7 +460,7 @@ export function BookingForm({
     }
   }
 
-  if (done?.deposit && !done.deposit.paidAt && done.status === 'PENDING') {
+  if (done?.deposit?.payos && !done.deposit.paidAt && done.status === 'PENDING') {
     return (
       <DepositPanel
         reservation={done}
@@ -492,7 +495,10 @@ export function BookingForm({
             <p>
               {changed
                 ? t.editingDoneText(done.code)
-                : t.doneText(done.code, done.email || email, replyText)}
+                : t.doneText(done.code, done.email || email, replyText) +
+                  (done.deposit && !done.deposit.paidAt && !done.deposit.payos
+                    ? t.doneDeposit(formatMoney(done.deposit.amount, language))
+                    : '')}
             </p>
           </div>
 

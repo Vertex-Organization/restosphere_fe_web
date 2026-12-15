@@ -123,7 +123,7 @@ export const BOOKING_COPY = {
       `Tôi đã đọc và đồng ý: tiền cọc (${rate}% tiền món đặt trước) không được hoàn lại dù hủy hoặc không đến.`,
     depositPolicyNeeded: 'Vui lòng đồng ý chính sách không hoàn cọc để tiếp tục.',
     depositNotice: (rate: number) =>
-      `Đặt món trước cần cọc ${rate}% tiền món, thanh toán qua payOS. Tiền cọc không hoàn lại.`,
+      `Đặt món trước cần cọc ${rate}% tiền món. Lễ tân duyệt xong sẽ gửi link thanh toán payOS qua email. Tiền cọc không hoàn lại.`,
     step1: 'Thời gian & Không gian tiệc',
     step2: 'Thông tin người đặt & Thực đơn',
     name: 'Họ và tên người đặt',
@@ -155,6 +155,8 @@ export const BOOKING_COPY = {
     doneText: (code: string, email: string, reply: string) =>
       `Cảm ơn bạn đã chọn The Sea's Crown. Lễ tân sẽ kiểm tra bàn cho mã ${code} và phản hồi qua email ${email} ${reply}.`,
     replySoon: 'trong khoảng 30 phút',
+    doneDeposit: (amount: string) =>
+      ` Email duyệt sẽ kèm link chuyển cọc ${amount}; bàn được giữ khi nhà hàng nhận đủ cọc.`,
     replyBy: (time: string, date: string) => `trước ${time} ngày ${date}`,
     bookingCodeLabel: 'Mã đặt bàn của bạn',
     copyCode: 'Sao chép mã',
@@ -265,7 +267,7 @@ export const BOOKING_COPY = {
       `I have read and agree: the deposit (${rate}% of the pre-ordered dishes) is non-refundable, whether I cancel or do not show up.`,
     depositPolicyNeeded: 'Please accept the non-refundable deposit policy to continue.',
     depositNotice: (rate: number) =>
-      `Pre-ordering requires a ${rate}% deposit on the dishes, paid through payOS. The deposit is non-refundable.`,
+      `Pre-ordering requires a ${rate}% deposit on the dishes. Once our host team approves, a payOS payment link is emailed to you. The deposit is non-refundable.`,
     step1: 'Date, Time & Seating Zone',
     step2: 'Host Details & Pre-order Summary',
     name: 'Host full name',
@@ -297,6 +299,8 @@ export const BOOKING_COPY = {
     doneText: (code: string, email: string, reply: string) =>
       `Thank you for choosing The Sea's Crown. Our host team will check a table for ${code} and reply to ${email} ${reply}.`,
     replySoon: 'within about 30 minutes',
+    doneDeposit: (amount: string) =>
+      ` The approval email includes a link to pay the ${amount} deposit; your table is held once it is received.`,
     replyBy: (time: string, date: string) => `by ${time} on ${date}`,
     bookingCodeLabel: 'Your Reservation Code',
     copyCode: 'Copy code',

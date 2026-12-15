@@ -57,7 +57,7 @@ export default function DepositPanel({
   const deposit = reservation.deposit!
   const link = deposit.payos
   const [now, setNow] = useState(() => Date.now())
-  const left = Math.max(0, new Date(deposit.dueAt).getTime() - now)
+  const left = deposit.dueAt ? Math.max(0, new Date(deposit.dueAt).getTime() - now) : 0
   const expired = left === 0
   const [cancelled, setCancelled] = useState(false)
   const closed = expired || cancelled

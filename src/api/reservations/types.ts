@@ -55,6 +55,10 @@ export interface BookingSearchResult {
   items: { name: string; quantity: number }[]
   depositAmount?: number
   depositPaid: boolean
+  /** When the deposit must arrive; set once reception approved and asked for it. */
+  depositDueAt?: string
+  /** payOS link of the deposit while it is open and unpaid. */
+  depositUrl?: string
   upcoming: boolean
   changeable: boolean
   /** Why the booking cannot be changed online (Vietnamese). */
@@ -83,7 +87,8 @@ export interface ChangeGrant {
 export interface Deposit {
   /** Whole VND. */
   amount: number
-  dueAt: string
+  /** Set once reception approves and asks for the deposit; absent before that. */
+  dueAt?: string
   paidAt?: string
   /** Transfer note the customer must use. */
   reference: string
