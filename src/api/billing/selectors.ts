@@ -264,6 +264,7 @@ export type PaymentBlockCode =
   | 'REQUEST_PENDING'
   | 'TRANSFER_PENDING'
   | 'NO_SHIFT'
+  | 'EMPTY_BILL'
   | 'NOTHING_DUE'
 
 export interface Block {
@@ -298,6 +299,12 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
     }
   if (!openShiftOf(data, actor.id))
     return { code: 'NO_SHIFT', text: 'Mở ca thu ngân trước khi thu tiền.' }
+  // No dish and no deposit: no money is involved, so the waiter releases the table instead.
+  if (view.dishCount === 0 && !bill.deposit)
+    return {
+      code: 'EMPTY_BILL',
+      text: 'Hóa đơn chưa có món. Phục vụ hủy bàn trống trên ứng dụng, thu ngân không cần đóng.',
+    }
   if (view.remaining <= 0) return { code: 'NOTHING_DUE', text: 'Không còn số tiền phải thu.' }
   return null
 }
@@ -486,7 +493,9 @@ export interface ShiftSummary {
   pendingAmount: number
   voidedCount: number
   failedCount: number
-  /** Opening float + cash received. This is what the drawer should hold, not the revenue. */
+  /** Deposit surplus paid back to guests in cash from this drawer. */
+  cashRefunds: number
+  /** Opening float + cash received − cash refunds. This is what the drawer should hold, not the revenue. */
   expectedCash: number
 }
 
@@ -502,6 +511,7 @@ export function shiftSummary(data: CashierData, shift: CashierShift): ShiftSumma
     pendingAmount: 0,
     voidedCount: 0,
     failedCount: 0,
+    cashRefunds: shift.cashRefunds ?? 0,
     expectedCash: shift.openingFloat,
   }
   for (const p of data.payments) {
@@ -523,7 +533,8 @@ export function shiftSummary(data: CashierData, shift: CashierShift): ShiftSumma
       summary.transferCount += 1
     }
   }
-  summary.expectedCash += summary.cash
+  // Same formula as the server at closing: refunded deposit surplus left the drawer.
+  summary.expectedCash += summary.cash - summary.cashRefunds
   return summary
 }
 

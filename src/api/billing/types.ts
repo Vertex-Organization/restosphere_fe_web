@@ -233,6 +233,8 @@ export interface CashierShift {
   expectedCash?: number
   countedCash?: number
   closingNote?: string
+  /** Deposit surplus refunded in cash from this drawer so far (server value, open shifts only). */
+  cashRefunds?: number
 }
 
 /** A shift the manager assigned to a cashier (the manager module owns the schedule). */

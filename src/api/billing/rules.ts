@@ -335,6 +335,7 @@ export function applyCashierCommand(
       const view = findView(data, command.billId)
       checkVersion(view.bill, command.billVersion)
       const block = paymentBlock(data, view, actor)
+      if (block?.code === 'EMPTY_BILL') throw new CashierError('CONFLICT', block.text)
       if (block && block.code !== 'NOTHING_DUE') requirePayable(data, view, actor)
       if (view.bill.status === 'PAID' || view.remaining !== 0)
         throw new CashierError('INVALID', 'Chỉ đóng hóa đơn khi số còn phải thu bằng 0đ.')

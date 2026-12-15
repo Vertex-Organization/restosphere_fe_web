@@ -525,8 +525,17 @@ function ZeroDuePanel({
                 <dd>{formatVnd(refundCash)}</dd>
               </div>
             </dl>
+          ) : refund ? (
+            <p>
+              Khách để lại phần cọc dư {formatVnd(refund)}, không hoàn. Đóng hóa đơn này?
+            </p>
+          ) : view.bill.deposit ? (
+            <p>
+              Tiền cọc {formatVnd(view.bill.deposit)} đã đủ trả hóa đơn, không cần thu thêm. Đóng
+              hóa đơn này?
+            </p>
           ) : (
-            <p>Không hoàn tiền cho khách. Đóng hóa đơn này?</p>
+            <p>Hóa đơn 0đ, không cần thu tiền. Đóng hóa đơn này?</p>
           )}
         </MoneyConfirmDialog>
       )}

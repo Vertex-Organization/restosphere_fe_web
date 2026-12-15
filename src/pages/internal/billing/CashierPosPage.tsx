@@ -301,13 +301,18 @@ function BillPanel({ billId }: { billId: string }) {
         In hóa đơn
       </Link>
     ) : null
-  } else if (!block || block.code === 'TRANSFER_PENDING') {
+  } else if (!block || block.code === 'TRANSFER_PENDING' || block.code === 'NOTHING_DUE') {
     primary = (
       <Link to={cashierPaths.payment(bill.id)} className="k-btn k-btn--primary c-pay-btn">
-        {block ? (
+        {block?.code === 'TRANSFER_PENDING' ? (
           <>
             <Icon name="hourglass" />
             Theo dõi chuyển khoản
+          </>
+        ) : block?.code === 'NOTHING_DUE' ? (
+          <>
+            Đóng hóa đơn 0đ
+            <Icon name="arrowRight" />
           </>
         ) : (
           <>
@@ -430,7 +435,7 @@ function BillPanel({ billId }: { billId: string }) {
           )}
           {/* The main action sits right under the amount it settles; secondary tools follow. */}
           <div className="c-side-action">
-            {block && !paid && block.code !== 'TRANSFER_PENDING' && (
+            {block && !paid && block.code !== 'TRANSFER_PENDING' && block.code !== 'NOTHING_DUE' && (
               <p id="pay-block" className="c-block">
                 {block.text}
               </p>

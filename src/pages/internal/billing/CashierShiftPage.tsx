@@ -348,6 +348,15 @@ function CurrentShift({ shift }: { shift: CashierShift }) {
               <span>Thu tiền mặt</span>
               <b>{formatVnd(s.cash)}</b>
             </div>
+            {s.cashRefunds > 0 && (
+              <>
+                <span className="c-equation-op">−</span>
+                <div>
+                  <span>Hoàn cọc dư</span>
+                  <b>{formatVnd(s.cashRefunds)}</b>
+                </div>
+              </>
+            )}
             <span className="c-equation-op">=</span>
             <div className="c-equation-result">
               <span>Dự kiến trong két</span>

@@ -41,7 +41,8 @@ export default function CashierBillPage({ id }: { id: string }) {
   const { bill, session, table } = view
   const block = paymentBlock(data, view, user)
   const paid = bill.status === 'PAID'
-  const canPay = !block || block.code === 'TRANSFER_PENDING'
+  const canPay =
+    !block || block.code === 'TRANSFER_PENDING' || block.code === 'NOTHING_DUE'
 
   return (
     <div className="c-bill-page">
@@ -66,7 +67,7 @@ export default function CashierBillPage({ id }: { id: string }) {
           {!paid &&
             (canPay ? (
               <Link to={cashierPaths.payment(bill.id)} className="k-btn k-btn--primary">
-                Thanh toán {formatVnd(view.remaining)}
+                {view.remaining > 0 ? `Thanh toán ${formatVnd(view.remaining)}` : 'Đóng hóa đơn 0đ'}
               </Link>
             ) : (
               <button type="button" className="k-btn k-btn--primary" disabled title={block?.text}>
@@ -75,7 +76,7 @@ export default function CashierBillPage({ id }: { id: string }) {
             ))}
         </div>
       </div>
-      {block && !paid && block.code !== 'TRANSFER_PENDING' && (
+      {block && !paid && block.code !== 'TRANSFER_PENDING' && block.code !== 'NOTHING_DUE' && (
         <Alert tone="warning" icon="info">
           {block.text}
         </Alert>

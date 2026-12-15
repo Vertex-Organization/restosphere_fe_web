@@ -157,6 +157,7 @@ interface ShiftDto {
   expectedCash?: number | null
   countedCash?: number | null
   closingNote?: string | null
+  cashRefunds?: number | null
 }
 interface NotificationDto {
   id: string
@@ -305,6 +306,7 @@ function toShift(dto: ShiftDto): CashierShift {
     ...(dto.expectedCash != null ? { expectedCash: dto.expectedCash } : {}),
     ...(dto.countedCash != null ? { countedCash: dto.countedCash } : {}),
     ...(dto.closingNote ? { closingNote: dto.closingNote } : {}),
+    ...(dto.cashRefunds ? { cashRefunds: dto.cashRefunds } : {}),
   }
 }
 
