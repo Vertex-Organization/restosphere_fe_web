@@ -1,56 +1,45 @@
-import { useEffect, useState, type CSSProperties } from 'react'
-import { summarizeDishPopups, type NewDishPopup } from '../../api/kitchen/newDishPopups'
+import { useState, type CSSProperties } from 'react'
+import {
+  cardTiming,
+  COMPACT_FROM,
+  totalPortions,
+  type NewDishPopup,
+} from '../../api/kitchen/newDishPopups'
 import { Icon } from './Icon'
 import './newDishPopups.css'
 
-const COUNT_UP_MS = 450
+const tileStyle = (index: number, count: number) => {
+  const { dropDelay, leaveDelay } = cardTiming(index, count)
+  return { '--drop': `${dropDelay}ms`, '--leave': `${leaveDelay}ms` } as CSSProperties
+}
 
-function PopupPhoto({ dish, index }: { dish: NewDishPopup; index: number }) {
+function DishTile({ dish, style }: { dish: NewDishPopup; style: CSSProperties }) {
   const [failed, setFailed] = useState(false)
-  const style = { '--i': index } as CSSProperties
-  if (!dish.imageUrl || failed) {
-    return (
-      <span className="k-newdish-photo k-newdish-photo--empty" style={style} title={dish.name}>
-        <Icon name={dish.categoryId === 'drink' ? 'cup' : 'utensils'} size={22} />
-      </span>
-    )
-  }
   return (
-    <img
-      className="k-newdish-photo"
-      style={style}
-      src={dish.imageUrl}
-      width={52}
-      height={52}
-      alt=""
-      title={dish.name}
-      decoding="async"
-      onError={() => setFailed(true)}
-    />
+    <span className="k-newdish-tile" style={style}>
+      {!dish.imageUrl || failed ? (
+        <span className="k-newdish-photo k-newdish-photo--empty">
+          <Icon name={dish.categoryId === 'drink' ? 'cup' : 'utensils'} size={20} />
+        </span>
+      ) : (
+        <img
+          className="k-newdish-photo"
+          src={dish.imageUrl}
+          width={44}
+          height={44}
+          alt=""
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      )}
+      <span className="k-newdish-name">{dish.name}</span>
+      <span className="k-newdish-qty">×{dish.quantity}</span>
+    </span>
   )
 }
 
-/** Counts from 0 up to `target` once on mount; jumps straight there under reduced motion. */
-function CountUp({ target }: { target: number }) {
-  const [value, setValue] = useState(() =>
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? target : 0,
-  )
-  useEffect(() => {
-    let frame = 0
-    const startedAt = performance.now()
-    const tick = (time: number) => {
-      const progress = Math.min(1, (time - startedAt) / COUNT_UP_MS)
-      setValue(Math.round(target * (1 - (1 - progress) ** 3)))
-      if (progress < 1) frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [target])
-  return <>{value}</>
-}
-
-/** Single top-right notice on the kitchen board: a row of photos of the dishes that
- * just arrived, and how many portions came down. */
+/** Top-right column of the dishes that just arrived on the kitchen board: one green
+ * card per dish with its photo, name and quantity, dropping in one after another. */
 export function NewDishPopups({
   notice,
   onDismiss,
@@ -58,35 +47,21 @@ export function NewDishPopups({
   notice: { batch: number; dishes: readonly NewDishPopup[] } | null
   onDismiss: () => void
 }) {
-  const summary = notice ? summarizeDishPopups(notice.dishes) : null
-  const names = notice?.dishes.map((dish) => `${dish.name} ×${dish.quantity}`).join(', ')
+  const dishes = notice?.dishes ?? []
+  const names = dishes.map((dish) => `${dish.name} ×${dish.quantity}`).join(', ')
   return (
     <div className="k-newdish-stack" role="status" aria-live="polite">
-      {notice && summary && (
+      {notice && (
         <button
           key={notice.batch}
           type="button"
-          className="k-newdish"
+          className={`k-newdish${dishes.length >= COMPACT_FROM ? ' k-newdish--compact' : ''}`}
           onClick={onDismiss}
-          aria-label={`${summary.total} món mới: ${names}. Bấm để ẩn`}
+          aria-label={`${totalPortions(dishes)} món mới: ${names}. Bấm để ẩn`}
         >
-          <span className="k-newdish-photos" aria-hidden="true">
-            {summary.photos.map((dish, index) => (
-              <PopupPhoto key={dish.menuItemId} dish={dish} index={index} />
-            ))}
-            {summary.extra > 0 && (
-              <span
-                className="k-newdish-photo k-newdish-photo--more"
-                style={{ '--i': summary.photos.length } as CSSProperties}
-              >
-                +{summary.extra}
-              </span>
-            )}
-          </span>
-          <strong className="k-newdish-count" aria-hidden="true">
-            <CountUp target={summary.total} />
-          </strong>
-          <span className="k-newdish-timer" aria-hidden="true" />
+          {dishes.map((dish, index) => (
+            <DishTile key={dish.menuItemId} dish={dish} style={tileStyle(index, dishes.length)} />
+          ))}
         </button>
       )}
     </div>

@@ -3,8 +3,6 @@ import type { KitchenData } from './types'
 
 /** How long the "new dishes" notice stays on the kitchen board. */
 export const NEW_DISH_POPUP_MS = 2000
-/** Photos shown in the notice; further dishes show as a "+N" bubble. */
-export const NEW_DISH_PHOTO_LIMIT = 4
 
 export interface NewDishPopup {
   menuItemId: string
@@ -61,12 +59,19 @@ export function mergeDishPopups(
   return merged
 }
 
-/** What the single notice shows: a row of photos, a "+N" for the rest, the total count. */
-export function summarizeDishPopups(dishes: readonly NewDishPopup[], limit = NEW_DISH_PHOTO_LIMIT) {
-  const extra = dishes.length > limit ? dishes.length - (limit - 1) : 0
+/** Total portions across the dishes in the notice. */
+export function totalPortions(dishes: readonly NewDishPopup[]) {
+  return dishes.reduce((sum, dish) => sum + dish.quantity, 0)
+}
+
+/** Every dish gets a card. The cards drop in and leave one after another, and the
+ * steps shrink as the list grows so the whole column still fits in NEW_DISH_POPUP_MS.
+ * Past COMPACT_FROM dishes the cards get smaller so the column stays on screen. */
+export const COMPACT_FROM = 6
+
+export function cardTiming(index: number, count: number) {
   return {
-    photos: dishes.slice(0, extra ? limit - 1 : limit),
-    extra,
-    total: dishes.reduce((sum, dish) => sum + dish.quantity, 0),
+    dropDelay: Math.round(index * Math.min(90, 500 / count)),
+    leaveDelay: Math.round(1500 + index * Math.min(60, 260 / count)),
   }
 }

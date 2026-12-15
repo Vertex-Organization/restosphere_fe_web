@@ -15,7 +15,7 @@ const popupsJs = transpile('src/api/kitchen/newDishPopups.ts').replace(
   /from ['"]\.\/stations['"]/,
   `from '${stationsUrl}'`,
 )
-const { collectNewDishPopups, mergeDishPopups, summarizeDishPopups, NEW_DISH_POPUP_MS } =
+const { collectNewDishPopups, mergeDishPopups, totalPortions, cardTiming, NEW_DISH_POPUP_MS } =
   await import(asUrl(popupsJs))
 
 const menuItems = [
@@ -83,14 +83,20 @@ test('a new batch joins the notice, newest dish first', () => {
   )
 })
 
-test('the notice stacks up to four photos and counts every portion', () => {
-  const few = summarizeDishPopups([dish('a', 1), dish('b', 2)])
-  assert.deepEqual([few.photos.length, few.extra, few.total], [2, 0, 3])
-  const four = summarizeDishPopups(['a', 'b', 'c', 'd'].map((id) => dish(id, 1)))
-  assert.deepEqual([four.photos.length, four.extra, four.total], [4, 0, 4])
-  const six = summarizeDishPopups(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => dish(id, 2)))
-  assert.deepEqual(
-    [six.photos.map((d) => d.menuItemId), six.extra, six.total],
-    [['a', 'b', 'c'], 3, 12],
-  )
+test('every dish is counted, none is folded into a +N', () => {
+  const dishes = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => dish(id, 2))
+  assert.equal(totalPortions(dishes), 12)
+})
+
+test('cards drop in and leave in order and all finish within two seconds', () => {
+  for (const count of [1, 3, 8, 20]) {
+    const timings = Array.from({ length: count }, (_, index) => cardTiming(index, count))
+    for (let index = 1; index < count; index++) {
+      assert.ok(timings[index].dropDelay >= timings[index - 1].dropDelay)
+      assert.ok(timings[index].leaveDelay >= timings[index - 1].leaveDelay)
+    }
+    const last = timings[count - 1]
+    assert.ok(last.dropDelay + 560 <= last.leaveDelay, `count ${count} lands before leaving`)
+    assert.ok(last.leaveDelay + 240 <= NEW_DISH_POPUP_MS, `count ${count} leaves in time`)
+  }
 })
