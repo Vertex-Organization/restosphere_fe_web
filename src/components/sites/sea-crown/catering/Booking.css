@@ -1057,6 +1057,27 @@
   margin-bottom: -12px;
 }
 
+.bk-draft-banner {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-gold) 10%, #fff);
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.bk-draft-banner p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
 .bk-offline-banner {
   align-self: stretch;
   padding: 12px 16px;
@@ -1450,13 +1471,126 @@ html:has(.bk-dup-dialog[open]) {
 }
 
 .bk-dup-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: #fef3c7;
-  color: #b45309;
+  background: #c2410c;
+  color: #fff;
+}
+
+/* A soft ring that keeps pulsing and one short shake of the sign, so the warning is noticed. */
+.bk-dup-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #ea580c;
+  animation: bk-dup-ring 1.8s ease-out infinite;
+}
+
+.bk-dup-icon svg {
+  position: relative;
+  animation: bk-dup-shake 0.6s ease-in-out 0.25s 2;
+}
+
+@keyframes bk-dup-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes bk-dup-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20%,
+  60% {
+    transform: rotate(-12deg);
+  }
+  40%,
+  80% {
+    transform: rotate(12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-dup-icon::before,
+  .bk-dup-icon svg {
+    animation: none;
+  }
+}
+
+.bk-dup-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-plum);
+}
+
+.bk-dup-slot-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-cream);
+}
+
+.bk-dup-slot-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+}
+
+.bk-dup-slot-row > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.bk-dup-slot-row span {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.bk-dup-slot-row strong {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-dup-slot-row em {
+  font-size: 13px;
+  font-style: normal;
+  color: var(--color-muted);
+}
+
+.bk-dup-panel .bk-dup-slot-code {
+  font-size: 13px;
+}
+
+.bk-dup-panel .bk-dup-rule {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-dark);
 }
 
 .bk-dup-panel h2 {
@@ -1467,37 +1601,121 @@ html:has(.bk-dup-dialog[open]) {
 
 .bk-dup-panel p {
   margin: 0;
+  /* Even line lengths, so a wrapped sentence never leaves one word alone on the last line. */
+  text-wrap: balance;
   font-size: 14px;
   line-height: 1.5;
   color: var(--color-muted);
 }
 
-.bk-dup-code {
+/* The code step slides in from the right. */
+.bk-otp-panel {
+  animation: bk-step-in 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes bk-step-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-otp-panel {
+    animation: none;
+  }
+}
+
+.bk-otp-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--color-plum);
+  color: var(--color-cream);
+}
+
+.bk-otp-row {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   width: 100%;
-  padding: 12px 16px;
-  border: 1px dashed color-mix(in srgb, var(--color-plum) 35%, transparent);
+}
+
+.bk-otp-input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-plum) 30%, transparent);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--color-plum) 5%, transparent);
-}
-
-.bk-dup-code span {
-  font-size: 12px;
-  color: var(--color-muted);
-}
-
-.bk-dup-code strong {
   font-size: 22px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--color-plum);
+  letter-spacing: 0.4em;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.bk-dup-panel .bk-dup-hint {
+.bk-otp-input:focus {
+  outline: 2px solid var(--color-plum);
+  outline-offset: 1px;
+}
+
+.bk-otp-input[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+
+.bk-otp-input:disabled {
+  background: color-mix(in srgb, var(--color-plum) 5%, #fff);
+}
+
+.bk-otp-row .bk-otp-send {
+  flex: none;
+  margin-top: 0;
+  padding-inline: 18px;
+  white-space: nowrap;
+}
+
+.bk-otp-row .bk-otp-send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bk-dup-panel .bk-otp-note {
   font-size: 13px;
+}
+
+.bk-dup-panel .bk-otp-error {
+  font-size: 13px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+.bk-editing-banner {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--color-plum);
+  color: var(--color-cream);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.bk-editing-banner p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.bk-editing-banner strong {
+  display: block;
+}
+
+.bk-editing-banner .bk-link {
+  color: var(--color-cream);
 }
 
 .bk-dup-actions {
@@ -1513,20 +1731,6 @@ html:has(.bk-dup-dialog[open]) {
   margin-top: 0;
   text-align: center;
   text-decoration: none;
-}
-
-.bk-dup-secondary {
-  padding: 12px 28px;
-  border: 1px solid color-mix(in srgb, var(--color-plum) 30%, transparent);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--color-plum);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.bk-dup-secondary:disabled {
-  opacity: 0.6;
 }
 
 .bk-dup-actions .bk-link {
