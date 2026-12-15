@@ -17,6 +17,7 @@ import {
   type ZonePlan,
   type ZoneTables,
 } from '../zoneScenes'
+import { chair } from './chair'
 import { fabricTextures, leafTexture, stoneTileTextures, walnutTextures } from './textures'
 
 /**
@@ -630,58 +631,6 @@ class LeafField {
 
 // ---------------------------------------------------------------------------------------------
 // Furniture
-
-/** Upholstered dining chair: walnut frame, tapered legs, cream seat and curved back. */
-function chair(kit: Kit) {
-  const g = new THREE.Group()
-  g.add(mesh(new RoundedBoxGeometry(0.47, 0.09, 0.46, 3, 0.03), kit.fabric, 0, 0.47, 0))
-  g.add(mesh(new RoundedBoxGeometry(0.49, 0.04, 0.48, 2, 0.015), kit.walnut, 0, 0.415, 0))
-  const backShape = new THREE.CylinderGeometry(0.55, 0.55, 0.42, 24, 1, true, -0.45, 0.9)
-  const back = mesh(backShape, kit.fabric, 0, 0.78, -0.33)
-  back.rotation.y = Math.PI
-  back.position.z = 0.33 + 0.55 - 0.32
-  back.scale.set(1, 1, 0.55)
-  g.add(back)
-  const backFrame = mesh(
-    new THREE.TorusGeometry(0.55, 0.012, 6, 24, 0.9),
-    kit.walnut,
-    0,
-    0.99,
-    0.33 + 0.55 - 0.32,
-    false,
-  )
-  backFrame.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 0.45 + Math.PI)
-  backFrame.scale.set(1, 0.55, 1)
-  g.add(backFrame)
-  const leg = new THREE.CylinderGeometry(0.018, 0.013, 0.42, 10)
-  for (const [x, z, tilt] of [
-    [-0.2, -0.19, -0.06],
-    [0.2, -0.19, -0.06],
-    [-0.2, 0.19, 0.08],
-    [0.2, 0.19, 0.08],
-  ]) {
-    const l = mesh(leg, kit.walnut, x, 0.2, z)
-    l.rotation.x = tilt
-    g.add(l)
-    g.add(
-      mesh(
-        new THREE.CylinderGeometry(0.016, 0.016, 0.02, 8),
-        kit.brass,
-        x,
-        0.01,
-        z + tilt * 0.2,
-        false,
-      ),
-    )
-  }
-  // Back posts.
-  for (const x of [-0.19, 0.19]) {
-    const post = mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.5, 8), kit.walnut, x, 0.72, 0.24)
-    post.rotation.x = 0.12
-    g.add(post)
-  }
-  return g
-}
 
 /** One place setting: charger, plate, red napkin, cutlery, wine glass. */
 function setting(kit: Kit, lite: boolean) {
