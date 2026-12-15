@@ -123,7 +123,7 @@ export async function buildZoneView(
   let isNight = night
   const nightHdr = new HDRLoader().loadAsync(NIGHT_HDRI).catch(() => null)
 
-  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 200)
+  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 200)
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   controls.dampingFactor = 0.08
@@ -1011,8 +1011,14 @@ function planter(
   const cx = (x1 + x2) / 2
   const cz = (z1 + z2) / 2
   scene.add(box(w, 0.48, d, kit.planter, cx, 0.24, cz))
-  scene.add(box(w + 0.06, 0.04, d + 0.06, kit.planterCap, cx, 0.5, cz))
-  scene.add(box(w - 0.12, 0.02, d - 0.12, kit.soil, cx, 0.51, cz, false))
+  // Stone rim as four strips around a recessed bed of soil. (A solid cap with the soil laid
+  // flush on top flickered: two faces at the same height fight in the depth buffer.)
+  const R = 0.1
+  scene.add(box(w + 0.06, 0.04, R, kit.planterCap, cx, 0.5, cz - (d + 0.06 - R) / 2))
+  scene.add(box(w + 0.06, 0.04, R, kit.planterCap, cx, 0.5, cz + (d + 0.06 - R) / 2))
+  scene.add(box(R, 0.04, d + 0.06 - 2 * R, kit.planterCap, cx - (w + 0.06 - R) / 2, 0.5, cz))
+  scene.add(box(R, 0.04, d + 0.06 - 2 * R, kit.planterCap, cx + (w + 0.06 - R) / 2, 0.5, cz))
+  scene.add(box(w - 0.1, 0.03, d - 0.1, kit.soil, cx, 0.475, cz, false))
   const count = Math.max(2, Math.round(along / 0.6))
   for (let i = 0; i < count; i++) {
     const k = (i + 0.5) / count
