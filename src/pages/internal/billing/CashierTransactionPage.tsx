@@ -5,6 +5,7 @@ import {
   hasPermission,
   billTableTitle,
   billView,
+  shiftsEnabled,
   staffName,
   voidRequestBlock,
 } from '../../../api/billing/selectors'
@@ -168,8 +169,12 @@ export default function CashierTransactionPage({ id }: { id: string }) {
           <dd>{when(payment.completedAt)}</dd>
           <dt>Thu ngân</dt>
           <dd>{staffName(data, payment.createdBy)}</dd>
-          <dt>Ca</dt>
-          <dd>{shift ? `Từ ${when(shift.openedAt)}` : '—'}</dd>
+          {shiftsEnabled(data) && (
+            <>
+              <dt>Ca</dt>
+              <dd>{shift ? `Từ ${when(shift.openedAt)}` : '—'}</dd>
+            </>
+          )}
           {payment.method === 'CASH' && (
             <>
               <dt>Khách đưa</dt>

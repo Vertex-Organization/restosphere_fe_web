@@ -175,6 +175,7 @@ interface ConfigDto {
   serviceChargeRate?: number | null
   taxRate?: number | null
   methods?: Record<string, boolean> | null
+  shiftsEnabled?: boolean | null
 }
 interface MeDto {
   id: string
@@ -332,6 +333,8 @@ function toConfig(dto: ConfigDto, base: BillingConfig): BillingConfig {
     serviceChargeRate: dto.serviceChargeRate ?? null,
     taxRate: dto.taxRate ?? null,
     methods: { ...base.methods, ...(dto.methods ?? {}) },
+    // An older server without the flag still runs shifts.
+    shiftsEnabled: dto.shiftsEnabled ?? true,
   }
 }
 

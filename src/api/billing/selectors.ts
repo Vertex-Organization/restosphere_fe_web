@@ -32,6 +32,11 @@ export function staffName(data: CashierData, id?: string) {
   return data.staff.find((s) => s.id === id)?.name ?? 'Không rõ nhân viên'
 }
 
+/** Cashier shifts can be turned off on the server; the cashier then works without opening one. */
+export function shiftsEnabled(data: CashierData) {
+  return data.config.shiftsEnabled !== false
+}
+
 export function openShiftOf(data: CashierData, staffId: string): CashierShift | undefined {
   return data.shifts.find((s) => s.cashierId === staffId && s.status === 'OPEN')
 }
@@ -297,7 +302,7 @@ export function paymentBlock(data: CashierData, view: BillView, actor: CashierSt
       code: 'TRANSFER_PENDING',
       text: `Đang chờ xác nhận chuyển khoản ${formatVnd(view.pending.amount)}.`,
     }
-  if (!openShiftOf(data, actor.id))
+  if (shiftsEnabled(data) && !openShiftOf(data, actor.id))
     return { code: 'NO_SHIFT', text: 'Mở ca thu ngân trước khi thu tiền.' }
   // No dish and no deposit: no money is involved, so the waiter releases the table instead.
   if (view.dishCount === 0 && !bill.deposit)
@@ -333,7 +338,7 @@ export function voidRequestBlock(
   if (payment.method !== 'CASH') return 'Chỉ hủy được giao dịch tiền mặt.'
   if (payment.status !== 'SUCCEEDED' || payment.reservationId)
     return 'Chỉ hủy được giao dịch thu hóa đơn đã thành công.'
-  if (data.shifts.find((s) => s.id === payment.shiftId)?.status !== 'OPEN')
+  if (shiftsEnabled(data) && data.shifts.find((s) => s.id === payment.shiftId)?.status !== 'OPEN')
     return 'Ca của giao dịch đã đóng, không hủy được.'
   if (data.requests.some((r) => r.paymentId === payment.id && r.status === 'PENDING'))
     return 'Đã có yêu cầu hủy đang chờ quản lý duyệt.'

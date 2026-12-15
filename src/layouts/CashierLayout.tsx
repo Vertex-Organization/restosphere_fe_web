@@ -4,6 +4,7 @@ import {
   isShiftOverdue,
   openShiftOf,
   pendingRequestCount,
+  shiftsEnabled,
   unreadCount,
 } from '../api/billing/selectors'
 import { Icon, type IconName } from '../components/billing/Icon'
@@ -109,7 +110,9 @@ export function CashierLayout({ route, title, fill, children }: Props) {
   const unread = data ? unreadCount(data, user.id, now) : 0
   const requests = data ? pendingRequestCount(data) : 0
   const deposits = data ? data.pendingDeposits.length : 0
-  const shift = data ? openShiftOf(data, user.id) : undefined
+  // Shifts can be turned off on the server: then no menu entry, link or chip about them.
+  const shiftsOn = data ? shiftsEnabled(data) : false
+  const shift = data && shiftsOn ? openShiftOf(data, user.id) : undefined
   const overdue = data && shift ? isShiftOverdue(data, shift, new Date(now)) : false
 
   const routeKey =
@@ -163,15 +166,17 @@ export function CashierLayout({ route, title, fill, children }: Props) {
       profile={cashierPaths.profile}
       signOut={signOut}
       notifications={{ to: `${cashierPaths.notifications}?view=unread`, unread }}
-      nav={NAV.map((item) => ({
+      nav={NAV.filter((item) => shiftsOn || !item.routes.includes('shift')).map((item) => ({
         ...item,
         current: item.routes.includes(route.name),
         count: item.count ? { unread, requests, deposits }[item.count] : 0,
       }))}
-      accountLinks={[{ to: cashierPaths.shift, label: 'Ca thu ngân', icon: 'clock' }]}
+      accountLinks={
+        shiftsOn ? [{ to: cashierPaths.shift, label: 'Ca thu ngân', icon: 'clock' }] : undefined
+      }
       status={
         <>
-          {data && (
+          {data && shiftsOn && (
             <div className="k-hcounts c-hstatus">
               {shift ? (
                 <Link

@@ -1,4 +1,4 @@
-import { isShiftOverdue, openShiftOf } from '../../api/billing/selectors'
+import { isShiftOverdue, openShiftOf, shiftsEnabled } from '../../api/billing/selectors'
 import { cashierPaths } from '../../routes/cashierRouter'
 import { useCashierSnapshot } from '../../hooks/billing/cashierDataContext'
 import { useNow } from '../../hooks/kitchen/useNow'
@@ -9,7 +9,7 @@ import { Alert } from './ui'
 export function ShiftOverdueBanner({ onReconcile }: { onReconcile?: () => void }) {
   const { data, user } = useCashierSnapshot()
   const now = useNow()
-  const shift = openShiftOf(data, user.id)
+  const shift = shiftsEnabled(data) ? openShiftOf(data, user.id) : undefined
   if (!shift || !isShiftOverdue(data, shift, new Date(now))) return null
   return (
     <Alert

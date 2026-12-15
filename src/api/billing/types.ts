@@ -304,6 +304,8 @@ export interface BillingConfig {
   taxRate: number | null
   /** Which payment methods the restaurant can actually record. */
   methods: Record<PaymentMethod, boolean>
+  /** False while cashier shifts are turned off on the server: no shift screens, no "open a shift" step. */
+  shiftsEnabled: boolean
 }
 
 export interface MenuEntry {

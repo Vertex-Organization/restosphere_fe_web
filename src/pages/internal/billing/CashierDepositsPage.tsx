@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { cashSuggestions, formatAmount, formatVnd } from '../../../api/billing/money'
-import { hasPermission, openShiftOf } from '../../../api/billing/selectors'
+import { hasPermission, openShiftOf, shiftsEnabled } from '../../../api/billing/selectors'
 import type { PendingDeposit } from '../../../api/billing/types'
 import { MoneyConfirmDialog } from '../../../components/billing/MoneyConfirmDialog'
 import { Alert, MoneyInput } from '../../../components/billing/ui'
@@ -22,7 +22,8 @@ export default function CashierDepositsPage() {
   const { data, user } = useCashierSnapshot()
   const [openId, setOpenId] = useState('')
   const canPay = hasPermission(user, 'payments.create')
-  const hasShift = !!openShiftOf(data, user.id)
+  // With shifts turned off the cashier takes deposits without opening one.
+  const hasShift = !shiftsEnabled(data) || !!openShiftOf(data, user.id)
 
   return (
     <div className="c-deposits">
@@ -84,7 +85,7 @@ export default function CashierDepositsPage() {
 }
 
 function DepositForm({ deposit }: { deposit: PendingDeposit }) {
-  const { run, isPending } = useCashierSnapshot()
+  const { data, run, isPending } = useCashierSnapshot()
   const [tendered, setTendered] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [paidId, setPaidId] = useState('')
@@ -153,7 +154,11 @@ function DepositForm({ deposit }: { deposit: PendingDeposit }) {
           ask()
         }}
       >
-        <p className="k-hint">Thu tiền mặt tại quầy, vào két của ca này.</p>
+        <p className="k-hint">
+          {shiftsEnabled(data)
+            ? 'Thu tiền mặt tại quầy, vào két của ca này.'
+            : 'Thu tiền mặt tại quầy.'}
+        </p>
         <div className="c-tender-row">
           <MoneyInput
             label="Khách đưa"

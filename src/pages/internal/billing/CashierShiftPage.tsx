@@ -4,6 +4,7 @@ import {
   hasPermission,
   openableScheduledShifts,
   openShiftOf,
+  shiftsEnabled,
   shiftSummary,
   type ShiftSummary,
 } from '../../../api/billing/selectors'
@@ -15,8 +16,10 @@ import { Icon, type IconName } from '../../../components/billing/Icon'
 import { Alert, Badge, Dialog, MoneyInput } from '../../../components/billing/ui'
 import { SelectMenu } from '../../../components/kitchen/SelectMenu'
 import { formatDate, formatShiftRange, formatTime } from '../../../components/kitchen/format'
+import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
 import { useNow } from '../../../hooks/kitchen/useNow'
+import { cashierPaths } from '../../../routes/cashierRouter'
 
 const QUICK_FLOATS = [1_000_000, 2_000_000, 3_000_000]
 
@@ -56,6 +59,17 @@ function Variance({ diff }: { diff: number }) {
 
 export default function CashierShiftPage() {
   const { data, user } = useCashierSnapshot()
+  // Shifts turned off on the server: an old link lands here, so say so instead of the form.
+  if (!shiftsEnabled(data))
+    return (
+      <div className="k-state">
+        <p className="k-state-title">Chức năng ca thu ngân đang tạm tắt</p>
+        <p>Thu ngân thu tiền và đóng hóa đơn bình thường, không cần mở ca.</p>
+        <Link to={cashierPaths.pos} className="k-btn k-btn--primary">
+          Về quầy thu ngân
+        </Link>
+      </div>
+    )
   if (!hasPermission(user, 'shifts.view'))
     return (
       <div className="c-empty">

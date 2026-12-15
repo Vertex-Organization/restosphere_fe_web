@@ -9,6 +9,7 @@ import {
   billTableTitle,
   needsMemberPhone,
   paymentBlock,
+  shiftsEnabled,
   surplusChoiceError,
   type BillView,
 } from '../../../api/billing/selectors'
@@ -490,7 +491,11 @@ function ZeroDuePanel({
             />
             Khách tự nguyện để lại, không hoàn
           </label>
-          <p className="k-hint">Hoàn tiền mặt sẽ trừ vào két của ca này. Không hoàn qua payOS.</p>
+          <p className="k-hint">
+            {shiftsEnabled(data)
+              ? 'Hoàn tiền mặt sẽ trừ vào két của ca này. Không hoàn qua payOS.'
+              : 'Hoàn tiền mặt cho khách tại quầy. Không hoàn qua payOS.'}
+          </p>
         </fieldset>
       )}
       {error && (
