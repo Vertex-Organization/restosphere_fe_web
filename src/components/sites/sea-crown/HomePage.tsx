@@ -8,6 +8,7 @@ import { MemberSignup } from './MemberSignup'
 import { asset, cateringHref, type Language } from './siteData'
 import content from './homeContent.json'
 import { loadPublicBanners } from '../../../api/storefront/banners'
+import { usePublicRestaurant } from '../../../api/storefront/restaurant'
 import { pickSlides, slidesFromBanners, type FeaturedSlide } from './featuredSlides'
 import './HomePage.css'
 import './PalazzoTable.css'
@@ -441,9 +442,10 @@ function Chevron({ right = false }: { right?: boolean }) {
 
 function Locations({ language }: { language: Language }) {
   const en = language === 'en'
+  const weekly = usePublicRestaurant()?.weeklyHours
   const now = new Date()
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Amsterdam',
+    timeZone: 'Asia/Ho_Chi_Minh',
     weekday: 'short',
     hour: 'numeric',
     minute: 'numeric',
@@ -452,7 +454,23 @@ function Locations({ language }: { language: Language }) {
   const part = (type: string) => parts.find((p) => p.type === type)?.value || ''
   const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(part('weekday'))
   const minutes = Number(part('hour')) * 60 + Number(part('minute'))
-  const open = minutes >= 540 && minutes < (day > 4 ? 1050 : 1020)
+  const toMinutes = (time: string) => {
+    const [h, m] = time.split(':').map(Number)
+    return h * 60 + (m || 0)
+  }
+  // Hours set by the admin (Cài đặt › Giờ mở cửa); the template's hours only while they load.
+  const hoursOf = (i: number) => {
+    const entry = weekly?.find((d) => d.dayOfWeek === i + 1)
+    if (!weekly?.length) return { open: true, from: 540, to: i > 4 ? 1050 : 1020 }
+    if (!entry?.open) return null
+    const from = toMinutes(entry.openTime)
+    const to = toMinutes(entry.closeTime)
+    return { open: true, from, to: to <= from ? to + 1440 : to }
+  }
+  const fmt = (m: number) =>
+    `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  const today = hoursOf(day)
+  const open = !!today && minutes >= today.from && minutes < today.to
   const days = en
     ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
     : ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật']
@@ -521,7 +539,12 @@ function Locations({ language }: { language: Language }) {
                   {days.map((name, i) => (
                     <div key={name} className={`sb-day${i === day ? ' is-today' : ''}`}>
                       <span>{name}</span>
-                      <span>09:00–{i > 4 ? '17:30' : '17:00'}</span>
+                      <span>
+                        {(() => {
+                          const hours = hoursOf(i)
+                          return hours ? `${fmt(hours.from)}–${fmt(hours.to)}` : en ? 'Closed' : 'Nghỉ'
+                        })()}
+                      </span>
                     </div>
                   ))}
                 </div>

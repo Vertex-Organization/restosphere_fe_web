@@ -12,6 +12,8 @@ export interface PublicRestaurant {
   logoUrl: string
   coverUrl: string
   bubbleImageUrls: string[]
+  /** Admin › Cài đặt › Giờ mở cửa; ISO dayOfWeek (Monday 1), times as HH:mm. */
+  weeklyHours?: { dayOfWeek: number; open: boolean; openTime: string; closeTime: string }[]
 }
 
 export type SocialKind = 'facebook' | 'instagram' | 'tiktok'
