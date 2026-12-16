@@ -115,8 +115,8 @@ export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
     angles: [
       {
         label: { vi: 'Toàn cảnh', en: 'Overview' },
-        eye: [1.2, 1.9, 9.2],
-        target: [9.5, 0.8, 2.5],
+        eye: [6.67, 7.83, 16.24],
+        target: [6.96, 0.43, 4.64],
       },
       {
         label: { vi: 'Từ cửa sảnh', en: 'From the hall door' },
@@ -146,8 +146,8 @@ export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
     angles: [
       {
         label: { vi: 'Toàn cảnh', en: 'Overview' },
-        eye: [1.0, 1.9, 10.0],
-        target: [9.0, 0.6, 2.6],
+        eye: [5.22, 7.54, 16.82],
+        target: [5.65, 0.43, 5.22],
       },
       {
         label: { vi: 'Từ lối bậc đá', en: 'From the stepping stones' },
@@ -177,8 +177,8 @@ export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
     angles: [
       {
         label: { vi: 'Toàn cảnh', en: 'Overview' },
-        eye: [22.4, 2.1, 7.6],
-        target: [8.5, 0.9, 4.2],
+        eye: [-0.4, 5.4, 12.6],
+        target: [10.5, 0.5, 4.6],
       },
       {
         label: { vi: 'Từ cửa chính', en: 'From the main door' },
