@@ -128,6 +128,7 @@ export async function buildZoneView(
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   controls.dampingFactor = 0.08
+  controls.enableZoom = true
   controls.maxPolarAngle = Math.PI * 0.495
   controls.minDistance = 1
   controls.maxDistance = plan.outdoor ? 22 : 34
@@ -229,6 +230,33 @@ export async function buildZoneView(
     v.z = THREE.MathUtils.clamp(v.z, corridor ? -4.55 : bounds.z1, bounds.z2)
     v.y = THREE.MathUtils.clamp(v.y, 0.35, ceiling)
   }
+  // Walls shorten the camera's reach along its line of sight instead of pushing it sideways, so
+  // orbiting at eye level glides instead of jittering against a wall. The orbit itself keeps the
+  // guest's chosen distance (`reach`); only the drawn position is pulled in.
+  const keepInside = (pos: THREE.Vector3, aim: THREE.Vector3, ceiling: number) => {
+    if (kind === 'hall' && pos.z < bounds.z1 && pos.x > 1.2 && pos.x < 5) {
+      clamp(pos, ceiling)
+      return
+    }
+    let t = 1
+    const fit = (p: number, a: number, lo: number, hi: number) => {
+      const d = p - a
+      if (p < lo && d < 0) t = Math.min(t, (lo - a) / d)
+      else if (p > hi && d > 0) t = Math.min(t, (hi - a) / d)
+    }
+    fit(pos.x, aim.x, bounds.x1, bounds.x2)
+    fit(pos.z, aim.z, bounds.z1, bounds.z2)
+    fit(pos.y, aim.y, 0.35, ceiling)
+    if (t < 1) pos.lerpVectors(aim, pos, Math.max(0, t))
+  }
+  let reach = 0
+  const offset = new THREE.Vector3()
+  // The wheel zooms from where the guest actually sees the camera: if a wall has pulled it in,
+  // zooming in answers at once and zooming out stops at the wall instead of passing through.
+  const zoomFromView = () => {
+    if (reach > 0) reach = Math.min(reach, camera.position.distanceTo(controls.target))
+  }
+  renderer.domElement.addEventListener('wheel', zoomFromView, { capture: true, passive: true })
 
   let flight: {
     from: THREE.Vector3
@@ -283,11 +311,19 @@ export async function buildZoneView(
       camera.position.lerpVectors(flight.from, flight.to, e)
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e)
       if (k === 1) flight = null
+    } else if (reach > 0) {
+      // Give the orbit back the distance a wall took away last frame.
+      offset.subVectors(camera.position, controls.target)
+      const len = offset.length()
+      if (len > 1e-6 && Math.abs(len - reach) > 1e-6) {
+        camera.position.copy(controls.target).addScaledVector(offset, reach / len)
+      }
     }
     const moved = controls.update()
+    reach = camera.position.distanceTo(controls.target)
     if (!flight && camera.position.y < roof) {
-      clamp(camera.position, roof - 0.15)
       clamp(controls.target, roof - 0.15)
+      keepInside(camera.position, controls.target, roof - 0.15)
     }
     // Draw only while something changes, so an idle view costs no battery.
     if (!moved && !flight && !dirty) return
@@ -316,6 +352,7 @@ export async function buildZoneView(
     dispose: () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
+      renderer.domElement.removeEventListener('wheel', zoomFromView, { capture: true })
       controls.dispose()
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Line) object.geometry.dispose()
