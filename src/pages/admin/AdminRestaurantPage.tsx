@@ -1,14 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { useAdminData } from '../../hooks/admin/AdminDataProvider'
 import { ApiError } from '../../api/client'
-import {
-  MAX_BUBBLES,
-  WEEKDAYS,
-  closesOvernight,
-  defaultWeek,
-  weeklyHoursError,
-  type WeekDayHours,
-} from '../../api/admin/restaurantRules'
+import { MAX_BUBBLES, weeklyHoursError } from '../../api/admin/restaurantRules'
+import { WeeklyHours } from './WeeklyHours'
 import { Button, DemoNotice, Field, Icon, PageHeader, SectionCard } from '../../components/admin/ui'
 
 // Mirrors the server limits so most mistakes are caught before the PUT.
@@ -139,96 +133,6 @@ function UploadField({ kind, label, url }: { kind: 'logo' | 'cover'; label: stri
 }
 
 /** Images that float in the guest site footer; none configured means the logo is used. */
-/** The 7-day opening-hours table; an empty week means no hours are configured yet. */
-function WeeklyHours({
-  days,
-  onChange,
-}: {
-  days: WeekDayHours[]
-  onChange: (days: WeekDayHours[]) => void
-}) {
-  if (!days.length)
-    return (
-      <div className="a-hours-empty">
-        <p>Chưa cài giờ mở cửa: khách và lễ tân đặt bàn được vào bất kỳ giờ nào.</p>
-        <Button icon="clock" type="button" onClick={() => onChange(defaultWeek())}>
-          Cài giờ mở cửa
-        </Button>
-      </div>
-    )
-  const edit = (index: number, patch: Partial<WeekDayHours>) =>
-    onChange(days.map((day, i) => (i === index ? { ...day, ...patch } : day)))
-  const copyFirst = () => {
-    const first = days[0]
-    onChange(
-      days.map((day) => ({
-        ...day,
-        open: first.open,
-        openTime: first.openTime,
-        closeTime: first.closeTime,
-      })),
-    )
-  }
-  return (
-    <div className="a-hours">
-      {days.map((day, index) => {
-        const name = WEEKDAYS[day.dayOfWeek - 1]
-        return (
-          <div className="a-hours-row" key={day.dayOfWeek}>
-            <strong>{name}</strong>
-            <label className="a-switch" title={day.open ? 'Mở cửa' : 'Nghỉ'}>
-              <input
-                type="checkbox"
-                aria-label={`${name} mở cửa`}
-                checked={day.open}
-                onChange={(event) =>
-                  edit(index, {
-                    open: event.target.checked,
-                    openTime: day.openTime || '10:00',
-                    closeTime: day.closeTime || '22:00',
-                  })
-                }
-              />
-              <span aria-hidden="true" />
-            </label>
-            {day.open ? (
-              <div className="a-hours-times">
-                <input
-                  className="a-input"
-                  type="time"
-                  aria-label={`${name} giờ mở`}
-                  value={day.openTime}
-                  onChange={(event) => edit(index, { openTime: event.target.value })}
-                />
-                <span aria-hidden="true">–</span>
-                <input
-                  className="a-input"
-                  type="time"
-                  aria-label={`${name} giờ đóng`}
-                  value={day.closeTime === '24:00' ? '00:00' : day.closeTime}
-                  onChange={(event) => edit(index, { closeTime: event.target.value })}
-                />
-                {closesOvernight(day) && <small>đóng sau nửa đêm</small>}
-              </div>
-            ) : (
-              <span className="a-hours-off">Nghỉ cả ngày</span>
-            )}
-          </div>
-        )
-      })}
-      <div className="a-hours-actions">
-        <Button type="button" icon="copy" onClick={copyFirst}>
-          Dùng giờ Thứ Hai cho cả tuần
-        </Button>
-        <small>
-          Giờ đến muộn nhất là giờ đóng trừ 2 tiếng. Giờ đóng sớm hơn giờ mở nghĩa là đóng sau nửa
-          đêm.
-        </small>
-      </div>
-    </div>
-  )
-}
-
 function BubbleImages({ urls }: { urls: string[] }) {
   const { execute, busy, error, status, run, upload } = useImageAction()
   const full = urls.length >= MAX_BUBBLES

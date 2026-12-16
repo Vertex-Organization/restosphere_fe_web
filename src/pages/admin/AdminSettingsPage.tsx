@@ -15,6 +15,7 @@ import {
 import { SelectMenu } from '../../components/shared/SelectMenu'
 import { Button, DataTable, PageHeader, SectionCard } from '../../components/admin/ui'
 import { DiscountLimitsCard } from './DiscountLimitsCard'
+import { OpeningHoursCard } from './WeeklyHours'
 import {
   BANK_FIELDS,
   bankError,
@@ -270,10 +271,11 @@ function ClosedDaysCard({
   )
 }
 
-type SettingsTab = 'booking' | 'billing' | 'closed' | 'general'
+type SettingsTab = 'booking' | 'hours' | 'billing' | 'closed' | 'general'
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'booking', label: 'Đặt bàn' },
+  { id: 'hours', label: 'Giờ mở cửa' },
   { id: 'billing', label: 'Cọc & hóa đơn' },
   { id: 'closed', label: 'Ngày nghỉ' },
   { id: 'general', label: 'Chung' },
@@ -339,12 +341,12 @@ export default function AdminSettingsPage() {
       )
     }
   }
-  const showSave = tab !== 'closed'
+  const showSave = tab !== 'closed' && tab !== 'hours'
   return (
     <>
       <PageHeader
         title="Cài đặt"
-        description="Quy tắc đặt bàn, cọc, phí hóa đơn và ngày nghỉ của nhà hàng."
+        description="Giờ mở cửa, quy tắc đặt bàn, cọc, phí hóa đơn và ngày nghỉ của nhà hàng."
         actions={
           showSave && (
             <>
@@ -590,6 +592,9 @@ export default function AdminSettingsPage() {
               ))}
             </SectionCard>
           </>
+        )}
+        {tab === 'hours' && (
+          <OpeningHoursCard key={JSON.stringify(data?.restaurant?.weeklyHours ?? [])} />
         )}
         {tab === 'closed' && data?.closedDays && (
           <ClosedDaysCard
