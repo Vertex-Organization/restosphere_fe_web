@@ -249,14 +249,13 @@ export async function buildZoneView(
     fit(pos.y, aim.y, 0.35, ceiling)
     if (t < 1) pos.lerpVectors(aim, pos, Math.max(0, t))
   }
+  // `drawn` is how far from the target the camera was last drawn. OrbitControls also updates
+  // inside its own wheel, pinch and drag handlers, from that drawn position: a drag keeps the
+  // distance, so the orbit gets `reach` back; a zoom changes it, and that becomes the new reach.
+  // Zooming therefore starts from what the guest sees and stops at a wall.
   let reach = 0
+  let drawn = 0
   const offset = new THREE.Vector3()
-  // The wheel zooms from where the guest actually sees the camera: if a wall has pulled it in,
-  // zooming in answers at once and zooming out stops at the wall instead of passing through.
-  const zoomFromView = () => {
-    if (reach > 0) reach = Math.min(reach, camera.position.distanceTo(controls.target))
-  }
-  renderer.domElement.addEventListener('wheel', zoomFromView, { capture: true, passive: true })
 
   let flight: {
     from: THREE.Vector3
@@ -315,7 +314,8 @@ export async function buildZoneView(
       // Give the orbit back the distance a wall took away last frame.
       offset.subVectors(camera.position, controls.target)
       const len = offset.length()
-      if (len > 1e-6 && Math.abs(len - reach) > 1e-6) {
+      if (Math.abs(len - drawn) > 1e-4) reach = len
+      else if (len > 1e-6 && Math.abs(len - reach) > 1e-6) {
         camera.position.copy(controls.target).addScaledVector(offset, reach / len)
       }
     }
@@ -325,6 +325,7 @@ export async function buildZoneView(
       clamp(controls.target, roof - 0.15)
       keepInside(camera.position, controls.target, roof - 0.15)
     }
+    drawn = camera.position.distanceTo(controls.target)
     // Draw only while something changes, so an idle view costs no battery.
     if (!moved && !flight && !dirty) return
     dirty = false
@@ -352,7 +353,6 @@ export async function buildZoneView(
     dispose: () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
-      renderer.domElement.removeEventListener('wheel', zoomFromView, { capture: true })
       controls.dispose()
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Line) object.geometry.dispose()
