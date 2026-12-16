@@ -323,9 +323,12 @@ export interface PendingDeposit {
   customerName: string
   phone: string
   startsAt: string
+  /** What is still owed: the whole deposit, or only the top-up when `topUp` is true. */
   amount: number
   dueAt: string
   requestedAt: string
+  /** Top-up for dishes reception added after confirming; older servers leave it out. */
+  topUp?: boolean
 }
 
 export interface CashierData {

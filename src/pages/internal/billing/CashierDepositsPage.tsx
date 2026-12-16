@@ -60,7 +60,10 @@ export default function CashierDepositsPage() {
                 </div>
                 <div className="c-deposit-amount">
                   <b>{formatVnd(deposit.amount)}</b>
-                  <span className="k-hint">hạn thu {formatTime(deposit.dueAt)}</span>
+                  <span className="k-hint">
+                    {deposit.topUp ? 'cọc bổ sung món thêm · ' : ''}hạn thu{' '}
+                    {formatTime(deposit.dueAt)}
+                  </span>
                 </div>
                 <button
                   type="button"
