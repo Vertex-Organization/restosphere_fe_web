@@ -1680,9 +1680,9 @@ function buildHall(
       run.add(
         box(pane - 0.08, H - 0.5, 0.03, kit.glass, x + pane / 2, (H - 0.5) / 2 + 0.25, 0, false),
       )
-      run.add(box(0.08, H, 0.14, kit.frame, x, H / 2, 0))
+      run.add(box(0.08, H - 0.01, 0.14, kit.frame, x, (H - 0.01) / 2, 0))
     }
-    run.add(box(0.08, H, 0.14, kit.frame, x2, H / 2, 0))
+    run.add(box(0.08, H - 0.01, 0.14, kit.frame, x2, (H - 0.01) / 2, 0))
     run.add(box(x2 - x1, 0.25, 0.3, kit.wall, (x1 + x2) / 2, 0.125, 0))
     run.add(box(x2 - x1, 0.25, 0.3, kit.wall, (x1 + x2) / 2, H - 0.125, 0))
     scene.add(run)
@@ -1700,13 +1700,20 @@ function buildHall(
   main.rotation.y = Math.PI
   main.position.set(9.95, 0, front)
   scene.add(main)
-  scene.add(box(0.3, H, 0.3, kit.brass, 8.7, H / 2, front))
-  scene.add(box(0.3, H, 0.3, kit.brass, 11.2, H / 2, front))
+  // Brass columns stand 2 cm proud of the wall tops so their caps never share a plane (flicker).
+  scene.add(box(0.3, H + 0.02, 0.3, kit.brass, 8.7, (H + 0.02) / 2, front))
+  scene.add(box(0.3, H + 0.02, 0.3, kit.brass, 11.2, (H + 0.02) / 2, front))
   const outside = random(7)
   planter(scene, kit, leaves, 0.4, d + 1, 8.3, d + 1, outside, [], [0, -1])
   planter(scene, kit, leaves, 15.4, d + 1, w - 0.4, d + 1, outside, [], [0, -1])
 
   // Reception booth: glass walls, walnut desk with brass band, two screens, red brand panel.
+  // Solid front wall behind the booth, closing the facade between the main doors and the glass run,
+  // and a glass side toward the hall so the booth is enclosed on every side.
+  scene.add(box(3.7, H, 0.3, kit.wall, 13.05, H / 2, front))
+  scene.add(box(3.7, 0.25, 0.32, kit.walnutMatte, 13.05, 0.125, front, false))
+  scene.add(box(0.03, 2.6, 2.1, kit.glass, 14.88, 1.3, d - 1.05, false))
+  scene.add(box(0.06, 2.6, 0.06, kit.frame, 14.88, 1.3, d - 2.08, false))
   scene.add(box(0.03, 2.6, 2.1, kit.glass, 11.2, 1.3, d - 1.05, false))
   scene.add(box(3.7, 2.6, 0.03, kit.glass, 13.05, 1.3, d - 2.1, false))
   scene.add(box(3.7, 0.08, 2.1, kit.walnutMatte, 13.05, 2.64, d - 1.05))
