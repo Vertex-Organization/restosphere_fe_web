@@ -1,0 +1,37 @@
+# SITE_ADDRESS=:80 serves plain HTTP; a domain name turns on automatic HTTPS
+{$SITE_ADDRESS::80} {
+	root * /srv
+	encode zstd gzip
+
+	# Images are sent to the API as base64 inside JSON
+	request_body {
+		max_size 20MB
+	}
+
+	# Same behaviour as the Vite dev proxy
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM} {
+			header_up Host {upstream_hostport}
+			header_up -Origin
+			# Keep the visitor IP that cloudflared forwards
+			trusted_proxies private_ranges
+		}
+	}
+
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# SPA fallback
+	handle {
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Container healthcheck, not published
+:8099 {
+	respond "ok"
+}
