@@ -22,6 +22,7 @@ export const managerPages = [
   'customers',
   'discounts',
   'approvals',
+  'incidents',
   'reports',
   'notifications',
   'profile',

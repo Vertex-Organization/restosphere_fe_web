@@ -18,18 +18,27 @@ interface RowProps {
   onComplete: (item: Item) => void
   onReject: (item: Item) => void
   onReport: (item: Item) => void
+  tableAction?: TableAction
 }
 
-export function DishActionMenu({
+export interface TableAction {
+  label: string
+  disabled?: boolean
+  onSelect: () => void
+}
+
+export function DishActionMenu<T extends { status: string }>({
   item,
   disabled,
   onReject,
   onReport,
+  tableAction,
 }: {
-  item: Item
+  item: T
   disabled: boolean
-  onReject: (item: Item) => void
-  onReport: (item: Item) => void
+  onReject: (item: T) => void
+  onReport?: (item: T) => void
+  tableAction?: TableAction
 }) {
   const [place, setPlace] = useState<CSSProperties | null>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -68,7 +77,7 @@ export function DishActionMenu({
     if (!rect) return
     const right = window.innerWidth - rect.right
     setPlace(
-      rect.bottom + 96 > window.innerHeight
+      rect.bottom + (tableAction ? 140 : onReport ? 96 : 52) > window.innerHeight
         ? { right, bottom: window.innerHeight - rect.top + 4 }
         : { right, top: rect.bottom + 4 },
     )
@@ -89,7 +98,23 @@ export function DishActionMenu({
       </button>
       {place && (
         <div ref={menu} className="k-dish-menu" role="menu" style={place}>
-          {(item.status === 'SUBMITTED' || item.status === 'PREPARING') && (
+          {tableAction && (
+            <button
+              type="button"
+              role="menuitem"
+              className="k-dish-menu-item"
+              disabled={tableAction.disabled}
+              onClick={() => {
+                close()
+                tableAction.onSelect()
+              }}
+            >
+              {tableAction.label}
+            </button>
+          )}
+          {(item.status === 'SUBMITTED' ||
+            item.status === 'PREPARING' ||
+            item.status === 'WAITING') && (
             <button
               type="button"
               role="menuitem"
@@ -103,17 +128,19 @@ export function DishActionMenu({
               Từ chối món
             </button>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            className="k-dish-menu-item"
-            onClick={() => {
-              close()
-              onReport(item)
-            }}
-          >
-            Báo quản lý
-          </button>
+          {onReport && (
+            <button
+              type="button"
+              role="menuitem"
+              className="k-dish-menu-item"
+              onClick={() => {
+                close()
+                onReport(item)
+              }}
+            >
+              Báo quản lý
+            </button>
+          )}
         </div>
       )}
     </>
@@ -129,6 +156,7 @@ export function KitchenDishRow({
   onComplete,
   onReject,
   onReport,
+  tableAction,
 }: RowProps) {
   const { item, order } = dish
   const pending = isPending(item.id)
@@ -136,9 +164,13 @@ export function KitchenDishRow({
   const priorityText = order.priority
     ? `Ưu tiên: ${order.priority.reason} · Yêu cầu bởi ${staffName(data, order.priority.by)}`
     : undefined
+  const cancelPending = item.cancel?.status === 'PENDING'
+  const cancelText = cancelPending
+    ? `${item.cancel?.requestedByName ?? 'Phục vụ'} xin hủy món: ${item.cancel?.reason} · Chờ quản lý/thu ngân duyệt, trong lúc đó vẫn làm tiếp`
+    : undefined
   return (
     <article
-      className={`k-dish-row k-dish-row--${dish.tone}`}
+      className={`k-dish-row k-dish-row--${dish.tone}${cancelPending ? ' k-dish-row--cancel-pending' : ''}`}
       role="listitem"
       aria-label={`${item.quantity} ${item.name}, bàn ${order.tableCode}, ${formatDishWait(dish.tone, dish.minutes).toLowerCase()}`}
     >
@@ -160,6 +192,15 @@ export function KitchenDishRow({
               </span>
             )}
           </div>
+          {cancelText && (
+            <span className="k-cancel-note" title={cancelText} aria-label={cancelText}>
+              <Icon name="alert" size={13} />
+              <b>CHỜ DUYỆT HỦY</b>
+              <span>
+                {item.cancel?.requestedByName ?? 'Phục vụ'}: <q>{item.cancel?.reason}</q>
+              </span>
+            </span>
+          )}
           {note && (
             <span className={isAlertNote(item.note) ? 'k-note k-note--alert' : 'k-note'}>
               <Icon name="note" size={12} />
@@ -183,8 +224,9 @@ export function KitchenDishRow({
           <button
             type="button"
             className="k-btn k-btn--primary"
-            disabled={pending}
+            disabled={pending || cancelPending}
             aria-busy={pending}
+            title={cancelPending ? 'Đang chờ duyệt hủy, chưa thể bắt đầu' : undefined}
             onClick={() => onStart(item)}
           >
             Bắt đầu
@@ -194,14 +236,21 @@ export function KitchenDishRow({
           <button
             type="button"
             className="k-btn k-btn--primary"
-            disabled={pending}
+            disabled={pending || cancelPending}
             aria-busy={pending}
+            title={cancelPending ? 'Đang chờ duyệt hủy, chưa thể hoàn thành' : undefined}
             onClick={() => onComplete(item)}
           >
             Hoàn thành
           </button>
         )}
-        <DishActionMenu item={item} disabled={pending} onReject={onReject} onReport={onReport} />
+        <DishActionMenu
+          item={item}
+          disabled={pending}
+          onReject={onReject}
+          onReport={onReport}
+          tableAction={tableAction}
+        />
       </div>
     </article>
   )

@@ -23,6 +23,9 @@ import { optionsOf } from '../../api/manager/labels'
 import { ManagerError } from '../../api/manager/rules'
 import { ApiError } from '../../api/client'
 
+// Same cap as AreaServiceImpl.MAX_AREAS.
+const MAX_AREAS = 3
+
 export default function TablesPage({ selectedId }: { selectedId: string }) {
   const { data: d, execute } = useManagerData()
   const user = useManagerUser()!
@@ -48,7 +51,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
   const deleteArea = action === 'delete-area' && canEdit && canDeleteArea
   const editTable = action === 'edit' && canChangeTable
   const deleteTable = action === 'delete' && canChangeTable
-  const createArea = action === 'new-area' && canEdit
+  const createArea = action === 'new-area' && canEdit && d.areas.length < MAX_AREAS
   const createTable = action === 'new' && canEdit && d.areas.length > 0
   const list = managerPath('tables')
   const close = () => navigate(list, { replace: true })
@@ -65,9 +68,11 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
                 </Link>
                 {canEdit && (
                   <>
-                    <Link className="k-btn" to={managerActionPath('tables', 'new-area')}>
-                      Thêm khu vực
-                    </Link>
+                    {d.areas.length < MAX_AREAS && (
+                      <Link className="k-btn" to={managerActionPath('tables', 'new-area')}>
+                        Thêm khu vực
+                      </Link>
+                    )}
                     {d.areas.length ? (
                       <Link
                         className="k-btn k-btn--primary"
@@ -115,8 +120,13 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
           key={areaToEdit.id}
           title={`Khu vực ${areaToEdit.name}`}
           description="Khu tạm đóng không nhận đặt bàn hoặc xếp bàn mới. Dữ liệu hiện có được giữ nguyên."
-          initial={{ active: areaToEdit.active, sortOrder: String(areaToEdit.sortOrder) }}
+          initial={{
+            name: areaToEdit.name,
+            active: areaToEdit.active,
+            sortOrder: String(areaToEdit.sortOrder),
+          }}
           fields={[
+            { key: 'name', label: 'Tên khu vực', type: 'text' },
             { key: 'active', label: 'Đang hoạt động', type: 'checkbox' },
             { key: 'sortOrder', label: 'Thứ tự hiển thị', type: 'number' },
           ]}
@@ -139,9 +149,12 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
             const sortOrder = v.sortOrder === '' ? NaN : Number(v.sortOrder)
             if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 2147483647)
               throw new ManagerError('Thứ tự phải là số nguyên từ 0 đến 2147483647.', 'sortOrder')
+            const name = String(v.name ?? '').trim()
+            if (!name || name.length > 100)
+              throw new ManagerError('Tên khu vực từ 1 đến 100 ký tự.', 'name')
             await execute({
               type: 'area.update',
-              area: { ...areaToEdit, active: !!v.active, sortOrder },
+              area: { ...areaToEdit, name, active: !!v.active, sortOrder },
             })
           }}
         />
@@ -251,7 +264,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
             } catch (e) {
               throw e instanceof ApiError && e.status === 409
                 ? new Error(
-                    'Bàn đang có phiên phục vụ, đang dọn hoặc còn lịch giữ. Hãy xử lý trước khi đổi bố trí.',
+                    'Không thể cập nhật: mã bàn trùng, hoặc bàn đang có phiên phục vụ/lịch giữ.',
                   )
                 : e
             }
@@ -305,7 +318,7 @@ export default function TablesPage({ selectedId }: { selectedId: string }) {
               await execute({ type: 'table.create', code, seats, areaId })
             } catch (e) {
               throw e instanceof ApiError && e.status === 409
-                ? new Error('Mã bàn đã tồn tại. Hãy dùng mã khác.')
+                ? new Error('Mã bàn đã tồn tại hoặc khu đã đủ bàn (6 bàn, khu thứ ba 12 bàn).')
                 : e
             }
           }}

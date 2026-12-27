@@ -17,6 +17,7 @@ import {
 } from './appProgress'
 import { isCashierPath } from './routes/cashierRouter'
 import { isKitchenPath, useKitchenUrl as useAppUrl } from './routes/kitchenRouter'
+import { appBoundaryKey } from './routes/appBoundaryKey'
 import { isManagerPath } from './routes/managerRouter'
 import { isAdminPath } from './routes/adminRouter'
 import { isStaffPath } from './routes/staffRouter'
@@ -148,8 +149,14 @@ function App() {
   else if (isManagerPath(path)) content = <ManagerApp />
   else if (isStaffPath(path)) content = <StaffApp />
   else content = <SiteApp />
+  const workspace =
+    isAdminPath(path) ||
+    isKitchenPath(path) ||
+    isCashierPath(path) ||
+    isManagerPath(path) ||
+    isStaffPath(path)
   return (
-    <AppErrorBoundary key={path}>
+    <AppErrorBoundary key={appBoundaryKey(path, workspace)}>
       <Suspense fallback={<AppLoading />}>
         <RouteCommit path={path}>{content}</RouteCommit>
       </Suspense>

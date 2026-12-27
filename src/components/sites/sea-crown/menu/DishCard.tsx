@@ -1,8 +1,10 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { Dish } from '../../../../api/menu/types'
-import type { Language } from '../siteData'
-import { MenuIcon } from './MenuIcons'
+import { asset, type Language } from '../siteData'
 import { COPY, formatPrice } from './menuCopy'
+
+/** No photo (or a broken link): the restaurant logo, greyed out, stands in. */
+const PLACEHOLDER_LOGO = asset('images/logo.png')
 
 type DishCardProps = {
   dish: Dish
@@ -14,10 +16,11 @@ type DishCardProps = {
   onOpen: (id: string) => void
 }
 
-/** One item in a menu rail. */
+/** One dish in the menu grid. */
 export function DishCard({ dish, language, index, variant, category, onOpen }: DishCardProps) {
   const t = COPY[language]
   const soldOut = dish.status === 'SOLD_OUT'
+  const [broken, setBroken] = useState(false)
   const style = { '--i': Math.min(index, 6) } as CSSProperties
 
   return (
@@ -29,34 +32,39 @@ export function DishCard({ dish, language, index, variant, category, onOpen }: D
         aria-haspopup="dialog"
       >
         <span className="menu-card-media">
-          {dish.imageUrl ? (
+          {dish.imageUrl && !broken ? (
             <img
               src={dish.imageUrl}
               alt=""
               loading="lazy"
               decoding="async"
               draggable={false}
-              width={variant === 'food' ? 800 : 600}
+              width={800}
               height={600}
+              onError={() => setBroken(true)}
             />
           ) : (
-            <span className="menu-card-placeholder">
-              <MenuIcon name={variant === 'drink' ? 'cup' : 'dish'} size={36} />
+            <span className="menu-card-placeholder" aria-hidden="true">
+              <img src={PLACEHOLDER_LOGO} alt="" draggable={false} />
             </span>
           )}
           {soldOut && <span className="menu-card-flag">{t.soldOut}</span>}
+          <span className="menu-card-price">{formatPrice(dish, language)}</span>
         </span>
 
         <span className="menu-card-body">
           {category && <span className="menu-card-category">{category}</span>}
-          <span className="menu-card-head">
-            <span className="menu-card-name">{dish.name[language]}</span>
-            <span className="menu-card-price">{formatPrice(dish, language)}</span>
-          </span>
+          <span className="menu-card-name">{dish.name[language]}</span>
 
           {dish.description[language] && (
             <span className="menu-card-desc">{dish.description[language]}</span>
           )}
+        </span>
+
+        <span className="menu-card-go" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16">
+            <path d="M5 12h13M13 6l6 6-6 6" />
+          </svg>
         </span>
       </button>
     </li>

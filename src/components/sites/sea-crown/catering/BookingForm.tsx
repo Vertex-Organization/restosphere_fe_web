@@ -1,32 +1,61 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import type { Dish } from '../../../../api/menu/types'
 import { ApiError } from '../../../../api/client'
-import { reservationService, type ReservationSettings } from '../../../../api/reservations/service'
-import type { Reservation, ReservationRequest } from '../../../../api/reservations/types'
+import {
+  reservationService,
+  type ReservationAvailability,
+  type ReservationSettings,
+} from '../../../../api/reservations/service'
+import type {
+  ChangeGrant,
+  Reservation,
+  ReservationRequest,
+} from '../../../../api/reservations/types'
 import { MenuIcon } from '../menu/MenuIcons'
+import { usePublicRestaurant } from '../../../../api/storefront/restaurant'
+import { telHref } from '../../../../api/storefront/restaurantView'
 import DepositPanel from './DepositPanel'
 import { DuplicateBookingDialog } from './DuplicateBookingDialog'
+import { GuestTablePicker } from './GuestTablePicker'
 import { overlappingBooking, rememberBooking } from './bookingMemory'
+import { CrabLoader } from './CrabLoader'
+import { zoneKindOf } from './zoneScenes'
+import { CONTACT_FIELDS, validateContact, type ContactField } from './contactValidation'
+import { clearDraft, draftExpiresAt, saveDraft, type BookingDraft } from './bookingDraft'
 import {
   bookingSlots,
+  hoursOn,
+  isoWeekday,
   isBookableSlot,
   isLunch,
+  replyBy,
   sessionRange,
   slotDate,
   type Slot,
 } from './bookingSlots'
 import type { Language } from '../siteData'
+import { DateInput } from '../DateInput'
+import { dayMonthYear, timeDayMonthYear } from '../dates'
 import { BOOKING_COPY, cartGuestCoverage, cartTotal, formatMoney, type Cart } from './bookingCopy'
 
 type BookingFormProps = {
   language: Language
+  /** What the guest filled in during the last day, restored into the form. */
+  draft: BookingDraft | null
   dishes: Dish[]
   cart: Cart
   guests: number
   onGuestsChange: (guests: number) => void
   onCartChange: (dishId: string, quantity: number) => void
   onCartClear: () => void
+  /** The guest's own booking, verified by an emailed code on the search page, to change here. */
+  grant: ChangeGrant | null
 }
+
+// three.js is loaded only when a guest opens a zone view.
+// Fetched on hover or focus of a zone's view button, so the dialog usually opens without waiting.
+const loadZoneViewer = () => import('./ZoneViewer')
+const ZoneViewer = lazy(loadZoneViewer)
 
 const TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
@@ -72,9 +101,13 @@ function availableSlots(date: string, guests: number, settings?: ReservationSett
   const largeGroup = !!settings && guests >= settings.largeGroupGuests
   const notice = largeGroup ? settings.largeGroupNoticeHours * 60 : 60
   const earliest = dayMinutes(now.date) + minutesOf(now.time) + notice - dayMinutes(date)
-  return bookingSlots(settings?.openMinutes, settings?.closeMinutes, DURATION_MINUTES).filter(
-    (slot) => slot.minutes >= earliest && isBookableSlot(date, slot, settings),
-  )
+  const hours = hoursOn(date, settings)
+  if (hours === 'closed') return []
+  return bookingSlots(
+    hours?.open ?? settings?.openMinutes,
+    hours?.close ?? settings?.closeMinutes,
+    DURATION_MINUTES,
+  ).filter((slot) => slot.minutes >= earliest && isBookableSlot(date, slot, settings))
 }
 
 const beyondWindow = (date: string, settings?: ReservationSettings | null) =>
@@ -83,7 +116,8 @@ const beyondWindow = (date: string, settings?: ReservationSettings | null) =>
 const closedOn = (date: string, settings?: ReservationSettings | null) =>
   settings?.closedDays?.find((d) => d.startDate <= date && date <= d.endDate)
 
-const dayMonthYear = (isoDate: string) => isoDate.split('-').reverse().join('/')
+const weeklyOff = (date: string, settings?: ReservationSettings | null) =>
+  hoursOn(date, settings) === 'closed'
 
 const defaultTime = (slots: Slot[]) =>
   slots.find((s) => s.time === '18:30')?.time ?? slots[0]?.time ?? ''
@@ -110,20 +144,43 @@ const AREA_ICON = (
 
 export function BookingForm({
   language,
+  draft,
   dishes,
   cart,
   guests,
   onGuestsChange,
   onCartChange,
   onCartClear,
+  grant,
 }: BookingFormProps) {
   const t = BOOKING_COPY[language]
+  // Hotline from Admin › Thông tin nhà hàng, shown under the done text when configured.
+  const restaurant = usePublicRestaurant()
+  const hotline = telHref(restaurant?.hotline)
   const [settings, setSettings] = useState<ReservationSettings | null>(null)
+  // How much of the pre-ordered dishes the admin takes as deposit; the server's default is all of it.
+  const depositRate = settings?.depositRatePercent ?? 100
   const today = restaurantNow(settings?.timezone).date
-  const [date, setDate] = useState(today)
-  const [picked, setTime] = useState(() => defaultTime(availableSlots(today, guests, settings)))
-  const [area, setArea] = useState('')
-  const [acceptedPolicy, setAcceptedPolicy] = useState(false)
+  // A booking being changed fills the form; otherwise what the guest typed in the last day does.
+  const own = grant?.reservation
+  const [date, setDate] = useState(() =>
+    own ? own.date : draft && draft.date >= today ? draft.date : today,
+  )
+  const [picked, setTime] = useState(
+    () =>
+      own?.time.slice(0, 5) || draft?.time || defaultTime(availableSlots(today, guests, settings)),
+  )
+  const [area, setArea] = useState(own ? (own.areaId ?? '') : (draft?.areaId ?? ''))
+  const [acceptedPolicy, setAcceptedPolicy] = useState(
+    own ? own.items.length > 0 : (draft?.acceptedPolicy ?? false),
+  )
+  const [name, setName] = useState(own?.name ?? draft?.name ?? '')
+  const [phone, setPhone] = useState(own?.phone ?? draft?.phone ?? '')
+  const [email, setEmail] = useState(own ? (own.email ?? '') : (draft?.email ?? ''))
+  const [note, setNote] = useState(own ? (own.note ?? '') : (draft?.note ?? ''))
+  // The earlier booking of this draft whose deposit was never paid; cancelled before booking again.
+  const [unpaid, setUnpaid] = useState(draft?.pending)
+  const [restored, setRestored] = useState(draft)
   const [settingsError, setSettingsError] = useState('')
   useEffect(() => {
     let active = true
@@ -157,12 +214,47 @@ export function BookingForm({
     setFailed('')
     setFailedField('')
   }
+  // Contact fields are checked here before sending. A field shows its error once the guest has left
+  // it or pressed submit, and the error goes away as soon as the value is fixed.
+  const contactErrors = validateContact({ name, phone, email }, language)
+  const [contactTouched, setContactTouched] = useState<Partial<Record<ContactField, boolean>>>({})
+  const touchContact = (field: ContactField) =>
+    setContactTouched((current) => (current[field] ? current : { ...current, [field]: true }))
+  const contactError = (field: ContactField) =>
+    contactTouched[field] && contactErrors[field] ? (
+      <p className="bk-error bk-field-error" id={`bk-${field}-error`} role="alert">
+        {contactErrors[field]}
+      </p>
+    ) : (
+      fieldError(field)
+    )
+  const contactInvalid = (field: ContactField) =>
+    (contactTouched[field] && !!contactErrors[field]) || failedField === field
   const [done, setDone] = useState<Reservation | null>(null)
+  // "trong khoảng 30 phút" / "trước 10:30 ngày 16/12", fixed when the request goes through.
+  const [replyText, setReplyText] = useState('')
   const [duplicate, setDuplicate] = useState<{
     request: ReservationRequest
     detail: string
   } | null>(null)
   const [copied, setCopied] = useState(false)
+  // A booking the guest proved is theirs (emailed code) and is now changing in this form.
+  const [editing, setEditing] = useState<{
+    token: string
+    code: string
+    paid: boolean
+    confirmed: boolean
+  } | null>(() =>
+    grant
+      ? {
+          token: grant.token,
+          code: grant.reservation.code,
+          paid: !!grant.reservation.deposit?.paidAt,
+          confirmed: grant.reservation.status === 'CONFIRMED',
+        }
+      : null,
+  )
+  const [changed, setChanged] = useState(false)
 
   const slots = availableSlots(date, guests, settings)
   // Settings arrive after the first render; a picked time outside opening hours falls back to a valid slot.
@@ -170,6 +262,199 @@ export function BookingForm({
     slots.find((s) => s.time === picked) ?? slots.find((s) => s.time === defaultTime(slots))
   const time = slot?.time ?? ''
   const lunchSlots = slots.filter(isLunch)
+
+  // Ask which zones are already full for this date, time and party size, so a full zone cannot be
+  // picked. Only a preview: the server checks again on submit, and a failed check blocks nothing.
+  const slotDay = slot ? slotDate(date, slot) : ''
+  const editingCode = editing?.code
+  const ownPhone = own?.phone
+  // An answer is kept with the query it answers, so an old answer never shows for a new choice.
+  const availabilityKey = [slotDay, time, guests, editingCode ?? ''].join('|')
+  const [checked, setChecked] = useState<{ key: string; value: ReservationAvailability } | null>(
+    null,
+  )
+  const availability = checked?.key === availabilityKey ? checked.value : null
+  useEffect(() => {
+    if (!settings || !slotDay || !time) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      reservationService
+        .availability(
+          {
+            date: slotDay,
+            time,
+            guests,
+            durationMinutes: DURATION_MINUTES,
+            ...(editingCode && ownPhone ? { code: editingCode, phone: ownPhone } : {}),
+          },
+          controller.signal,
+        )
+        .then((value) => setChecked({ key: availabilityKey, value }))
+        .catch(() => {})
+    }, 250)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [settings, slotDay, time, guests, editingCode, ownPhone, availabilityKey])
+  const areaFull = (id: string) =>
+    !!availability &&
+    (availability.restaurantFull || !!availability.areas.find((a) => a.id === id)?.full)
+  const restaurantFull = !!availability?.restaurantFull
+  const pickedAreaFull = area !== '' && areaFull(area)
+  // A zone whose tables hold fewer seats than the party can never take it, whatever the time; known
+  // from settings as soon as the guest picks the party size. The server refuses it again on submit.
+  const areaTooSmall = (id: string) => {
+    const capacity = settings?.areas.find((a) => a.id === id)?.capacity
+    return (
+      (capacity != null && capacity < guests) ||
+      !!availability?.areas.find((a) => a.id === id)?.tooSmall
+    )
+  }
+  const pickedAreaTooSmall = area !== '' && areaTooSmall(area)
+  const pickedAreaInfo = settings?.areas.find((a) => a.id === area)
+  const [viewing, setViewing] = useState<string | null>(null)
+  // Centre of the button that opened the 3D view: the dialog grows out of it and shrinks back.
+  const [viewOrigin, setViewOrigin] = useState<{ x: number; y: number }>()
+  const viewingArea = settings?.areas.find((a) => a.id === viewing)
+
+  // Keep what the guest typed for a day, so a failed or abandoned deposit payment can be retried
+  // without filling the form again. A finished booking saves nothing more.
+  useEffect(() => {
+    if (done || editing) return
+    saveDraft({
+      date,
+      time,
+      guests,
+      areaId: area,
+      name,
+      phone,
+      email,
+      note,
+      cart,
+      acceptedPolicy,
+      pending: unpaid,
+    })
+  }, [
+    done,
+    editing,
+    date,
+    time,
+    guests,
+    area,
+    name,
+    phone,
+    email,
+    note,
+    cart,
+    acceptedPolicy,
+    unpaid,
+  ])
+
+  // Coming back from the payment or search page lands on the filled form, not the top of the page.
+  useEffect(() => {
+    if ((draft || grant) && window.location.hash === '#catering-booking')
+      document.getElementById('catering-booking')?.scrollIntoView()
+  }, [draft, grant])
+
+  function forgetDraft() {
+    clearDraft()
+    setRestored(null)
+    setUnpaid(undefined)
+    setName('')
+    setPhone('')
+    setEmail('')
+    setNote('')
+    setAcceptedPolicy(false)
+    onCartClear()
+  }
+
+  // A booking ends the draft unless a payOS link is open and unpaid. Web deposits are asked for by
+  // email once reception approves, so a new booking normally has none yet. A booking dropped before
+  // its deposit came in sends the guest back to the filled-in form.
+  function finish(reservation: Reservation) {
+    const unpaidDeposit = !!reservation.deposit && !reservation.deposit.paidAt
+    if (unpaidDeposit && reservation.status !== 'PENDING') {
+      setDone(null)
+      setUnpaid(undefined)
+      setFailed(t.depositDropped)
+      return
+    }
+    setDone(reservation)
+    const reply = replyBy(
+      new Date(),
+      settings?.openMinutes,
+      settings?.closeMinutes,
+      settings?.closedDays,
+      settings?.weeklyHours,
+    )
+    setReplyText(
+      reply.soon
+        ? t.replySoon
+        : t.replyBy(
+            `${String(reply.at.getHours()).padStart(2, '0')}:${String(reply.at.getMinutes()).padStart(2, '0')}`,
+            `${String(reply.at.getDate()).padStart(2, '0')}/${String(reply.at.getMonth() + 1).padStart(2, '0')}`,
+          ),
+    )
+    if (unpaidDeposit && reservation.deposit?.payos) return
+    clearDraft()
+    setRestored(null)
+    setUnpaid(undefined)
+    onCartClear()
+  }
+
+  function stopEditing() {
+    setEditing(null)
+    forgetDraft()
+  }
+
+  async function saveChange(token: string, request: ReservationRequest) {
+    setSending(true)
+    clearFailure()
+    try {
+      const reservation = await reservationService.change(token, request)
+      setEditing(null)
+      setChanged(true)
+      finish(reservation)
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : undefined
+      if (apiError?.status === 409 && apiError.field === 'duplicate') {
+        setDuplicate({ request, detail: apiError.detail ?? '' })
+        return
+      }
+      if (apiError?.status === 403) setEditing(null)
+      setFailed(language === 'vi' && apiError?.detail ? apiError.detail : t.failed)
+      setFailedField(apiError?.field ?? '')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function bookAgain() {
+    setChanged(false)
+    setDone(null)
+    setName('')
+    setPhone('')
+    setEmail('')
+    setNote('')
+    setAcceptedPolicy(false)
+  }
+
+  /** Before booking again, settle the earlier unpaid booking of this draft. True if it was paid. */
+  async function settleUnpaid() {
+    if (!unpaid) return false
+    const earlier = await reservationService.lookup(unpaid.code, unpaid.phone).catch(() => null)
+    if (earlier?.deposit?.paidAt) {
+      finish(earlier)
+      return true
+    }
+    if (earlier?.status === 'PENDING')
+      await reservationService
+        .cancel(unpaid.code, unpaid.phone, 'Khách đặt lại sau khi thanh toán cọc không thành công')
+        .catch(() => null)
+    setUnpaid(undefined)
+    return false
+  }
   const dinnerSlots = slots.filter((s) => !isLunch(s))
 
   const onlineAllowed = !!settings?.onlineReservations
@@ -177,7 +462,6 @@ export function BookingForm({
   const total = cartTotal(cart, dishes)
   const [minCovered, maxCovered] = cartGuestCoverage(cart, dishes)
   const hasFoodInCart = chosen.some((d) => d.serves)
-  const setGuestCount = (value: number) => onGuestsChange(Math.round(value) || 0)
 
   function handleDateChange(nextDate: string) {
     setDate(nextDate)
@@ -189,6 +473,7 @@ export function BookingForm({
     setSending(true)
     clearFailure()
     try {
+      if (await settleUnpaid()) return
       const reservation = await reservationService.create(request)
       rememberBooking({
         code: reservation.code,
@@ -197,11 +482,30 @@ export function BookingForm({
         durationMinutes: reservation.durationMinutes,
       })
       setDuplicate(null)
-      setDone(reservation)
-      onCartClear()
+      const unpaidDeposit =
+        reservation.deposit?.payos &&
+        !reservation.deposit.paidAt &&
+        reservation.status === 'PENDING'
+      if (unpaidDeposit) {
+        setUnpaid({ code: reservation.code, phone: reservation.phone })
+        saveDraft({
+          date,
+          time,
+          guests,
+          areaId: area,
+          name,
+          phone,
+          email,
+          note,
+          cart,
+          acceptedPolicy,
+          pending: { code: reservation.code, phone: reservation.phone },
+        })
+      }
+      finish(reservation)
     } catch (error) {
       const apiError = error instanceof ApiError ? error : undefined
-      if (apiError?.status === 409 && apiError.field === 'duplicate' && !request.confirmDuplicate) {
+      if (apiError?.status === 409 && apiError.field === 'duplicate') {
         setDuplicate({ request, detail: apiError.detail ?? '' })
         return
       }
@@ -216,26 +520,40 @@ export function BookingForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!onlineAllowed || sending || !slot) return
+    const firstInvalid = CONTACT_FIELDS.find((field) => contactErrors[field])
+    if (firstInvalid) {
+      setContactTouched({ name: true, phone: true, email: true })
+      document.getElementById(`bk-${firstInvalid}`)?.focus()
+      return
+    }
+    if (
+      !onlineAllowed ||
+      sending ||
+      !slot ||
+      restaurantFull ||
+      pickedAreaFull ||
+      pickedAreaTooSmall
+    )
+      return
     if (chosen.length > 0 && !acceptedPolicy) {
       setFailed(t.depositPolicyNeeded)
       setFailedField('depositPolicy')
       return
     }
-    const form = new FormData(event.currentTarget)
-    const text = (name: string) => String(form.get(name) ?? '').trim()
-    await send({
+    const request: ReservationRequest = {
       date: slotDate(date, slot),
       time,
       guests,
       areaId: area,
       durationMinutes: DURATION_MINUTES,
-      name: text('name'),
-      phone: text('phone'),
-      email: text('email') || undefined,
-      note: text('note') || undefined,
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim() || undefined,
+      note: note.trim() || undefined,
       items: chosen.map((d) => ({ dishId: d.id, quantity: cart[d.id] })),
-    })
+    }
+    if (editing) await saveChange(editing.token, request)
+    else await send(request)
   }
 
   async function copyBookingCode(code: string) {
@@ -248,8 +566,16 @@ export function BookingForm({
     }
   }
 
-  if (done?.deposit && !done.deposit.paidAt && done.status === 'PENDING') {
-    return <DepositPanel reservation={done} language={language} onPaid={setDone} />
+  if (done?.deposit?.payos && !done.deposit.paidAt && done.status === 'PENDING') {
+    return (
+      <DepositPanel
+        reservation={done}
+        language={language}
+        depositRate={depositRate}
+        onPaid={finish}
+        onRetry={() => setDone(null)}
+      />
+    )
   }
 
   if (done) {
@@ -271,8 +597,27 @@ export function BookingForm({
               </span>
               {t.doneBadge}
             </span>
-            <h3>{t.doneTitle}</h3>
-            <p>{t.doneText(done.code)}</p>
+            <h3>{changed ? t.editingDoneTitle : t.doneTitle}</h3>
+            <p>{changed ? t.editingDoneText(done.code) : t.doneText}</p>
+            {!changed && (
+              <dl className="bk-done-reply">
+                <div>
+                  <dt>{t.doneReplyEmail}</dt>
+                  <dd>{done.email || email}</dd>
+                </div>
+                <div>
+                  <dt>{t.doneReplyTime}</dt>
+                  <dd>{replyText}</dd>
+                </div>
+                {done.deposit && !done.deposit.paidAt && !done.deposit.payos && (
+                  <div>
+                    <dt>{t.doneDeposit}</dt>
+                    <dd>{t.doneDepositValue(formatMoney(done.deposit.amount, language))}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {!changed && <p className="bk-done-thanks">{t.doneThanks}</p>}
           </div>
 
           <div className="bk-ticket-code-box">
@@ -298,14 +643,9 @@ export function BookingForm({
             <dd>
               {new Date(`${done.date}T12:00:00`).toLocaleDateString(
                 language === 'vi' ? 'vi-VN' : 'en-GB',
-                {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                },
-              )}{' '}
-              · {done.time}
+                { weekday: 'long' },
+              )}
+              , {dayMonthYear(done.date)} · {done.time}
             </dd>
           </div>
           <div>
@@ -363,13 +703,36 @@ export function BookingForm({
           </div>
         )}
 
+        {/* Lookup lives in the site header now, on every page. */}
         <div className="bk-ticket-footer">
-          <a className="bk-link" href={`/${language}/reservation-status`}>
-            {t.lookup}
-          </a>
-          <button type="button" className="sb-catering-submit" onClick={() => setDone(null)}>
+          <button type="button" className="sb-catering-submit" onClick={bookAgain}>
             {t.doneAgain}
           </button>
+        </div>
+
+        {/* Always shown, whatever was booked: the hotline, else the restaurant email, else a
+            plain line. Eight copies: the track slides by half (four copies, wider than any
+            screen) so the loop never shows an empty stretch; copies are hidden from screen
+            readers. */}
+        <div className="bk-done-hotline">
+          <div className="bk-done-hotline-track">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((copy) => (
+              <p key={copy} aria-hidden={copy > 0 || undefined}>
+                {hotline ? (
+                  <>
+                    {t.doneHotline} <a href={hotline}>{restaurant?.hotline}</a>
+                  </>
+                ) : restaurant?.email ? (
+                  <>
+                    {t.doneEmailFallback}{' '}
+                    <a href={`mailto:${restaurant.email}`}>{restaurant.email}</a>
+                  </>
+                ) : (
+                  t.doneContactFallback
+                )}
+              </p>
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -378,14 +741,33 @@ export function BookingForm({
   return (
     <form className="bk-form" noValidate onSubmit={submit} onChange={clearFailure}>
       <div className="bk-form-top">
-        <a className="bk-link" href={`/${language}/reservation-status`}>
-          {t.lookup}
-        </a>
         {settingsError && <p role="alert">{settingsError}</p>}
         {!settings && !settingsError && (
           <p role="status">
             {language === 'vi' ? 'Đang tải cấu hình đặt bàn…' : 'Loading booking settings…'}
           </p>
+        )}
+        {editing && (
+          <div className="bk-editing-banner" role="status">
+            <p>
+              <strong>{t.editingBanner(editing.code)}</strong>
+              {editing.paid ? t.editingPaidRule : editing.confirmed ? t.editingConfirmedRule : null}
+            </p>
+            <button type="button" className="bk-link" onClick={stopEditing}>
+              {t.editingCancel}
+            </button>
+          </div>
+        )}
+        {restored && !editing && (
+          <div className="bk-draft-banner" role="status">
+            <p>
+              {unpaid ? t.draftUnpaid : t.draftRestored}{' '}
+              {t.draftKeptUntil(timeDayMonthYear(draftExpiresAt(restored), settings?.timezone))}
+            </p>
+            <button type="button" className="bk-link" onClick={forgetDraft}>
+              {t.draftForget}
+            </button>
+          </div>
         )}
         {settings && !onlineAllowed && (
           <p className="bk-offline-banner" role="alert">
@@ -394,6 +776,15 @@ export function BookingForm({
         )}
       </div>
       <fieldset className="bk-form-fields" disabled={!onlineAllowed}>
+        <GuestTablePicker
+          guests={guests}
+          onChange={(value) => {
+            clearFailure()
+            onGuestsChange(value)
+          }}
+          language={language}
+          error={fieldError('guests')}
+        />
         <div className="bk-form-col">
           <fieldset className="bk-step">
             <legend>
@@ -401,55 +792,21 @@ export function BookingForm({
               {t.step1}
             </legend>
 
-            <div className="bk-row">
-              <div className="sb-catering-field">
-                <label htmlFor="bk-date">
-                  {t.date} <span>*</span>
-                </label>
-                <input
-                  id="bk-date"
-                  type="date"
-                  min={today}
-                  max={settings?.lastBookableDate}
-                  value={date}
-                  onChange={(e) => handleDateChange(e.target.value)}
-                />
-                {settings?.lastBookableDate && (
-                  <p>{t.bookingWindow(dayMonthYear(settings.lastBookableDate))}</p>
-                )}
-                {fieldError('date')}
-              </div>
-
-              <div className="sb-catering-field">
-                <label htmlFor="bk-guests">
-                  {t.guests} <span>*</span>
-                </label>
-                <div className="bk-guests">
-                  <button
-                    type="button"
-                    onClick={() => setGuestCount(guests - 1)}
-                    disabled={guests <= 1}
-                    aria-label={t.fewer}
-                  >
-                    −
-                  </button>
-                  <input
-                    id="bk-guests"
-                    type="number"
-                    inputMode="numeric"
-                    value={guests}
-                    onChange={(e) => setGuestCount(Number(e.target.value))}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setGuestCount(guests + 1)}
-                    aria-label={t.more}
-                  >
-                    +
-                  </button>
-                </div>
-                {fieldError('guests')}
-              </div>
+            <div className="sb-catering-field">
+              <label htmlFor="bk-date">
+                {t.date} <span>*</span>
+              </label>
+              <DateInput
+                id="bk-date"
+                min={today}
+                max={settings?.lastBookableDate}
+                value={date}
+                onChange={handleDateChange}
+              />
+              {settings?.lastBookableDate && (
+                <p>{t.bookingWindow(dayMonthYear(settings.lastBookableDate))}</p>
+              )}
+              {fieldError('date')}
             </div>
 
             <div className="bk-time-picker">
@@ -464,14 +821,16 @@ export function BookingForm({
                 <p className="bk-error">
                   {settings && closedOn(date, settings)
                     ? t.closedDay(dayMonthYear(date), closedOn(date, settings)?.reason ?? '')
-                    : settings && beyondWindow(date, settings)
-                      ? t.beyondWindow(dayMonthYear(settings.lastBookableDate))
-                      : settings && guests >= settings.largeGroupGuests
-                        ? t.largeGroupNotice(
-                            settings.largeGroupGuests,
-                            settings.largeGroupNoticeHours,
-                          )
-                        : t.noSlots}
+                    : settings && weeklyOff(date, settings)
+                      ? t.weeklyOff(isoWeekday(date))
+                      : settings && beyondWindow(date, settings)
+                        ? t.beyondWindow(dayMonthYear(settings.lastBookableDate))
+                        : settings && guests >= settings.largeGroupGuests
+                          ? t.largeGroupNotice(
+                              settings.largeGroupGuests,
+                              settings.largeGroupNoticeHours,
+                            )
+                          : t.noSlots}
                 </p>
               ) : (
                 <div className="bk-time-sessions">
@@ -510,31 +869,114 @@ export function BookingForm({
                   type="button"
                   role="radio"
                   aria-checked={area === ''}
-                  className={`bk-area-card${area === '' ? ' is-selected' : ''}`}
+                  className={`bk-area-card${area === '' ? ' is-selected' : ''}${restaurantFull ? ' is-full' : ''}`}
+                  disabled={restaurantFull}
                   onClick={() => setArea('')}
                 >
                   <strong className="bk-area-name">{t.noAreaPreference}</strong>
+                  {restaurantFull && <span className="bk-area-full">{t.areaFull}</span>}
                 </button>
                 {settings?.areas.map((a) => {
                   const selected = area === a.id
+                  const tooSmall = areaTooSmall(a.id)
+                  const full = !tooSmall && areaFull(a.id)
+                  const blocked = tooSmall || full
                   return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      className={`bk-area-card${selected ? ' is-selected' : ''}`}
-                      onClick={() => setArea(a.id)}
-                    >
-                      <div className="bk-area-card-top">
-                        <span className="bk-area-icon">{AREA_ICON}</span>
-                      </div>
-                      <strong className="bk-area-name">{a.name}</strong>
-                    </button>
+                    <div key={a.id} className="bk-area-item">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        // A blocked zone stays clickable only while it is the picked one, so the
+                        // guest sees why the form is blocked; it cannot be picked anew.
+                        disabled={blocked && !selected}
+                        className={`bk-area-card${selected ? ' is-selected' : ''}${blocked ? ' is-full' : ''}`}
+                        onClick={() => setArea(a.id)}
+                      >
+                        <div className="bk-area-card-top">
+                          <span className="bk-area-icon">{AREA_ICON}</span>
+                          {tooSmall ? (
+                            <span className="bk-area-full">{t.areaTooSmall}</span>
+                          ) : (
+                            full && <span className="bk-area-full">{t.areaFull}</span>
+                          )}
+                        </div>
+                        <strong className="bk-area-name">{a.name}</strong>
+                        {a.capacity != null && (
+                          <span className="bk-area-cap">
+                            {t.areaCapacity(a.tables ?? 0, a.capacity)}
+                          </span>
+                        )}
+                      </button>
+                      {zoneKindOf(a.name) && (
+                        <button
+                          type="button"
+                          className="bk-area-view"
+                          onPointerEnter={() => void loadZoneViewer()}
+                          onFocus={() => void loadZoneViewer()}
+                          onClick={(event) => {
+                            const box = event.currentTarget.getBoundingClientRect()
+                            setViewOrigin({
+                              x: box.left + box.width / 2,
+                              y: box.top + box.height / 2,
+                            })
+                            // Open once the viewer code is in, so the dialog's opening animation
+                            // is not held up by the download (usually already fetched on hover).
+                            loadZoneViewer().then(
+                              () => setViewing(a.id),
+                              () => setViewing(a.id),
+                            )
+                          }}
+                        >
+                          {t.viewArea}
+                        </button>
+                      )}
+                    </div>
                   )
                 })}
               </div>
-              {area === '' && <p className="bk-summary-note">{t.noAreaHint}</p>}
+              {restaurantFull ? (
+                <p className="bk-error" role="alert">
+                  {t.restaurantFull}
+                </p>
+              ) : pickedAreaTooSmall ? (
+                <p className="bk-error" role="alert">
+                  {t.areaTooSmallPicked(pickedAreaInfo?.capacity ?? 0, guests)}
+                </p>
+              ) : pickedAreaFull ? (
+                <p className="bk-error" role="alert">
+                  {t.areaFullPicked}
+                </p>
+              ) : (
+                area === '' && <p className="bk-summary-note">{t.noAreaHint}</p>
+              )}
+              {viewingArea && (
+                <Suspense
+                  fallback={
+                    <div
+                      className="bk-zone-reveal"
+                      style={
+                        {
+                          '--ox': `${viewOrigin?.x ?? window.innerWidth / 2}px`,
+                          '--oy': `${viewOrigin?.y ?? window.innerHeight / 2}px`,
+                        } as CSSProperties
+                      }
+                    >
+                      <CrabLoader language={language} overlay />
+                    </div>
+                  }
+                >
+                  <ZoneViewer
+                    language={language}
+                    area={viewingArea}
+                    origin={viewOrigin}
+                    areas={settings?.areas ?? []}
+                    // Evening bookings open on the night view.
+                    night={!time || time >= '17:30'}
+                    onClose={() => setViewing(null)}
+                  />
+                </Suspense>
+              )}
               {fieldError('areaId')}
             </div>
           </fieldset>
@@ -555,10 +997,15 @@ export function BookingForm({
                 <input
                   id="bk-name"
                   name="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  onBlur={() => touchContact('name')}
+                  aria-invalid={contactInvalid('name')}
+                  aria-describedby={contactInvalid('name') ? 'bk-name-error' : undefined}
                   autoComplete="name"
                   placeholder={t.namePlaceholder}
                 />
-                {fieldError('name')}
+                {contactError('name')}
               </div>
               <div className="sb-catering-field">
                 <label htmlFor="bk-phone">
@@ -567,29 +1014,50 @@ export function BookingForm({
                 <input
                   id="bk-phone"
                   name="phone"
+                  value={phone}
+                  readOnly={!!editing}
+                  onChange={(e) => setPhone(e.target.value)}
+                  onBlur={() => touchContact('phone')}
+                  aria-invalid={contactInvalid('phone')}
+                  aria-describedby={contactInvalid('phone') ? 'bk-phone-error' : undefined}
                   type="tel"
                   autoComplete="tel"
                   placeholder={t.phonePlaceholder}
                 />
-                {fieldError('phone')}
+                {contactError('phone')}
               </div>
             </div>
 
             <div className="sb-catering-field">
-              <label htmlFor="bk-email">{t.email}</label>
+              <label htmlFor="bk-email">
+                {t.email} <span>*</span>
+              </label>
               <input
                 id="bk-email"
                 name="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => touchContact('email')}
+                aria-invalid={contactInvalid('email')}
+                aria-describedby={contactInvalid('email') ? 'bk-email-error' : undefined}
                 type="email"
+                required={!editing}
                 autoComplete="email"
                 placeholder={t.emailPlaceholder}
               />
-              {fieldError('email')}
+              {contactError('email')}
             </div>
 
             <div className="sb-catering-field">
               <label htmlFor="bk-note">{t.note}</label>
-              <textarea id="bk-note" name="note" rows={3} placeholder={t.notePlaceholder} />
+              <textarea
+                id="bk-note"
+                name="note"
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t.notePlaceholder}
+              />
               {fieldError('note')}
             </div>
           </fieldset>
@@ -689,14 +1157,14 @@ export function BookingForm({
 
           {chosen.length > 0 && (
             <div className="bk-policy">
-              <p className="bk-summary-note">{t.depositNotice}</p>
+              <p className="bk-summary-note">{t.depositNotice(depositRate)}</p>
               <label className="bk-check">
                 <input
                   type="checkbox"
                   checked={acceptedPolicy}
                   onChange={(event) => setAcceptedPolicy(event.target.checked)}
                 />
-                <span>{t.depositPolicy}</span>
+                <span>{t.depositPolicy(depositRate)}</span>
               </label>
               {fieldError('depositPolicy')}
             </div>
@@ -711,9 +1179,22 @@ export function BookingForm({
             <button
               className="sb-catering-submit"
               type="submit"
-              disabled={sending || !onlineAllowed || !slots.length}
+              disabled={
+                sending ||
+                !onlineAllowed ||
+                !slots.length ||
+                restaurantFull ||
+                pickedAreaFull ||
+                pickedAreaTooSmall
+              }
             >
-              {sending ? t.submitting : t.submit}
+              {editing
+                ? sending
+                  ? t.editingSaving
+                  : t.editingSubmit
+                : sending
+                  ? t.submitting
+                  : t.submit}
             </button>
             <p>{t.requiredHint}</p>
           </div>
@@ -733,9 +1214,8 @@ export function BookingForm({
               )
             : undefined
         }
-        sending={sending}
+        phone={duplicate?.request.phone ?? phone}
         language={language}
-        onBookAnyway={() => duplicate && send({ ...duplicate.request, confirmDuplicate: true })}
         onClose={() => setDuplicate(null)}
       />
     </form>

@@ -68,6 +68,48 @@ export interface KitchenOrderItem {
   rejectedBy?: string
   rejectionReason?: string
   history: StatusChange[]
+  /** A waiter's request to cancel this dish. PENDING: keep cooking until it is decided. */
+  cancel?: ItemCancel | null
+}
+
+export interface ItemCancel {
+  requestId: string
+  status: 'PENDING' | 'APPROVED'
+  reason: string
+  requestedAt: string
+  requestedBy?: string
+  requestedByName?: string
+  decidedAt?: string
+  decidedBy?: string
+  decidedByName?: string
+}
+
+/** Kitchen state of a dish ordered ahead with a booking (before the guest sits). */
+export type PreorderItemStatus = 'WAITING' | 'PREPARING' | 'READY' | 'REJECTED' | 'CANCELLED'
+
+export interface KitchenPreorderItem {
+  id: string
+  menuItemId: string
+  name: string
+  quantity: number
+  note: string
+  status: PreorderItemStatus
+  version: number
+  startedAt?: string
+  readyAt?: string
+  rejectionReason?: string
+}
+
+/** A confirmed booking the kitchen cooks for ahead of time; cookFrom = booking time - lead. */
+export interface KitchenPreorder {
+  id: string
+  code: string
+  customer: string
+  guests: number
+  tables: string[]
+  startsAt: string
+  cookFrom: string
+  items: KitchenPreorderItem[]
 }
 
 export type MenuAvailability = 'AVAILABLE' | 'SOLD_OUT' | 'DISCONTINUED'
@@ -122,7 +164,14 @@ export interface Incident {
 }
 
 export type NotificationKind =
-  'NEW_ORDER' | 'ADD_ON' | 'CANCELLED' | 'INCIDENT_REPLY' | 'PRIORITY' | 'MENU_REQUEST'
+  | 'NEW_ORDER'
+  | 'ADD_ON'
+  | 'CANCELLED'
+  | 'INCIDENT_REPLY'
+  | 'PRIORITY'
+  | 'MENU_REQUEST'
+  | 'CANCEL_ITEM_REQUEST'
+  | 'CANCEL_ITEM_REJECTED'
 
 export interface KitchenNotification {
   id: string
@@ -158,6 +207,7 @@ export interface KitchenData {
   staff: StaffMember[]
   orders: KitchenOrder[]
   items: KitchenOrderItem[]
+  preorders: KitchenPreorder[]
   menuCategories: MenuCategory[]
   menuItems: MenuItem[]
   menuRequests: MenuStatusRequest[]
@@ -185,6 +235,9 @@ export type KitchenCommand =
   | { type: 'start'; items: ItemRef[] }
   | { type: 'complete'; items: ItemRef[] }
   | { type: 'reject'; itemId: string; version: number; reason: string }
+  | { type: 'start-preorder'; items: ItemRef[] }
+  | { type: 'complete-preorder'; items: ItemRef[] }
+  | { type: 'reject-preorder'; itemId: string; version: number; reason: string }
   | { type: 'report-incident'; input: IncidentInput }
   | { type: 'set-menu-status'; menuItemId: string; status: 'AVAILABLE' | 'SOLD_OUT' }
   | { type: 'request-menu-status'; menuItemId: string; status: 'AVAILABLE' | 'SOLD_OUT' }

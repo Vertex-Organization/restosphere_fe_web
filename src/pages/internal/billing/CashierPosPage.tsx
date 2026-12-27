@@ -1,8 +1,9 @@
 import { REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { useDeferredValue, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { formatVnd } from '../../../api/billing/money'
+import { computeTotals, formatVnd } from '../../../api/billing/money'
 import {
   billView,
+  cleaningNote,
   discountBlock,
   hasPermission,
   matchesFilter,
@@ -19,9 +20,10 @@ import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { ShiftOverdueBanner } from '../../../components/billing/ShiftOverdueBanner'
 import { shortDuration } from '../../../components/billing/format'
 import { Icon, type IconName } from '../../../components/billing/Icon'
-import { Alert, BillStatusBadge, Dialog } from '../../../components/billing/ui'
+import { MergedTables } from '../../../components/billing/MergedTables'
+import { MoneyConfirmDialog } from '../../../components/billing/MoneyConfirmDialog'
+import { Alert, BillStatusBadge } from '../../../components/billing/ui'
 import { formatTime, searchable } from '../../../components/kitchen/format'
-import { ReasonHint } from '../../../components/kitchen/ReasonHint'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
 import { useNow } from '../../../hooks/kitchen/useNow'
@@ -29,13 +31,9 @@ import { cashierPaths, navigate } from '../../../routes/cashierRouter'
 
 // The search box looks across every status, so "Tất cả" is not needed as a tab.
 const TABS: { id: PosFilter; label: string }[] = [
-  { id: 'due', label: 'Chờ thanh toán' },
   { id: 'serving', label: 'Đang phục vụ' },
   { id: 'paid', label: 'Đã thanh toán' },
 ]
-
-/** Minutes a payment request may wait before its tile turns red. */
-const WAIT_LATE = 10
 
 type Tone = 'warning' | 'danger' | 'info' | 'success' | 'muted'
 
@@ -49,51 +47,39 @@ interface TileLook {
 
 function tileLook(row: PosRow, now: number): TileLook {
   if (row.status === 'PAID') {
-    return row.guestLeft
+    return row.cleaned
       ? {
           tone: 'muted',
           icon: 'check',
-          text: 'Khách đã rời',
+          text: 'Bàn đã dọn',
           time: row.paidAt ? formatTime(row.paidAt) : '',
           timeTone: 'muted',
         }
       : {
           tone: 'success',
           icon: 'checkCircle',
-          text: 'Đã thanh toán',
+          text: 'Bàn cần dọn',
           time: row.paidAt ? formatTime(row.paidAt) : '',
           timeTone: 'muted',
         }
   }
-  if (row.status === 'UNPAID') {
-    const open = shortDuration(minutesBetween(row.openedAt, now))
-    return row.unserved
-      ? {
-          tone: 'info',
-          icon: 'clock',
-          text: `${row.unserved} món chưa ra`,
-          time: open,
-          timeTone: 'muted',
-        }
-      : { tone: 'info', icon: 'utensils', text: 'Đang phục vụ', time: open, timeTone: 'muted' }
-  }
-  const waited = minutesBetween(row.requestedAt, now)
-  const time = shortDuration(waited)
-  const timeTone: Tone = waited >= WAIT_LATE ? 'danger' : 'warning'
-  if (row.transferFailed)
-    return { tone: 'danger', icon: 'xCircle', text: 'Chuyển khoản lỗi', time, timeTone }
-  if (row.requestPending)
-    return { tone: 'warning', icon: 'hourglass', text: 'Chờ QL duyệt', time, timeTone }
-  if (row.transferPending)
-    return { tone: 'info', icon: 'bank', text: 'Chờ tiền CK', time, timeTone }
-  return { tone: 'warning', icon: 'receipt', text: 'Chờ thanh toán', time, timeTone }
+  const open = shortDuration(minutesBetween(row.openedAt, now))
+  return row.unserved
+    ? {
+        tone: 'info',
+        icon: 'clock',
+        text: `${row.unserved} món chưa ra`,
+        time: open,
+        timeTone: 'muted',
+      }
+    : { tone: 'info', icon: 'utensils', text: 'Đang phục vụ', time: open, timeTone: 'muted' }
 }
 
 export default function CashierPosPage({ selectedId }: { selectedId: string }) {
   const { data, user } = useCashierSnapshot()
   const now = useNow()
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<PosFilter>('due')
+  const [tab, setTab] = useState<PosFilter>('serving')
   const search = useRef<HTMLInputElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   // Typing stays responsive; the tiles filter on the deferred value.
@@ -219,13 +205,21 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
                     key={row.billId}
                     type="button"
                     data-bill={row.billId}
-                    className={`c-tile c-tile--${look.tone}`}
+                    className={`c-tile c-tile--${look.tone}${row.merged ? ' c-tile--merged' : ''}`}
                     aria-current={row.billId === shownId ? 'true' : undefined}
                     onClick={() => select(row.billId)}
                     aria-label={`Bàn ${row.tableCode}, ${look.text}, ${formatVnd(amount)}`}
                   >
-                    <span className="c-tile-top">
-                      <span className="c-tile-table">{row.tableCode}</span>
+                    {row.merged && (
+                      <span className="c-tile-merge-tag">
+                        <Icon name="users" size={11} />
+                        Ghép bàn
+                      </span>
+                    )}
+                    <span className={`c-tile-top${row.merged ? ' c-tile-top--merged' : ''}`}>
+                      <span className="c-tile-table" title={row.tableList}>
+                        {row.tableCode}
+                      </span>
                       {look.time && (
                         <span className={`c-tile-time c-tile-time--${look.timeTone}`}>
                           {look.time}
@@ -252,19 +246,6 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
               <Icon name={needle ? 'search' : 'checkCircle'} size={22} />
               {needle ? (
                 <p>Không có bàn hoặc hóa đơn khớp “{query.trim()}”.</p>
-              ) : tab === 'due' ? (
-                <>
-                  <p>Không có bàn chờ thanh toán.</p>
-                  {counts.serving > 0 && (
-                    <button
-                      type="button"
-                      className="k-btn k-btn--ghost"
-                      onClick={() => setTab('serving')}
-                    >
-                      Xem {counts.serving} bàn đang phục vụ
-                    </button>
-                  )}
-                </>
               ) : (
                 <p>Không có bàn nào.</p>
               )}
@@ -290,8 +271,7 @@ export default function CashierPosPage({ selectedId }: { selectedId: string }) {
 function BillPanel({ billId }: { billId: string }) {
   const { data, user, run, isPending } = useCashierSnapshot()
   const now = useNow()
-  const [returnReason, setReturnReason] = useState('')
-  const [returnOpen, setReturnOpen] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const view = billView(data, billId)
   if (!view) {
     return (
@@ -303,7 +283,7 @@ function BillPanel({ billId }: { billId: string }) {
     )
   }
 
-  const { bill, table, session } = view
+  const { bill, session } = view
   const block = paymentBlock(data, view, user)
   const discountReason = discountBlock(view, user)
   const paid = bill.status === 'PAID'
@@ -321,13 +301,18 @@ function BillPanel({ billId }: { billId: string }) {
         In hóa đơn
       </Link>
     ) : null
-  } else if (!block || block.code === 'TRANSFER_PENDING') {
+  } else if (!block || block.code === 'TRANSFER_PENDING' || block.code === 'NOTHING_DUE') {
     primary = (
       <Link to={cashierPaths.payment(bill.id)} className="k-btn k-btn--primary c-pay-btn">
-        {block ? (
+        {block?.code === 'TRANSFER_PENDING' ? (
           <>
             <Icon name="hourglass" />
             Theo dõi chuyển khoản
+          </>
+        ) : block?.code === 'NOTHING_DUE' ? (
+          <>
+            Đóng hóa đơn 0đ
+            <Icon name="arrowRight" />
           </>
         ) : (
           <>
@@ -359,13 +344,14 @@ function BillPanel({ billId }: { billId: string }) {
         </Link>
         <div className="c-bill-titlebar">
           <h2 id="bill-title" className="c-bill-title">
-            Bàn {table.code}
+            Bàn {view.representative.code}
           </h2>
+          <MergedTables view={view} />
           <BillStatusBadge status={bill.status} />
           <span className="c-bill-facts">
             <span>
               <Icon name="users" size={13} />
-              {session.guests} khách
+              {view.guests} khách
             </span>
             {elapsed && (
               <span>
@@ -410,12 +396,7 @@ function BillPanel({ billId }: { billId: string }) {
                 <button
                   type="button"
                   className="k-btn k-btn--outline c-mini-btn"
-                  onClick={() => {
-                    void run(
-                      { type: 'remove-discount', billId: bill.id, billVersion: bill.version },
-                      [`bill:${bill.id}`],
-                    )
-                  }}
+                  onClick={() => setConfirmRemove(true)}
                   disabled={busy}
                 >
                   Gỡ
@@ -423,9 +404,38 @@ function BillPanel({ billId }: { billId: string }) {
               ) : null
             }
           />
+          {confirmRemove && (
+            <MoneyConfirmDialog
+              title="Gỡ mã giảm giá"
+              confirmLabel={`Gỡ giảm giá, tổng ${formatVnd(computeTotals(view.items, undefined, data.config).total)}`}
+              busyLabel="Đang gỡ…"
+              busy={busy}
+              onClose={() => setConfirmRemove(false)}
+              onConfirm={() => {
+                void run({ type: 'remove-discount', billId: bill.id, billVersion: bill.version }, [
+                  `bill:${bill.id}`,
+                ]).then(() => setConfirmRemove(false))
+              }}
+            >
+              <dl className="c-totals">
+                <div>
+                  <dt>Giảm giá sẽ gỡ</dt>
+                  <dd>−{formatVnd(bill.totals.discount)}</dd>
+                </div>
+                <div>
+                  <dt>Tổng hiện tại</dt>
+                  <dd>{formatVnd(bill.totals.total)}</dd>
+                </div>
+                <div className="c-totals-sum">
+                  <dt>Tổng sau khi gỡ</dt>
+                  <dd>{formatVnd(computeTotals(view.items, undefined, data.config).total)}</dd>
+                </div>
+              </dl>
+            </MoneyConfirmDialog>
+          )}
           {/* The main action sits right under the amount it settles; secondary tools follow. */}
           <div className="c-side-action">
-            {block && !paid && block.code !== 'TRANSFER_PENDING' && (
+            {block && !paid && block.code !== 'TRANSFER_PENDING' && block.code !== 'NOTHING_DUE' && (
               <p id="pay-block" className="c-block">
                 {block.text}
               </p>
@@ -434,18 +444,6 @@ function BillPanel({ billId }: { billId: string }) {
           </div>
           {!paid && (
             <div className="c-side-tools">
-              {bill.status === 'PAYMENT_REQUESTED' &&
-                hasPermission(user, 'bills.prepare') &&
-                !view.payments.some((p) => p.status === 'PENDING' || p.status === 'SUCCEEDED') && (
-                  <button
-                    type="button"
-                    className="k-btn k-btn--danger"
-                    onClick={() => setReturnOpen(true)}
-                    disabled={busy}
-                  >
-                    Trả lại cho phục vụ
-                  </button>
-                )}
               {canPrint && (
                 <Link to={cashierPaths.receipt(bill.id)} className="k-btn">
                   <Icon name="printer" />
@@ -456,76 +454,13 @@ function BillPanel({ billId }: { billId: string }) {
           )}
         </aside>
       </div>
-
-      {returnOpen && (
-        <Dialog
-          title="Trả lại yêu cầu thanh toán"
-          subtitle={`Bàn ${table.code} · ${bill.code}`}
-          onClose={() => {
-            setReturnOpen(false)
-            setReturnReason('')
-          }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="k-btn"
-                onClick={() => {
-                  setReturnOpen(false)
-                  setReturnReason('')
-                }}
-              >
-                Quay lại
-              </button>
-              <button
-                type="submit"
-                className="k-btn k-btn--danger"
-                disabled={returnReason.trim().length < 5}
-              >
-                Trả lại
-              </button>
-            </>
-          }
-          onSubmit={() => {
-            void run(
-              {
-                type: 'return-payment-request',
-                billId: bill.id,
-                billVersion: bill.version,
-                reason: returnReason,
-              },
-              [`bill:${bill.id}`],
-            ).then((ok) => {
-              if (ok) {
-                setReturnOpen(false)
-                setReturnReason('')
-              }
-            })
-          }}
-        >
-          <label className="k-field">
-            <span className="k-label">Lý do trả lại cho phục vụ</span>
-            <textarea
-              className="k-input"
-              required
-              minLength={5}
-              maxLength={200}
-              value={returnReason}
-              onChange={(e) => setReturnReason(e.target.value)}
-              placeholder="Ví dụ: Bàn muốn gọi thêm món, cần kiểm tra lại món..."
-              aria-describedby="return-reason-hint"
-            />
-            <ReasonHint id="return-reason-hint" value={returnReason} />
-          </label>
-        </Dialog>
-      )}
     </section>
   )
 }
 
 /** At most a couple of one-line notices; details live on the bill and payment pages. */
 function Notices({ view }: { view: BillView }) {
-  const { bill, session } = view
+  const { bill } = view
   const out = []
   if (view.failed && !view.pending && bill.status !== 'PAID') {
     out.push(
@@ -569,14 +504,9 @@ function Notices({ view }: { view: BillView }) {
     )
   }
   if (bill.status === 'PAID') {
-    const where = session.closedAt
-      ? 'bàn đã dọn'
-      : session.guestLeftAt
-        ? 'khách đã rời, bàn đang dọn'
-        : 'khách vẫn tại bàn'
     out.push(
       <Alert key="paid" tone="success" icon="checkCircle">
-        Thanh toán lúc {bill.paidAt ? formatTime(bill.paidAt) : '—'} · {where}
+        Thanh toán lúc {bill.paidAt ? formatTime(bill.paidAt) : '—'} · {cleaningNote(view)}
       </Alert>,
     )
   }

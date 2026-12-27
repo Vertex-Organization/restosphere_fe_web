@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { reservationService } from '../../../api/reservations/service'
 import type { PaymentStatus } from '../../../api/reservations/types'
+import { clearDraft, loadDraft } from './catering/bookingDraft'
 import { recalledPayment } from './paymentMemory'
 import type { Language } from './siteData'
 
@@ -20,6 +21,8 @@ const COPY = {
     recheck: 'Kiểm tra lại',
     lookup: 'Tra cứu đặt bàn',
     book: 'Đặt bàn mới',
+    resume: 'Quay lại đặt bàn và thanh toán tiếp',
+    resumeHint: 'Thông tin bạn đã nhập vẫn được giữ, không cần điền lại.',
   },
   en: {
     title: 'Deposit payment result',
@@ -36,6 +39,8 @@ const COPY = {
     recheck: 'Check again',
     lookup: 'Look up booking',
     book: 'New booking',
+    resume: 'Back to booking to pay again',
+    resumeHint: 'The details you entered are kept, so you do not need to fill them in again.',
   },
 } satisfies Record<Language, unknown>
 
@@ -51,6 +56,8 @@ export default function PaymentResultPage({ language }: { language: Language }) 
   const t = COPY[language]
   const [view, setView] = useState<View>('loading')
   const [attempt, setAttempt] = useState(0)
+  const [hasDraft] = useState(() => !!loadDraft())
+  const canResume = hasDraft && view !== 'paid' && view !== 'loading'
 
   useEffect(() => {
     let active = true
@@ -63,7 +70,13 @@ export default function PaymentResultPage({ language }: { language: Language }) 
     }
     reservationService
       .paymentStatus(remembered.orderCode, remembered.code, remembered.phone)
-      .then((status) => active && setView(viewOf(status)))
+      .then((status) => {
+        if (!active) return
+        const next = viewOf(status)
+        // A paid deposit finishes the booking, so its saved form is no longer needed.
+        if (next === 'paid') clearDraft()
+        setView(next)
+      })
       .catch(() => active && setView('error'))
     return () => {
       active = false
@@ -77,7 +90,13 @@ export default function PaymentResultPage({ language }: { language: Language }) 
         {t[view]}
       </p>
       <p className="bk-summary-note">{t.note}</p>
+      {canResume && <p className="bk-summary-note">{t.resumeHint}</p>}
       <div className="bk-submit-row">
+        {canResume && (
+          <a className="sb-catering-submit" href={`/${language}/catering#catering-booking`}>
+            {t.resume}
+          </a>
+        )}
         {(view === 'pending' || view === 'error') && (
           <button
             type="button"

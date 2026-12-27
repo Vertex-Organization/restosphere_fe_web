@@ -1,0 +1,31 @@
+.sc-date-input {
+  position: relative;
+  display: block;
+}
+
+.sc-date-input > input[type='text'] {
+  width: 100%;
+  padding-right: 44px;
+  cursor: pointer;
+}
+
+.sc-date-icon {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Kept in the layout under the visible field so the calendar opens there, but never seen. */
+.sc-date-input > .sc-date-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}

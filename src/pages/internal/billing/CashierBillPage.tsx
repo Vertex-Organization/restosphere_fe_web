@@ -1,8 +1,15 @@
 import { METHOD_LABEL, REQUEST_TYPE_LABEL, TABLE_STATUS_LABEL } from '../../../api/billing/labels'
 import { formatAmount, formatVnd } from '../../../api/billing/money'
-import { billView, hasPermission, paymentBlock, staffName } from '../../../api/billing/selectors'
+import {
+  billView,
+  cleaningNote,
+  hasPermission,
+  paymentBlock,
+  staffName,
+} from '../../../api/billing/selectors'
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon } from '../../../components/billing/Icon'
+import { MergedTables } from '../../../components/billing/MergedTables'
 import {
   Alert,
   BillStatusBadge,
@@ -31,10 +38,11 @@ export default function CashierBillPage({ id }: { id: string }) {
     )
   }
 
-  const { bill, table, session } = view
+  const { bill, session, table } = view
   const block = paymentBlock(data, view, user)
   const paid = bill.status === 'PAID'
-  const canPay = !block || block.code === 'TRANSFER_PENDING'
+  const canPay =
+    !block || block.code === 'TRANSFER_PENDING' || block.code === 'NOTHING_DUE'
 
   return (
     <div className="c-bill-page">
@@ -43,7 +51,10 @@ export default function CashierBillPage({ id }: { id: string }) {
           <Icon name="chevronLeft" />
           Quầy
         </Link>
-        <h2 className="c-page-title">Bàn {table.code}</h2>
+        <h2 className="c-page-title">
+          Bàn {view.representative.code}
+          <MergedTables view={view} />
+        </h2>
         <BillStatusBadge status={bill.status} />
         <span className="c-bill-code">{bill.code}</span>
         <div className="c-page-actions">
@@ -56,7 +67,7 @@ export default function CashierBillPage({ id }: { id: string }) {
           {!paid &&
             (canPay ? (
               <Link to={cashierPaths.payment(bill.id)} className="k-btn k-btn--primary">
-                Thanh toán {formatVnd(view.remaining)}
+                {view.remaining > 0 ? `Thanh toán ${formatVnd(view.remaining)}` : 'Đóng hóa đơn 0đ'}
               </Link>
             ) : (
               <button type="button" className="k-btn k-btn--primary" disabled title={block?.text}>
@@ -65,7 +76,7 @@ export default function CashierBillPage({ id }: { id: string }) {
             ))}
         </div>
       </div>
-      {block && !paid && block.code !== 'TRANSFER_PENDING' && (
+      {block && !paid && block.code !== 'TRANSFER_PENDING' && block.code !== 'NOTHING_DUE' && (
         <Alert tone="warning" icon="info">
           {block.text}
         </Alert>
@@ -101,7 +112,7 @@ export default function CashierBillPage({ id }: { id: string }) {
             <div className="c-facts c-facts--flat">
               <div>
                 <span>Khách</span>
-                <b>{session.guests}</b>
+                <b>{view.guests}</b>
               </div>
               <div>
                 <span>Phục vụ</span>
@@ -113,7 +124,7 @@ export default function CashierBillPage({ id }: { id: string }) {
               </div>
               <div>
                 <span>Bàn</span>
-                <b>{TABLE_STATUS_LABEL[table.status]}</b>
+                <b>{paid ? cleaningNote(view) : TABLE_STATUS_LABEL[table.status]}</b>
               </div>
             </div>
           </section>

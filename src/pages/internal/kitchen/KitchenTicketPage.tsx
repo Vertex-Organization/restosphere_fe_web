@@ -246,6 +246,12 @@ export default function KitchenTicketPage({ id }: { id: string }) {
                       {item.rejectionReason && (
                         <span className="k-cell-danger">Lý do từ chối: {item.rejectionReason}</span>
                       )}
+                      {item.cancel?.status === 'PENDING' && (
+                        <span className="k-cell-danger">
+                          {item.cancel.requestedByName ?? 'Phục vụ'} xin hủy món (chờ duyệt, vẫn
+                          làm tiếp): {item.cancel.reason}
+                        </span>
+                      )}
                       {item.cancellationReason && (
                         <span className="k-cell-danger">Lý do hủy: {item.cancellationReason}</span>
                       )}

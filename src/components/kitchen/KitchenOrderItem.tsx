@@ -14,12 +14,14 @@ export function KitchenActionConfirmDialog({
   action,
   items,
   tableCode,
+  title,
   onClose,
   onConfirm,
 }: {
   action: KitchenItemAction
   items: Item[]
   tableCode: string
+  title?: string
   onClose: () => void
   onConfirm: () => void
 }) {
@@ -56,7 +58,9 @@ export function KitchenActionConfirmDialog({
             <Icon name={starting ? 'utensils' : 'checkCircle'} size={20} />
           </span>
           <div>
-            <h2 id={titleId}>{starting ? 'Xác nhận bắt đầu món?' : 'Xác nhận hoàn thành món?'}</h2>
+            <h2 id={titleId}>
+              {title ?? (starting ? 'Xác nhận bắt đầu món?' : 'Xác nhận hoàn thành món?')}
+            </h2>
             <p id={descriptionId}>
               {starting
                 ? 'Món sẽ chuyển sang Đang chế biến và ghi nhận người bắt đầu.'

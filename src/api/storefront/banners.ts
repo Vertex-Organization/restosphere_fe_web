@@ -1,4 +1,6 @@
-import { createLocalStore, isArray, newId } from './store'
+import { authenticatedRequest } from '../auth'
+import { apiRequest } from '../client'
+import { createRemoteStore } from './store'
 
 export interface Banner {
   id: string
@@ -13,8 +15,14 @@ export type BannerDraft = Omit<Banner, 'id'>
 export const BANNER_TITLE_MAX = 80
 export const BANNER_DESCRIPTION_MAX = 500
 
-const store = createLocalStore<Banner[]>('restosphere.banners.v1', [], isArray)
+const MANAGE = 'storefront/manage/banners'
+
+/** The manager sees every banner, including hidden ones, in the order the home page uses. */
+const store = createRemoteStore<Banner[]>([], () => authenticatedRequest<Banner[]>(MANAGE))
 export const useBanners = store.use
+
+/** What the public home page shows: visible banners only, no login needed. */
+export const loadPublicBanners = () => apiRequest<Banner[]>('/storefront/banners')
 
 /** In-site path or full http(s) URL. Blocks javascript:, data: and protocol-relative links. */
 export const isSafeLink = (value: string) =>
@@ -37,27 +45,28 @@ export function validateBanner(
   return null
 }
 
-export function saveBanner(draft: BannerDraft, id?: string) {
+const write = async (path: string, method: string, body?: unknown) => {
+  await authenticatedRequest<unknown>(path, {
+    method,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  await store.refresh()
+}
+
+export async function saveBanner(draft: BannerDraft, id?: string) {
   const problem = validateBanner(draft)
   if (problem) throw new Error(problem.message)
   const clean = { ...draft, title: draft.title.trim(), link: draft.link.trim() }
-  const all = store.get()
-  store.set(
-    id ? all.map((b) => (b.id === id ? { ...clean, id } : b)) : [...all, { ...clean, id: newId() }],
-  )
+  await write(id ? `${MANAGE}/${encodeURIComponent(id)}` : MANAGE, id ? 'PUT' : 'POST', clean)
 }
 
-export const removeBanner = (id: string) => store.set(store.get().filter((b) => b.id !== id))
+export const removeBanner = (id: string) => write(`${MANAGE}/${encodeURIComponent(id)}`, 'DELETE')
 
 export function toggleBanner(id: string) {
-  store.set(store.get().map((b) => (b.id === id ? { ...b, visible: !b.visible } : b)))
+  const banner = store.get().find((b) => b.id === id)
+  if (!banner) return Promise.resolve()
+  return saveBanner({ ...banner, visible: !banner.visible }, id)
 }
 
-export function moveBanner(id: string, direction: -1 | 1) {
-  const all = [...store.get()]
-  const from = all.findIndex((b) => b.id === id)
-  const to = from + direction
-  if (from < 0 || to < 0 || to >= all.length) return
-  ;[all[from], all[to]] = [all[to], all[from]]
-  store.set(all)
-}
+export const moveBanner = (id: string, direction: -1 | 1) =>
+  write(`${MANAGE}/${encodeURIComponent(id)}/move`, 'POST', { direction })

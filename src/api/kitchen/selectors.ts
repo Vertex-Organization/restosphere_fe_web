@@ -1,4 +1,5 @@
 import { countUnread } from '../billing/unread'
+import { filterByRange } from './dayGroups'
 import type { KitchenData, KitchenOrder, KitchenOrderItem, StaffMember } from './types'
 
 /** Ticket wait (since the waiter sent it) that turns amber, then red. */
@@ -211,6 +212,26 @@ export function filterActiveDishes(dishes: ActiveDishView[], filter: KitchenFilt
   }
 }
 
+export function tableActionsByRow(
+  eligible: readonly ActiveDishView[],
+  visible: readonly ActiveDishView[],
+) {
+  const firstRowBySession = new Map<string, string>()
+  for (const { item, order } of visible) {
+    if (!firstRowBySession.has(order.sessionId)) firstRowBySession.set(order.sessionId, item.id)
+  }
+
+  const itemsByRow = new Map<string, KitchenOrderItem[]>()
+  for (const { item, order } of eligible) {
+    const rowId = firstRowBySession.get(order.sessionId)
+    if (rowId === undefined) continue
+    const items = itemsByRow.get(rowId)
+    if (items) items.push(item)
+    else itemsByRow.set(rowId, [item])
+  }
+  return itemsByRow
+}
+
 /** Finished dishes are also item-first. The oldest completion stays at the
  * top so the waiter can collect food before it waits too long. */
 export function buildReadyDishQueue(data: KitchenData, now: number): ReadyDishView[] {
@@ -247,6 +268,6 @@ export function buildReadyDishQueue(data: KitchenData, now: number): ReadyDishVi
     )
 }
 
-export function unreadCount(data: KitchenData, userId: string) {
-  return countUnread(data.notifications, userId)
+export function unreadCount(data: KitchenData, userId: string, now: number) {
+  return countUnread(filterByRange(data.notifications, now, '3days'), userId)
 }

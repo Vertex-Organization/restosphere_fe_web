@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client'
 import { Button, SectionCard } from '../../components/admin/ui'
 
 interface Limits {
+  // Kept only because the API still requires it; cashiers no longer grant discounts themselves.
   cashierDiscountPercent: number
   managerApprovalLimit: number
 }
@@ -13,9 +14,8 @@ const MAX_LIMIT = 999_999_999_999
 
 export function DiscountLimitsCard() {
   const [source, setSource] = useState<Limits>()
-  const [percent, setPercent] = useState('')
   const [limit, setLimit] = useState('')
-  const [errors, setErrors] = useState<{ percent?: string; limit?: string }>({})
+  const [error, setError] = useState<string>()
   const [message, setMessage] = useState<{ text: string; error?: boolean }>()
   const [saving, setSaving] = useState(false)
 
@@ -24,7 +24,6 @@ export function DiscountLimitsCard() {
     authenticatedRequest<Limits>(PATH, { signal: controller.signal }).then(
       (next) => {
         setSource(next)
-        setPercent(String(next.cashierDiscountPercent))
         setLimit(String(next.managerApprovalLimit))
       },
       (reason: unknown) => {
@@ -38,41 +37,34 @@ export function DiscountLimitsCard() {
     return () => controller.abort()
   }, [])
 
-  const dirty =
-    !!source &&
-    (percent !== String(source.cashierDiscountPercent) ||
-      limit !== String(source.managerApprovalLimit))
+  const dirty = !!source && limit !== String(source.managerApprovalLimit)
 
   async function save() {
-    const p = percent.trim() === '' ? NaN : Number(percent)
+    if (!source) return
     const l = limit.trim() === '' ? NaN : Number(limit)
-    const next = {
-      percent:
-        Number.isInteger(p) && p >= 0 && p <= 100 ? undefined : 'Nhập số nguyên từ 0 đến 100.',
-      limit:
-        Number.isSafeInteger(l) && l >= 0 && l <= MAX_LIMIT
-          ? undefined
-          : 'Nhập số tiền nguyên không âm.',
-    }
-    setErrors(next)
+    const next =
+      Number.isSafeInteger(l) && l >= 0 && l <= MAX_LIMIT ? undefined : 'Nhập số tiền nguyên không âm.'
+    setError(next)
     setMessage(undefined)
-    if (next.percent || next.limit) return
+    if (next) return
     setSaving(true)
     try {
       const saved = await authenticatedRequest<Limits>(PATH, {
         method: 'PUT',
-        body: JSON.stringify({ cashierDiscountPercent: p, managerApprovalLimit: l }),
+        body: JSON.stringify({
+          cashierDiscountPercent: source.cashierDiscountPercent,
+          managerApprovalLimit: l,
+        }),
       })
       setSource(saved)
-      setPercent(String(saved.cashierDiscountPercent))
       setLimit(String(saved.managerApprovalLimit))
-      setMessage({ text: 'Đã lưu giới hạn giảm giá.' })
+      setMessage({ text: 'Đã lưu hạn mức duyệt giảm giá.' })
     } catch (reason) {
       setMessage({
         text:
           reason instanceof ApiError
             ? reason.detail || reason.message
-            : 'Không lưu được giới hạn giảm giá.',
+            : 'Không lưu được hạn mức duyệt giảm giá.',
         error: true,
       })
     } finally {
@@ -83,41 +75,14 @@ export function DiscountLimitsCard() {
   return (
     <SectionCard
       icon="percent"
-      title="Giới hạn giảm giá"
-      description="Thu ngân tự giảm tối đa theo tỷ lệ này trên hóa đơn. Giảm nhiều hơn cần quản lý duyệt, và quản lý chỉ duyệt được yêu cầu không vượt hạn mức."
+      title="Hạn mức duyệt giảm giá"
+      description="Thu ngân không tự giảm giá: mọi khoản giảm ngoài mã giảm giá đều gửi quản lý duyệt. Quản lý chỉ duyệt được yêu cầu không vượt hạn mức dưới đây."
       action={
         <Button tone="primary" disabled={saving || !dirty} onClick={() => void save()}>
           {saving ? 'Đang lưu…' : 'Lưu'}
         </Button>
       }
     >
-      <div className="a-setting-row">
-        <div>
-          <h3>Thu ngân tự giảm tối đa (%)</h3>
-        </div>
-        <label className="a-compact-field a-field">
-          <span className="a-sr-only">Thu ngân tự giảm tối đa, phần trăm</span>
-          <input
-            className="a-input"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={100}
-            disabled={!source}
-            value={percent}
-            aria-invalid={Boolean(errors.percent)}
-            onChange={(event) => {
-              setPercent(event.target.value)
-              setErrors((old) => ({ ...old, percent: undefined }))
-            }}
-          />
-          {errors.percent && (
-            <small className="a-field-error" role="alert">
-              {errors.percent}
-            </small>
-          )}
-        </label>
-      </div>
       <div className="a-setting-row">
         <div>
           <h3>Hạn mức quản lý được duyệt (đ)</h3>
@@ -132,15 +97,15 @@ export function DiscountLimitsCard() {
             step={100000}
             disabled={!source}
             value={limit}
-            aria-invalid={Boolean(errors.limit)}
+            aria-invalid={Boolean(error)}
             onChange={(event) => {
               setLimit(event.target.value)
-              setErrors((old) => ({ ...old, limit: undefined }))
+              setError(undefined)
             }}
           />
-          {errors.limit && (
+          {error && (
             <small className="a-field-error" role="alert">
-              {errors.limit}
+              {error}
             </small>
           )}
         </label>

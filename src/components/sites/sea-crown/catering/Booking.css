@@ -585,9 +585,26 @@
   color: var(--color-cream);
 }
 
+/* One scrollable row: new categories must not push the toolbar onto extra
+   lines or widen the page. */
 .bk-toolbar .bk-chips {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  min-width: 0;
   margin-bottom: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bk-toolbar .bk-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.bk-toolbar .bk-chip {
+  flex-shrink: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bk-search {
@@ -658,101 +675,59 @@
   list-style: none;
 }
 
-.bk-card {
+/* Dish cards reuse the menu page card (.menu-card); only the order controls are added here. */
+
+.bk-grid .menu-card-button {
+  cursor: default;
+}
+
+.bk-grid .menu-card-desc {
+  padding-right: 0;
+}
+
+.bk-card-open {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
-  border-radius: 18px;
-  background: #fff;
-  transition:
-    transform 0.22s cubic-bezier(0.23, 1, 0.32, 1),
-    border-color 0.22s,
-    box-shadow 0.22s;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.bk-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--color-plum) 35%, transparent);
-  box-shadow: 0 14px 28px -16px rgb(0 0 0 / 24%);
+.bk-card-open:focus-visible {
+  outline: 2px solid var(--color-gold, #c9a56b);
+  outline-offset: -3px;
 }
 
-.bk-card.is-selected {
+.bk-card-action {
+  display: block;
+  padding: 0 18px 18px;
+}
+
+.bk-card-action .bk-add,
+.bk-card-action .bk-stepper,
+.bk-card-action .bk-card-unavailable {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.bk-grid .menu-card.is-selected .menu-card-button {
   border-color: var(--color-plum);
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--color-plum) 25%, transparent),
     0 14px 28px -16px rgb(0 0 0 / 35%);
 }
 
-.bk-card-preview {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-
-.bk-card-media {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 11;
-  overflow: hidden;
-  background: var(--menu-soft);
-  color: color-mix(in srgb, var(--color-dark) 40%, transparent);
-}
-
-.bk-grid--drink .bk-card-media {
-  aspect-ratio: 16 / 11;
-  background: #fff;
-}
-
-.bk-card-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.bk-grid--drink .bk-card-media img {
-  object-fit: contain;
-  padding: 10px;
-}
-
-.bk-card-preview:hover .bk-card-media img {
-  transform: scale(1.04);
-}
-
-.bk-card.is-sold-out .bk-card-media img {
-  filter: grayscale(0.85);
-  opacity: 0.55;
-}
-
-.bk-card-flag {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--color-dark);
-  color: var(--color-cream);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.bk-card-tags {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  display: flex;
-  gap: 5px;
-}
-
 .bk-card-qty-badge {
   position: absolute;
+  z-index: 2;
+  top: 10px;
   right: 10px;
-  bottom: 10px;
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--color-plum);
@@ -760,80 +735,6 @@
   font-size: 11.5px;
   font-weight: 700;
   box-shadow: 0 4px 10px rgb(0 0 0 / 25%);
-}
-
-.bk-card-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 7px;
-  padding: 14px 16px 15px;
-}
-
-.bk-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.bk-card-title-btn {
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-
-.bk-card-name {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--color-dark);
-  transition: color 0.2s;
-}
-
-.bk-card-title-btn:hover .bk-card-name {
-  color: var(--color-plum);
-}
-
-.bk-card-serves {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--menu-soft);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
-.bk-card-desc {
-  display: -webkit-box;
-  overflow: hidden;
-  min-height: 2.9em;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--color-muted);
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.bk-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--color-plum) 10%, transparent);
-}
-
-.bk-card-price {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-plum);
 }
 
 .bk-card-unavailable {
@@ -1164,6 +1065,10 @@
 }
 
 /* Full-width row above the two form columns; must not occupy a grid cell. */
+.bk-form-top:empty {
+  display: none;
+}
+
 .bk-form-top {
   grid-column: 1 / -1;
   display: flex;
@@ -1171,6 +1076,27 @@
   align-items: flex-end;
   gap: 12px;
   margin-bottom: -12px;
+}
+
+.bk-draft-banner {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-gold) 10%, #fff);
+  color: var(--color-ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.bk-draft-banner p {
+  flex: 1 1 320px;
+  margin: 0;
 }
 
 .bk-offline-banner {
@@ -1422,6 +1348,230 @@
 
 /* Visual Seating Area Cards */
 
+/* A zone card plus its "view zone" link; the link sits on the card, outside the radio button. */
+.bk-area-item {
+  position: relative;
+  display: flex;
+}
+
+.bk-area-item > .bk-area-card {
+  flex: 1;
+  padding-bottom: 40px;
+}
+
+.bk-area-view {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-plum);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.bk-area-view:hover,
+.bk-area-view:focus-visible {
+  color: var(--color-dark);
+}
+
+/* Zone 3D view */
+
+/* While the viewer code loads, the crab cover grows out of the button that was pressed. */
+.bk-zone-reveal {
+  display: contents;
+}
+
+.bk-zone-reveal .bk-crab-loader.is-overlay {
+  animation: bk-zone-reveal 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bk-zone-reveal {
+  from {
+    clip-path: circle(14px at var(--ox) var(--oy));
+  }
+  to {
+    clip-path: circle(150vmax at var(--ox) var(--oy));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-zone-reveal .bk-crab-loader.is-overlay {
+    animation: none;
+  }
+}
+
+.bk-zone-dialog {
+  overscroll-behavior: contain;
+  width: min(1080px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: #15110e;
+  color: #f2e8d8;
+  box-shadow: 0 30px 80px -20px rgb(0 0 0 / 60%);
+}
+
+.bk-zone-dialog::backdrop {
+  background: rgb(10 8 6 / 72%);
+  backdrop-filter: blur(4px);
+}
+
+.bk-zone-panel {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px 18px;
+}
+
+.bk-zone-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.bk-zone-head > div {
+  flex: 1;
+}
+
+.bk-zone-eyebrow {
+  color: #c9a46a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.bk-zone-head h2 {
+  margin: 4px 0 6px;
+  font-size: 24px;
+  color: #fbf4e8;
+}
+
+.bk-zone-desc {
+  margin: 0;
+  max-width: 70ch;
+  color: #cbbfae;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.bk-zone-close {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgb(201 164 106 / 40%);
+  border-radius: 999px;
+  background: transparent;
+  color: #f2e8d8;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bk-zone-close:hover {
+  background: rgb(201 164 106 / 16%);
+}
+
+.bk-zone-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0d0b09;
+  cursor: grab;
+}
+
+.bk-zone-stage:active {
+  cursor: grabbing;
+}
+
+.bk-zone-stage canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bk-zone-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #cbbfae;
+  font-size: 14px;
+}
+
+.bk-zone-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bk-zone-angles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bk-zone-angle {
+  padding: 7px 14px;
+  border: 1px solid rgb(201 164 106 / 35%);
+  border-radius: 999px;
+  background: transparent;
+  color: #e9dcc6;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bk-zone-angle:hover {
+  border-color: #c9a46a;
+}
+
+.bk-zone-angle.is-active {
+  border-color: #c9a46a;
+  background: #c9a46a;
+  color: #1a140f;
+}
+
+.bk-zone-rotate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #e9dcc6;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bk-zone-rotate input {
+  accent-color: #c9a46a;
+}
+
+.bk-zone-hint {
+  margin: 0;
+  color: #9d917f;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .bk-zone-panel {
+    padding: 14px;
+  }
+
+  .bk-zone-stage {
+    aspect-ratio: 4 / 3;
+  }
+}
+
 .bk-area-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1453,6 +1603,29 @@
   border-color: var(--color-plum);
   background: var(--menu-soft);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-plum) 20%, transparent);
+}
+
+.bk-area-card.is-full {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--color-muted) 8%, #fff);
+}
+
+.bk-area-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.bk-area-card:disabled:hover {
+  border-color: color-mix(in srgb, var(--color-plum) 16%, transparent);
+}
+
+.bk-area-full {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #b42318 12%, #fff);
+  color: #b42318;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .bk-area-card-top {
@@ -1566,13 +1739,128 @@ html:has(.bk-dup-dialog[open]) {
 }
 
 .bk-dup-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: #fef3c7;
-  color: #b45309;
+  background: #c2410c;
+  color: #fff;
+  /* Room for the pulsing ring, so it never runs into the title below. */
+  margin-bottom: 14px;
+}
+
+/* A soft ring that keeps pulsing and one short shake of the sign, so the warning is noticed. */
+.bk-dup-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #ea580c;
+  animation: bk-dup-ring 1.8s ease-out infinite;
+}
+
+.bk-dup-icon svg {
+  position: relative;
+  animation: bk-dup-shake 0.6s ease-in-out 0.25s 2;
+}
+
+@keyframes bk-dup-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+@keyframes bk-dup-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20%,
+  60% {
+    transform: rotate(-12deg);
+  }
+  40%,
+  80% {
+    transform: rotate(12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-dup-icon::before,
+  .bk-dup-icon svg {
+    animation: none;
+  }
+}
+
+.bk-dup-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-plum);
+}
+
+.bk-dup-slot-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-cream);
+}
+
+.bk-dup-slot-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+}
+
+.bk-dup-slot-row > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.bk-dup-slot-row span {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.bk-dup-slot-row strong {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-dup-slot-row em {
+  font-size: 13px;
+  font-style: normal;
+  color: var(--color-muted);
+}
+
+.bk-dup-panel .bk-dup-slot-code {
+  font-size: 13px;
+}
+
+.bk-dup-panel .bk-dup-rule {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-dark);
 }
 
 .bk-dup-panel h2 {
@@ -1583,37 +1871,121 @@ html:has(.bk-dup-dialog[open]) {
 
 .bk-dup-panel p {
   margin: 0;
+  /* Even line lengths, so a wrapped sentence never leaves one word alone on the last line. */
+  text-wrap: balance;
   font-size: 14px;
   line-height: 1.5;
   color: var(--color-muted);
 }
 
-.bk-dup-code {
+/* The code step slides in from the right. */
+.bk-otp-panel {
+  animation: bk-step-in 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes bk-step-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-otp-panel {
+    animation: none;
+  }
+}
+
+.bk-otp-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--color-plum);
+  color: var(--color-cream);
+}
+
+.bk-otp-row {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   width: 100%;
-  padding: 12px 16px;
-  border: 1px dashed color-mix(in srgb, var(--color-plum) 35%, transparent);
+}
+
+.bk-otp-input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-plum) 30%, transparent);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--color-plum) 5%, transparent);
-}
-
-.bk-dup-code span {
-  font-size: 12px;
-  color: var(--color-muted);
-}
-
-.bk-dup-code strong {
   font-size: 22px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--color-plum);
+  letter-spacing: 0.4em;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.bk-dup-panel .bk-dup-hint {
+.bk-otp-input:focus {
+  outline: 2px solid var(--color-plum);
+  outline-offset: 1px;
+}
+
+.bk-otp-input[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+
+.bk-otp-input:disabled {
+  background: color-mix(in srgb, var(--color-plum) 5%, #fff);
+}
+
+.bk-otp-row .bk-otp-send {
+  flex: none;
+  margin-top: 0;
+  padding-inline: 18px;
+  white-space: nowrap;
+}
+
+.bk-otp-row .bk-otp-send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bk-dup-panel .bk-otp-note {
   font-size: 13px;
+}
+
+.bk-dup-panel .bk-otp-error {
+  font-size: 13px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+.bk-editing-banner {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--color-plum);
+  color: var(--color-cream);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.bk-editing-banner p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.bk-editing-banner strong {
+  display: block;
+}
+
+.bk-editing-banner .bk-link {
+  color: var(--color-cream);
 }
 
 .bk-dup-actions {
@@ -1629,20 +2001,6 @@ html:has(.bk-dup-dialog[open]) {
   margin-top: 0;
   text-align: center;
   text-decoration: none;
-}
-
-.bk-dup-secondary {
-  padding: 12px 28px;
-  border: 1px solid color-mix(in srgb, var(--color-plum) 30%, transparent);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--color-plum);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.bk-dup-secondary:disabled {
-  opacity: 0.6;
 }
 
 .bk-dup-actions .bk-link {
@@ -2036,7 +2394,7 @@ html:has(.bk-dup-dialog[open]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px 20px;
 }
 
@@ -2131,10 +2489,6 @@ html:has(.bk-dup-dialog[open]) {
     gap: 12px;
   }
 
-  .bk-card-body {
-    padding: 16px;
-  }
-
   .bk-cart-bar {
     border-radius: 20px;
     padding: 14px 16px;
@@ -2177,40 +2531,19 @@ html:has(.bk-dup-dialog[open]) {
   }
 }
 
-/* Narrow dish cards (2 columns on phones, 3–5 columns on tablets/desktop):
-   stack the name above the portion size and the price above a full-width
-   add button, so neither the name nor the button gets squeezed or clipped. */
-.bk-card {
+/* Narrow dish cards: the add button and the stepper fill the card width. */
+.bk-grid .menu-card {
   container-type: inline-size;
 }
 
 @container (max-width: 250px) {
-  .bk-card-body {
-    padding: 12px 12px 14px;
+  .bk-card-action {
+    padding: 0 12px 14px;
   }
 
-  .bk-card-head {
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .bk-card-name {
-    font-size: 15px;
-  }
-
-  .bk-card-footer {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .bk-card-price {
-    font-size: 14px;
-  }
-
-  .bk-add,
-  .bk-stepper,
-  .bk-card-unavailable {
+  .bk-card-action .bk-add,
+  .bk-card-action .bk-stepper,
+  .bk-card-action .bk-card-unavailable {
     width: 100%;
     min-width: 0;
     text-align: center;
@@ -2244,4 +2577,353 @@ html:has(.bk-dup-dialog[open]) {
   border: 1px solid color-mix(in srgb, var(--color-plum) 15%, transparent);
   border-radius: 12px;
   background: #fff;
+}
+
+.bk-zone-time {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Full screen: the dialog fills the window and the 3D view takes all the room left. */
+.bk-zone-dialog.is-full {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+}
+
+.bk-zone-dialog.is-full .bk-zone-panel {
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  box-sizing: border-box;
+}
+
+.bk-zone-dialog.is-full .bk-zone-stage {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+
+.bk-zone-dialog.is-full .bk-zone-desc {
+  display: none;
+}
+
+/* Crab loader shown while a zone's 3D view loads. Transforms only, so it keeps moving. */
+.bk-crab-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 40%, #2a201a 0%, #120e0b 70%);
+  color: #e9dcc6;
+  text-align: center;
+}
+
+.bk-crab-loader.is-overlay {
+  position: fixed;
+  z-index: 9500;
+  background: rgb(10 8 6 / 82%);
+  backdrop-filter: blur(4px);
+}
+
+.bk-crab-track {
+  position: relative;
+  width: 260px;
+  height: 120px;
+  border-bottom: 1px solid rgb(201 164 106 / 45%);
+}
+
+.bk-crab-walker {
+  position: absolute;
+  left: calc(50% - 60px);
+  bottom: 0;
+  width: 120px;
+  height: 84px;
+  animation: bk-crab-walk 2.6s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.bk-crab-walker .sb-intro-crab {
+  position: absolute;
+  inset: auto 0 0;
+  top: auto;
+  width: 120px;
+  height: 84px;
+  color: #c9a56b;
+  transform: none;
+  animation: bk-crab-bob 0.32s ease-in-out infinite alternate;
+}
+
+.bk-crab-walker .sb-intro-crab-fill {
+  fill: #2a201a;
+}
+
+.bk-crab-walker [data-crab-leg] {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: bk-crab-leg 0.32s ease-in-out infinite alternate;
+}
+
+.bk-crab-walker [data-crab-leg='b'] {
+  animation-delay: -0.16s;
+}
+
+.bk-crab-walker [data-crab-claw] {
+  transform-box: fill-box;
+  transform-origin: 90% 90%;
+  animation: bk-crab-snap 0.9s ease-in-out infinite;
+}
+
+/* A little plate of seafood carried above the shell. */
+.bk-crab-plate {
+  position: absolute;
+  left: 34px;
+  top: -6px;
+  width: 52px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #fbfaf6 0 40%, #d8cfc0 41% 60%, #c9a56b 61%);
+  box-shadow: 0 6px 0 -4px #c9a56b;
+  animation: bk-crab-bob 0.32s ease-in-out infinite alternate;
+}
+
+.bk-crab-plate::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: -6px;
+  width: 20px;
+  height: 10px;
+  border-radius: 10px 10px 4px 4px;
+  background: #b40000;
+}
+
+.bk-crab-bubble {
+  position: absolute;
+  bottom: 30px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid rgb(201 164 106 / 60%);
+  border-radius: 50%;
+  opacity: 0;
+  animation: bk-crab-bubble 2.4s ease-out infinite;
+}
+
+.bk-crab-bubble.b1 {
+  left: 30%;
+}
+
+.bk-crab-bubble.b2 {
+  left: 55%;
+  width: 6px;
+  height: 6px;
+  animation-delay: 0.8s;
+}
+
+.bk-crab-bubble.b3 {
+  left: 72%;
+  animation-delay: 1.6s;
+}
+
+.bk-crab-text {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bk-crab-progress {
+  width: 220px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(201 164 106 / 18%);
+}
+
+.bk-crab-progress span {
+  display: block;
+  height: 100%;
+  background: #c9a56b;
+  transform-origin: left;
+  transition: transform 0.4s ease;
+}
+
+@keyframes bk-crab-walk {
+  from {
+    transform: translateX(-80px);
+  }
+  to {
+    transform: translateX(80px);
+  }
+}
+
+@keyframes bk-crab-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes bk-crab-leg {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes bk-crab-snap {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  70% {
+    transform: rotate(-14deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes bk-crab-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px) scale(1.1);
+  }
+}
+
+/* What the guest waits for after booking: one labelled line per fact. */
+.bk-done-reply {
+  display: grid;
+  gap: 0;
+  margin: 4px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
+}
+
+.bk-done-reply > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
+}
+
+.bk-done-reply dt {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.bk-done-reply dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bk-done-thanks {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Hotline ticker along the bottom edge of the ticket, right to left, looping. */
+.bk-done-hotline {
+  margin: 0 -36px -36px;
+  overflow: hidden;
+  border-top: 1px solid color-mix(in srgb, var(--color-plum) 14%, transparent);
+  border-radius: 0 0 22px 22px;
+  background: color-mix(in srgb, var(--color-plum) 6%, transparent);
+}
+
+.bk-done-hotline-track {
+  display: flex;
+  width: max-content;
+  animation: bk-ticker 32s linear infinite;
+}
+
+.bk-done-hotline:hover .bk-done-hotline-track {
+  animation-play-state: paused;
+}
+
+.bk-done-hotline p {
+  margin: 0;
+  padding: 12px 0;
+  padding-right: 72px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.bk-done-hotline a {
+  color: var(--color-plum);
+  font-weight: 700;
+}
+
+@keyframes bk-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-crab-walker,
+  .bk-crab-walker *,
+  .bk-crab-plate,
+  .bk-crab-bubble,
+  .bk-done-hotline-track {
+    animation: none;
+  }
+}
+
+/* Contact field errors (name, phone, email): red border and message right under the input */
+
+.sb-catering-field > p.bk-error {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 17px;
+  font-weight: 600;
+  color: #c0392b;
+}
+
+.sb-catering-field input[aria-invalid='true'] {
+  border-color: #c0392b;
+  background: #fff8f7;
+}
+
+.sb-catering-field input[aria-invalid='true']:focus {
+  border-color: #c0392b;
+  box-shadow: 0 0 0 2px rgb(192 57 43 / 18%);
+}
+
+@media (max-width: 767px) {
+  .bk-done-reply > div {
+    grid-template-columns: 1fr;
+  }
+
+  .bk-done-hotline {
+    margin: 0 -18px -22px;
+  }
+}
+
+/* The booking code never breaks across lines, even on 320px phones. */
+.bk-done .bk-ticket-code-box strong {
+  white-space: nowrap;
+  font-size: clamp(20px, 6.4vw, 26px);
 }

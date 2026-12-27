@@ -16,18 +16,22 @@ function requireValue(condition: unknown, message: string, field?: string): asse
 const permissions: Record<ManagerCommand['type'], Permission | null> = {
   'reservation.move': 'reservations.edit',
   'table.update': 'tables.edit',
+  'table.move': 'tables.edit',
   'area.update': 'tables.edit',
   'area.create': 'tables.edit',
   'area.delete': 'tables.edit',
   'table.create': 'tables.edit',
   'table.delete': 'tables.edit',
+  'floorPlan.save': 'tables.edit',
+  'floorPlan.image.upload': 'tables.edit',
+  'floorPlan.image.remove': 'tables.edit',
   'employee.assign': 'employees.assign',
   'shift.save': 'shifts.manage',
   'menu.save': 'menu.manage',
   'menu.delete': 'menu.manage',
   'category.save': 'menu.manage',
   'category.delete': 'menu.manage',
-  'itemCancel.decide': null, // decided on the server, which enforces the manager role
+  'approval.decide': null, // decided on the server, which enforces the manager role
   'notification.read': null,
 }
 // Same default as the staff app's reservation settings (Admin `bufferMinutes`); copied, not imported across apps.
@@ -61,6 +65,35 @@ export function applyManagerCommand(
   let text = ''
   const areaExists = (id: string) => data.areas.some((a) => a.id === id)
   switch (command.type) {
+    case 'table.move': {
+      const table = data.tables.find((t) => t.id === command.id)
+      const area = data.areas.find((a) => a.id === command.areaId)
+      requireValue(table && area?.floorZone, 'Không tìm thấy bàn hoặc vị trí khu vực.')
+      const limit = area.floorZone === 3 ? 12 : 4
+      requireValue(
+        Number.isInteger(command.floorSlot) && command.floorSlot >= 0 && command.floorSlot < limit,
+        'Vị trí không hợp lệ.',
+      )
+      const occupant = data.tables.find(
+        (t) => t.id !== table.id && t.areaId === area.id && t.floorSlot === command.floorSlot,
+      )
+      if (occupant) {
+        requireValue(table.floorSlot != null, 'Bàn chưa có vị trí để đổi chỗ.')
+        occupant.areaId = table.areaId
+        occupant.floorSlot = table.floorSlot
+      } else {
+        requireValue(
+          table.areaId === area.id ||
+            data.tables.filter((t) => t.areaId === area.id).length < limit,
+          'Khu vực đã đầy.',
+        )
+      }
+      table.areaId = area.id
+      table.floorSlot = command.floorSlot
+      entityId = table.id
+      text = `Di chuyển bàn ${table.code}`
+      break
+    }
     case 'area.update': {
       const area = data.areas.find((a) => a.id === command.area.id)
       requireValue(area, 'Không tìm thấy khu vực.')

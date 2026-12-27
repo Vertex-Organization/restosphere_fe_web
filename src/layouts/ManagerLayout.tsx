@@ -3,6 +3,8 @@ import { managerSignOut, useManagerUser } from '../api/manager/auth'
 import { useManagerData } from '../hooks/manager/ManagerDataProvider'
 import { Icon } from '../components/manager/ui'
 import type { IconName } from '../components/billing/Icon'
+import { useAutoDismiss } from '../hooks/useAutoDismiss'
+import { TOAST_SUCCESS_MS } from '../hooks/toastTiming'
 import { StaffWorkspace } from './StaffWorkspace'
 import { WorkspacePageSearch } from './WorkspacePageSearch'
 import { managerPath, useManagerUrl, type ManagerPage } from '../routes/managerRouter'
@@ -20,6 +22,7 @@ const NAV: {
   { page: 'orders', label: 'Đơn hàng', icon: 'list' },
   { page: 'kitchen', label: 'Giám sát bếp', icon: 'cookingPot' },
   { page: 'approvals', label: 'Chờ duyệt', icon: 'checkCircle' },
+  // Demo scope: incidents remain accessible by URL only.
   {
     page: 'menu',
     label: 'Món ăn',
@@ -28,10 +31,8 @@ const NAV: {
     group: 'Thực đơn',
   },
   { page: 'categories', label: 'Danh mục', icon: 'list' },
-  { page: 'banners', label: 'Ảnh quảng bá', icon: 'image', group: 'Cửa hàng' },
-  { page: 'customers', label: 'Khách hàng', icon: 'users', group: 'Khách hàng' },
-  { page: 'employees', label: 'Nhân viên', icon: 'user', group: 'Nhân sự' },
-  { page: 'shifts', label: 'Ca làm', icon: 'clipboard' },
+  // Banner and customer management are also outside the demo navigation.
+  // Staffing (employees, shifts) is out of scope for this phase: hidden from the menu, APIs kept.
   { page: 'discounts', label: 'Mã giảm giá', icon: 'percent', group: 'Kinh doanh' },
   { page: 'reports', label: 'Báo cáo', icon: 'cash' },
 ]
@@ -52,6 +53,7 @@ const MANAGER_TITLES: Record<ManagerPage, string> = {
   customers: 'Khách hàng',
   discounts: 'Mã giảm giá',
   approvals: 'Chờ duyệt',
+  incidents: 'Sự cố',
   reports: 'Doanh thu & báo cáo',
   notifications: 'Thông báo',
   profile: 'Cá nhân',
@@ -66,10 +68,9 @@ export function ManagerLayout({
 }) {
   const { data, error, notice, refresh, dismiss } = useManagerData()
   const { url } = useManagerUrl()
+  const toastHandlers = useAutoDismiss(notice, TOAST_SUCCESS_MS, dismiss)
   const user = useManagerUser()!
-  const pending =
-    (data?.tableChanges.filter((a) => a.status === 'PENDING').length ?? 0) +
-    (data?.itemCancels.filter((a) => a.status === 'PENDING').length ?? 0)
+  const pending = data?.approvals.filter((a) => a.status === 'PENDING').length ?? 0
   const unread = data?.notifications.filter((n) => !n.readBy.includes(user.id)).length ?? 0
   const nav = NAV.map(({ children, ...item }) => ({
     ...item,
@@ -114,7 +115,7 @@ export function ManagerLayout({
       }
       overlay={
         notice && (
-          <div className="m-toast" role="status">
+          <div className="m-toast" role="status" {...toastHandlers}>
             <Icon name="checkCircle" />
             <span>{notice}</span>
             <button type="button" aria-label="Đóng thông báo" onClick={dismiss}>

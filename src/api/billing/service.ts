@@ -82,6 +82,7 @@ interface BillDto {
   id: string
   code: string
   sessionId: string
+  representativeTableId?: string | null
   status: string
   version: number
   createdAt: string
@@ -97,6 +98,8 @@ interface BillDto {
   } | null
   deposit?: number | null
   outstanding?: number | null
+  depositRefund?: number | null
+  depositSurplusMethod?: 'REFUND_CASH' | 'VOLUNTARY' | null
   totals: Bill['totals']
   history?: Bill['history'] | null
 }
@@ -154,6 +157,7 @@ interface ShiftDto {
   expectedCash?: number | null
   countedCash?: number | null
   closingNote?: string | null
+  cashRefunds?: number | null
 }
 interface NotificationDto {
   id: string
@@ -171,6 +175,7 @@ interface ConfigDto {
   serviceChargeRate?: number | null
   taxRate?: number | null
   methods?: Record<string, boolean> | null
+  shiftsEnabled?: boolean | null
 }
 interface MeDto {
   id: string
@@ -188,11 +193,12 @@ const REQUEST_TYPES: RequestType[] = [
   'PAYMENT_VOID',
   'MERGE_TABLE',
   'SPLIT_TABLE',
+  'CANCEL_ITEM',
 ]
 const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'VOIDED']
 const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'PAYOS', 'MANUAL_TRANSFER']
 const REQUEST_STATUSES: RequestStatus[] = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN']
-const BILL_STATUSES: BillStatus[] = ['UNPAID', 'PAYMENT_REQUESTED', 'PAID']
+const BILL_STATUSES: BillStatus[] = ['UNPAID', 'PAID']
 
 const mode = (value: string): DiscountMode => (value === 'AMOUNT' ? 'AMOUNT' : 'PERCENT')
 
@@ -212,6 +218,7 @@ function toBill(dto: BillDto): Bill {
     id: dto.id,
     code: dto.code,
     sessionId: dto.sessionId,
+    ...(dto.representativeTableId ? { representativeTableId: dto.representativeTableId } : {}),
     status,
     version: dto.version,
     createdAt: dto.createdAt,
@@ -220,6 +227,8 @@ function toBill(dto: BillDto): Bill {
     ...(discount ? { discount } : {}),
     ...(dto.deposit ? { deposit: dto.deposit } : {}),
     ...(dto.outstanding != null ? { outstanding: dto.outstanding } : {}),
+    ...(dto.depositRefund ? { depositRefund: dto.depositRefund } : {}),
+    ...(dto.depositSurplusMethod ? { depositSurplusMethod: dto.depositSurplusMethod } : {}),
     totals: dto.totals,
     history: (dto.history ?? []).map((event) => ({
       ...event,
@@ -253,7 +262,7 @@ function toPayment(dto: PaymentDto): Payment {
   }
 }
 
-/** Request types without a cashier UI counterpart (CANCEL_ITEM, RESERVATION, MENU_STATUS) are dropped. */
+/** Request types without a cashier UI counterpart (RESERVATION, MENU_STATUS) are dropped. */
 function toRequest(dto: RequestDto): CashierRequest | null {
   const type = REQUEST_TYPES.find((value) => value === dto.type)
   const status = REQUEST_STATUSES.find((value) => value === dto.status)
@@ -299,6 +308,7 @@ function toShift(dto: ShiftDto): CashierShift {
     ...(dto.expectedCash != null ? { expectedCash: dto.expectedCash } : {}),
     ...(dto.countedCash != null ? { countedCash: dto.countedCash } : {}),
     ...(dto.closingNote ? { closingNote: dto.closingNote } : {}),
+    ...(dto.cashRefunds ? { cashRefunds: dto.cashRefunds } : {}),
   }
 }
 
@@ -323,6 +333,8 @@ function toConfig(dto: ConfigDto, base: BillingConfig): BillingConfig {
     serviceChargeRate: dto.serviceChargeRate ?? null,
     taxRate: dto.taxRate ?? null,
     methods: { ...base.methods, ...(dto.methods ?? {}) },
+    // An older server without the flag still runs shifts.
+    shiftsEnabled: dto.shiftsEnabled ?? true,
   }
 }
 
@@ -402,6 +414,13 @@ export const cashierService: CashierService = {
         ref = command.billId
         summary = `Đã áp mã ${command.code}`
         break
+      case 'request-void':
+        await post(`cashier/payments/${id(command.paymentId)}/void-requests`, {
+          reason: command.reason,
+        })
+        ref = command.paymentId
+        summary = 'Đã gửi yêu cầu hủy giao dịch cho quản lý'
+        break
       case 'withdraw-request':
         await post(`cashier/requests/${id(command.requestId)}/withdraw`)
         ref = command.requestId
@@ -414,13 +433,6 @@ export const cashierService: CashierService = {
         })
         ref = command.requestId
         summary = command.approve ? 'Đã duyệt yêu cầu' : 'Đã từ chối yêu cầu'
-        break
-      case 'return-payment-request':
-        await post(`cashier/bills/${id(command.billId)}/return-payment-request`, {
-          billVersion: command.billVersion,
-          reason: command.reason,
-        })
-        summary = 'Đã trả yêu cầu thanh toán về cho phục vụ'
         break
       case 'pay-cash':
         ref = (
@@ -444,6 +456,7 @@ export const cashierService: CashierService = {
       case 'close-zero':
         await post(`cashier/bills/${id(command.billId)}/close-zero`, {
           billVersion: command.billVersion,
+          ...(command.surplus ? { surplus: command.surplus } : {}),
         })
         ref = command.billId
         summary = 'Đã đóng hóa đơn 0đ'

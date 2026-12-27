@@ -12,10 +12,10 @@ const { cashierNotificationPresentation } = await import(
 )
 
 test('cashier notifications use the expected presentation for supported kinds', () => {
-  assert.deepEqual(cashierNotificationPresentation('PAYMENT_REQUEST'), {
-    icon: 'receipt',
-    tone: 'primary',
-    label: 'Yêu cầu thanh toán',
+  assert.deepEqual(cashierNotificationPresentation('TRANSFER_RECEIVED'), {
+    icon: 'bank',
+    tone: 'success',
+    label: 'Đã nhận chuyển khoản',
   })
   assert.deepEqual(cashierNotificationPresentation('TRANSFER_FAILED'), {
     icon: 'xCircle',

@@ -14,6 +14,7 @@ import type {
   KitchenNotification,
   KitchenOrder,
   KitchenOrderItem,
+  KitchenPreorder,
   MenuAvailability,
   MenuItem,
   MenuStatusRequest,
@@ -63,6 +64,8 @@ const send = <T>(method: 'POST' | 'PATCH', path: string, body: unknown) =>
   call(authenticatedRequest<T>(path, { method, body: JSON.stringify(body) }))
 const post = <T>(path: string, body: unknown) => send<T>('POST', path, body)
 const patch = <T>(path: string, body: unknown) => send<T>('PATCH', path, body)
+// KitchenItemsRequest accepts at most 50 versioned item references per request.
+const MAX_TRANSITION_ITEMS = 50
 
 // --- Backend DTOs (Kitchen*Response.java) -> types.ts -----------------------
 // The backend serialises absent values as null and has a few wider enums.
@@ -188,9 +191,11 @@ function toNotification(dto: NotificationDto): KitchenNotification {
 }
 
 async function load(): Promise<KitchenData> {
-  const [snapshot, dtos, menuItems, menuRequests, incidents, notifications] = await Promise.all([
+  const [snapshot, dtos, preorders, menuItems, menuRequests, incidents, notifications] =
+    await Promise.all([
     call(authenticatedRequest<KitchenData>('workspaces/kitchen')),
     call(authenticatedRequest<KitchenOrderDto[]>('kitchen/orders')),
+    call(authenticatedRequest<KitchenPreorder[] | null>('kitchen/preorders')),
     call(authenticatedRequest<MenuItemDto[] | null>('kitchen/menu-items')),
     call(authenticatedRequest<MenuRequestDto[] | null>('kitchen/menu-requests')),
     call(authenticatedRequest<IncidentDto[] | null>('kitchen/incidents')),
@@ -206,6 +211,7 @@ async function load(): Promise<KitchenData> {
     ...snapshot,
     orders,
     items,
+    preorders: (preorders ?? []).map((p) => ({ ...p, items: p.items ?? [], tables: p.tables ?? [] })),
     menuItems: (menuItems ?? []).map(toMenuItem),
     menuRequests: (menuRequests ?? []).flatMap((dto) => toMenuRequest(dto) ?? []),
     incidents: (incidents ?? []).map(toIncident),
@@ -217,12 +223,35 @@ export const kitchenService: KitchenService = {
   load,
   async execute(_actor, command) {
     let summary: string
-    if (command.type === 'start') {
-      await post<KitchenOrderItem[]>('kitchen/items/start', { items: command.items })
-      summary = `Đã bắt đầu ${command.items.length} món`
-    } else if (command.type === 'complete') {
-      await post<KitchenOrderItem[]>('kitchen/items/complete', { items: command.items })
-      summary = `Đã hoàn thành ${command.items.length} món`
+    if (command.type === 'start' || command.type === 'complete') {
+      const { items, type } = command
+      const endpoint = type === 'start' ? 'kitchen/items/start' : 'kitchen/items/complete'
+      let offset = 0
+      do {
+        await post<KitchenOrderItem[]>(endpoint, {
+          items: items.slice(offset, offset + MAX_TRANSITION_ITEMS),
+        })
+        offset += MAX_TRANSITION_ITEMS
+      } while (offset < items.length)
+      summary = `Đã ${type === 'start' ? 'bắt đầu' : 'hoàn thành'} ${items.length} món`
+    } else if (command.type === 'start-preorder' || command.type === 'complete-preorder') {
+      const { items, type } = command
+      const endpoint =
+        type === 'start-preorder'
+          ? 'kitchen/preorders/items/start'
+          : 'kitchen/preorders/items/complete'
+      let offset = 0
+      do {
+        await post(endpoint, { items: items.slice(offset, offset + MAX_TRANSITION_ITEMS) })
+        offset += MAX_TRANSITION_ITEMS
+      } while (offset < items.length)
+      summary = `Đã ${type === 'start-preorder' ? 'bắt đầu' : 'hoàn thành'} ${items.length} món đặt trước`
+    } else if (command.type === 'reject-preorder') {
+      await post(`kitchen/preorders/items/${encodeURIComponent(command.itemId)}/reject`, {
+        version: command.version,
+        reason: command.reason,
+      })
+      summary = 'Đã từ chối món đặt trước'
     } else if (command.type === 'reject') {
       await post<KitchenOrderItem[]>(`kitchen/items/${encodeURIComponent(command.itemId)}/reject`, {
         version: command.version,

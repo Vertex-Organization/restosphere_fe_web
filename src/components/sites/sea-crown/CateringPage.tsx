@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
+import { usePublicRestaurant } from '../../../api/storefront/restaurant'
+import { telHref } from '../../../api/storefront/restaurantView'
 import { useMenuData } from '../../../hooks/useMenuData'
 import { BookingForm } from './catering/BookingForm'
 import { BOOKING_COPY, type Cart } from './catering/bookingCopy'
 import { PreorderMenu } from './catering/PreorderMenu'
+import { normalizeGuestCount } from './catering/guestSeating'
+import { loadDraft } from './catering/bookingDraft'
+import { forgetGrant, readGrant } from './catering/changeHandoff'
 import { asset, type Language } from './siteData'
 import './CateringPage.css'
 import './catering/Booking.css'
@@ -124,14 +129,44 @@ function ImageStream({ images, offset = false }: { images: string[]; offset?: bo
   )
 }
 
+/** Contact links from Admin › Thông tin nhà hàng; hidden until one is configured. */
+function CateringContact({ question }: { question: string }) {
+  const restaurant = usePublicRestaurant()
+  const email = restaurant?.email.trim() ?? ''
+  const tel = telHref(restaurant?.hotline)
+  if (!email && !tel) return null
+  return (
+    <div className="sb-catering-contact">
+      <p>{question}</p>
+      <div>
+        {email && <a href={`mailto:${email}`}>{email}</a>}
+        {tel && <a href={tel}>{restaurant?.hotline}</a>}
+      </div>
+    </div>
+  )
+}
+
 export default function CateringPage({ language }: { language: Language }) {
   const t = copy[language]
   const b = BOOKING_COPY[language]
   const { state, retry } = useMenuData()
   const data = state.status === 'ready' ? state.data : null
   // Pre-ordered dishes and guest count, shared by the dish picker and the booking form.
-  const [cart, setCart] = useState<Cart>({})
-  const [guests, setGuests] = useState(4)
+  // A booking the guest filled in during the last day (for example before a failed deposit payment)
+  // comes back with its dishes and guest count.
+  // A booking verified on the search page opens here to be changed; otherwise the saved draft does.
+  const [grant] = useState(() => readGrant())
+  // The change token is good for one save; a later visit starts a fresh booking.
+  useEffect(() => {
+    if (grant) forgetGrant()
+  }, [grant])
+  const [draft] = useState(() => (grant ? null : loadDraft()))
+  const [cart, setCart] = useState<Cart>(() =>
+    grant
+      ? Object.fromEntries(grant.reservation.items.map((line) => [line.dishId, line.quantity]))
+      : (draft?.cart ?? {}),
+  )
+  const [guests, setGuests] = useState(() => grant?.reservation.guests ?? draft?.guests ?? 4)
   const setQuantity = (dishId: string, quantity: number) =>
     setCart((current) => {
       const next = { ...current }
@@ -141,7 +176,7 @@ export default function CateringPage({ language }: { language: Language }) {
     })
   const applyPartySet = (items: Cart, recommendedGuests: number) => {
     setCart({ ...items })
-    setGuests((current) => Math.max(current, recommendedGuests))
+    setGuests((current) => normalizeGuestCount(Math.max(current, recommendedGuests)))
   }
 
   return (
@@ -167,14 +202,7 @@ export default function CateringPage({ language }: { language: Language }) {
                 {t.preorder}
               </a>
             </div>
-            <div className="sb-catering-contact">
-              <p>{t.questions}</p>
-              <div>
-                <a href="mailto:orders@thesandwichbar.nl">orders@thesandwichbar.nl</a>
-                <a href="tel:0615657447">06-15657447</a>
-                <a href="tel:0615004988">06-15004988</a>
-              </div>
-            </div>
+            <CateringContact question={t.questions} />
           </div>
           <div className="sb-catering-streams">
             <ImageStream images={oddImages} />
@@ -205,12 +233,14 @@ export default function CateringPage({ language }: { language: Language }) {
           <div className="bk-booking-card">
             <BookingForm
               language={language}
+              draft={draft}
               dishes={data?.dishes ?? []}
               cart={cart}
               guests={guests}
-              onGuestsChange={setGuests}
+              onGuestsChange={(value) => setGuests(normalizeGuestCount(value))}
               onCartChange={setQuantity}
               onCartClear={() => setCart({})}
+              grant={grant}
             />
           </div>
           <div className="bk-footer-divider" aria-hidden="true">

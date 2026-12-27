@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Draggable } from 'gsap/Draggable'
@@ -7,6 +7,9 @@ import { PalazzoTable } from './PalazzoTable'
 import { MemberSignup } from './MemberSignup'
 import { asset, cateringHref, type Language } from './siteData'
 import content from './homeContent.json'
+import { loadPublicBanners } from '../../../api/storefront/banners'
+import { usePublicRestaurant } from '../../../api/storefront/restaurant'
+import { pickSlides, slidesFromBanners, type FeaturedSlide } from './featuredSlides'
 import './HomePage.css'
 import './PalazzoTable.css'
 
@@ -149,7 +152,44 @@ function PhotoMarquee({ language }: { language: Language }) {
   )
 }
 
-function SandwichSlider({ language }: { language: Language }) {
+const featuredAlt = {
+  en: [
+    'Plate of king crab with garlic butter',
+    'Plate of grilled lobster',
+    'Plate of garlic butter prawns',
+  ],
+  vi: ['Đĩa cua hoàng đế ăn kèm bơ tỏi', 'Đĩa tôm hùm nướng', 'Đĩa tôm sốt bơ tỏi'],
+}
+
+const builtInSlides = (language: Language): FeaturedSlide[] =>
+  content[language].sandwiches.map((dish, i) => ({
+    key: dish.title,
+    title: dish.title,
+    description: dish.description,
+    image: asset(featuredImages[i]),
+    alt: featuredAlt[language === 'en' ? 'en' : 'vi'][i] ?? dish.title,
+    photo: false,
+  }))
+
+/** Shows the manager's banners from the API; falls back to the built-in dishes when there are none. */
+function FeaturedSlider({ language }: { language: Language }) {
+  const [banners, setBanners] = useState<FeaturedSlide[]>([])
+  useEffect(() => {
+    let active = true
+    loadPublicBanners()
+      .then((rows) => active && setBanners(slidesFromBanners(rows)))
+      .catch(() => active && setBanners([]))
+    return () => {
+      active = false
+    }
+  }, [])
+  const slides = pickSlides(banners, builtInSlides(language))
+  return (
+    <SandwichSlider key={slides.map((s) => s.key).join('|')} language={language} slides={slides} />
+  )
+}
+
+function SandwichSlider({ language, slides }: { language: Language; slides: FeaturedSlide[] }) {
   const [index, setIndex] = useState(0)
   const track = useRef<HTMLDivElement>(null)
   const viewportWidth = useRef(0)
@@ -157,7 +197,7 @@ function SandwichSlider({ language }: { language: Language }) {
   const draggable = useRef<Draggable | null>(null)
   const data = content[language]
   const en = language === 'en'
-  const last = data.sandwiches.length - 1
+  const last = slides.length - 1
 
   const goTo = useCallback(
     (wanted: number) => {
@@ -261,35 +301,34 @@ function SandwichSlider({ language }: { language: Language }) {
         </div>
       </div>
       <div className="sb-slider-track" ref={track}>
-        {data.sandwiches.map((sandwich, i) => (
-          <article key={sandwich.title} className="sb-slide" aria-hidden={i !== index}>
+        {slides.map((slide, i) => (
+          <article
+            key={slide.key}
+            className={`sb-slide${slide.photo ? ' is-photo' : ''}`}
+            aria-hidden={i !== index}
+          >
             <img
-              src={asset(featuredImages[i])}
+              src={slide.image}
               width="480"
               height="480"
               draggable="false"
-              alt={
-                (en
-                  ? [
-                      'Plate of king crab with garlic butter',
-                      'Plate of grilled lobster',
-                      'Plate of garlic butter prawns',
-                    ]
-                  : ['Đĩa cua hoàng đế ăn kèm bơ tỏi', 'Đĩa tôm hùm nướng', 'Đĩa tôm sốt bơ tỏi'])[
-                  i
-                ]
-              }
+              alt={slide.alt}
               loading="lazy"
             />
-            <h3>{sandwich.title}</h3>
-            <p>{sandwich.description}</p>
+            <h3>{slide.title}</h3>
+            {slide.description && <p>{slide.description}</p>}
+            {slide.link && (
+              <a className="sb-slide-link" href={slide.link} tabIndex={i === index ? 0 : -1}>
+                {en ? 'Learn more' : 'Xem chi tiết'}
+              </a>
+            )}
           </article>
         ))}
       </div>
       <div className="sb-slider-dots">
-        {data.sandwiches.map((sandwich, i) => (
+        {slides.map((slide, i) => (
           <button
-            key={sandwich.title}
+            key={slide.key}
             className={i === index ? 'is-active' : ''}
             aria-label={`${en ? 'Go to dish' : 'Đến món'} ${i + 1}`}
             aria-current={i === index ? 'true' : undefined}
@@ -376,7 +415,6 @@ function TikTokSection({ language }: { language: Language }) {
               <div className="sb-video-preview">
                 <video src={asset(name)} autoPlay muted loop playsInline preload="metadata" />
                 <div className="sb-video-gradient" />
-                <span>TT{i + 1}</span>
               </div>
             </div>
           ))}
@@ -404,9 +442,10 @@ function Chevron({ right = false }: { right?: boolean }) {
 
 function Locations({ language }: { language: Language }) {
   const en = language === 'en'
+  const weekly = usePublicRestaurant()?.weeklyHours
   const now = new Date()
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Amsterdam',
+    timeZone: 'Asia/Ho_Chi_Minh',
     weekday: 'short',
     hour: 'numeric',
     minute: 'numeric',
@@ -415,7 +454,23 @@ function Locations({ language }: { language: Language }) {
   const part = (type: string) => parts.find((p) => p.type === type)?.value || ''
   const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(part('weekday'))
   const minutes = Number(part('hour')) * 60 + Number(part('minute'))
-  const open = minutes >= 540 && minutes < (day > 4 ? 1050 : 1020)
+  const toMinutes = (time: string) => {
+    const [h, m] = time.split(':').map(Number)
+    return h * 60 + (m || 0)
+  }
+  // Hours set by the admin (Cài đặt › Giờ mở cửa); the template's hours only while they load.
+  const hoursOf = (i: number) => {
+    const entry = weekly?.find((d) => d.dayOfWeek === i + 1)
+    if (!weekly?.length) return { open: true, from: 540, to: i > 4 ? 1050 : 1020 }
+    if (!entry?.open) return null
+    const from = toMinutes(entry.openTime)
+    const to = toMinutes(entry.closeTime)
+    return { open: true, from, to: to <= from ? to + 1440 : to }
+  }
+  const fmt = (m: number) =>
+    `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  const today = hoursOf(day)
+  const open = !!today && minutes >= today.from && minutes < today.to
   const days = en
     ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
     : ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật']
@@ -484,7 +539,12 @@ function Locations({ language }: { language: Language }) {
                   {days.map((name, i) => (
                     <div key={name} className={`sb-day${i === day ? ' is-today' : ''}`}>
                       <span>{name}</span>
-                      <span>09:00–{i > 4 ? '17:30' : '17:00'}</span>
+                      <span>
+                        {(() => {
+                          const hours = hoursOf(i)
+                          return hours ? `${fmt(hours.from)}–${fmt(hours.to)}` : en ? 'Closed' : 'Nghỉ'
+                        })()}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -628,7 +688,7 @@ export default function HomePage({ language }: { language: Language }) {
           </div>
         </div>
       </section>
-      <SandwichSlider language={language} />
+      <FeaturedSlider language={language} />
       <TikTokSection language={language} />
       <Locations language={language} />
       <FAQ language={language} />

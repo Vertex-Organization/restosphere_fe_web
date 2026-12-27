@@ -9,27 +9,49 @@ const compile = (path) =>
     compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
   }).outputText
 const storeStub = dataUrl(
-  'export const createLocalStore=(k,s)=>({get:()=>s,use:()=>s,set(){}});export const isArray=Array.isArray;export const isRecord=()=>true;export const newId=()=>"x"',
+  'export const createRemoteStore=(s)=>({get:()=>s,use:()=>s,refresh:async()=>{}})',
 )
-const load = (path) => import(dataUrl(compile(path).replace("'./store'", `'${storeStub}'`)))
+const noModule = dataUrl(
+  'export const authenticatedRequest=async()=>{};export const apiRequest=async()=>[]',
+)
+const load = (path) =>
+  import(
+    dataUrl(
+      compile(path)
+        .replace("'./store'", `'${storeStub}'`)
+        .replace("'../auth'", `'${noModule}'`)
+        .replace("'../client'", `'${noModule}'`),
+    )
+  )
 
 const { isSafeLink, validateBanner } = await load('../src/api/storefront/banners.ts')
 const { slugify, validateContent } = await load('../src/api/storefront/content.ts')
 const catalog = await import(
   dataUrl(
     compile('../src/api/storefront/menuCatalog.ts')
-      .replace("'../manager/labels'", `'${dataUrl('export const matchesSearch=(q,...v)=>!q||v.some(x=>x.toLowerCase().includes(q.toLowerCase()))')}'`)
+      .replace(
+        "'../manager/labels'",
+        `'${dataUrl('export const matchesSearch=(q,...v)=>!q||v.some(x=>x.toLowerCase().includes(q.toLowerCase()))')}'`,
+      )
       .replace(
         "'./menuMeta'",
         `'${dataUrl("export const visibilityOf=(i,m)=>i.status==='DISCONTINUED'?'ARCHIVED':m?.hidden?'DRAFT':'ACTIVE'")}'`,
       ),
-  ),
+  )
 )
 
 test('banner links allow site paths and http(s) only', () => {
   for (const ok of ['/menu', '/collections/a?x=1', 'https://a.com', 'http://a.com/x'])
     assert.ok(isSafeLink(ok), ok)
-  for (const bad of ['', 'javascript:alert(1)', '//evil.com', 'data:text/html,x', 'menu', 'ftp://a.com', '/a b'])
+  for (const bad of [
+    '',
+    'javascript:alert(1)',
+    '//evil.com',
+    'data:text/html,x',
+    'menu',
+    'ftp://a.com',
+    '/a b',
+  ])
     assert.ok(!isSafeLink(bad), bad)
 })
 
@@ -55,13 +77,34 @@ test('content slugs must be valid and unique', () => {
 
 test('menu catalog hides archived by default, filters, sorts and paginates', () => {
   const item = (id, name, price, status = 'AVAILABLE', updatedAt = '2026-01-01') => ({
-    id, name, price, status, updatedAt, categoryId: 'c1',
+    id,
+    name,
+    price,
+    status,
+    updatedAt,
+    categoryId: 'c1',
   })
-  const items = [item('a', 'Cua', 300), item('b', 'Bò', 100), item('c', 'Gà', 200, 'DISCONTINUED'), item('d', 'Mực', 50)]
+  const items = [
+    item('a', 'Cua', 300),
+    item('b', 'Bò', 100),
+    item('c', 'Gà', 200, 'DISCONTINUED'),
+    item('d', 'Mực', 50),
+  ]
   const base = { query: '', category: '', visibility: '', sort: 'price-asc' }
-  assert.deepEqual(catalog.queryMenu(items, { d: { hidden: true } }, base).map((i) => i.id), ['d', 'b', 'a'])
-  assert.deepEqual(catalog.queryMenu(items, {}, { ...base, visibility: 'ARCHIVED' }).map((i) => i.id), ['c'])
-  assert.deepEqual(catalog.queryMenu(items, { d: { hidden: true } }, { ...base, visibility: 'DRAFT' }).map((i) => i.id), ['d'])
+  assert.deepEqual(
+    catalog.queryMenu(items, { d: { hidden: true } }, base).map((i) => i.id),
+    ['d', 'b', 'a'],
+  )
+  assert.deepEqual(
+    catalog.queryMenu(items, {}, { ...base, visibility: 'ARCHIVED' }).map((i) => i.id),
+    ['c'],
+  )
+  assert.deepEqual(
+    catalog
+      .queryMenu(items, { d: { hidden: true } }, { ...base, visibility: 'DRAFT' })
+      .map((i) => i.id),
+    ['d'],
+  )
   const page = catalog.paginate([1, 2, 3, 4, 5, 6, 7, 8, 9], 99)
   assert.equal(page.page, 2)
   assert.deepEqual(page.rows, [9])

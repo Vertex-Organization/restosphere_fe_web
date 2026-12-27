@@ -15,6 +15,14 @@ import {
 import { SelectMenu } from '../../components/shared/SelectMenu'
 import { Button, DataTable, PageHeader, SectionCard } from '../../components/admin/ui'
 import { DiscountLimitsCard } from './DiscountLimitsCard'
+import { OpeningHoursCard } from './WeeklyHours'
+import {
+  BANK_FIELDS,
+  bankError,
+  earlyCheckInError,
+  preorderLeadError,
+  trimBank,
+} from '../../api/admin/settingsRules'
 
 const TWO_DECIMALS = /^\d+(\.\d{1,2})?$/
 
@@ -263,10 +271,11 @@ function ClosedDaysCard({
   )
 }
 
-type SettingsTab = 'booking' | 'billing' | 'closed' | 'general'
+type SettingsTab = 'booking' | 'hours' | 'billing' | 'closed' | 'general'
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'booking', label: 'Đặt bàn' },
+  { id: 'hours', label: 'Giờ mở cửa' },
   { id: 'billing', label: 'Cọc & hóa đơn' },
   { id: 'closed', label: 'Ngày nghỉ' },
   { id: 'general', label: 'Chung' },
@@ -298,6 +307,12 @@ export default function AdminSettingsPage() {
       settings.bookingWindowDays > 365
     )
       return setMessage('Số ngày được đặt trước là số nguyên từ 1 đến 365.')
+    const leadMessage = preorderLeadError(settings.preorderLeadMinutes)
+    if (leadMessage) return setMessage(leadMessage)
+    const earlyMessage = earlyCheckInError(settings.earlyCheckInMinutes)
+    if (earlyMessage) return setMessage(earlyMessage)
+    const bankMessage = bankError(settings.billing)
+    if (bankMessage) return setMessage(bankMessage)
     if (
       settings.billing.serviceChargePercent < 0 ||
       settings.billing.serviceChargePercent > 30 ||
@@ -311,7 +326,10 @@ export default function AdminSettingsPage() {
     )
       return setMessage('Phí dịch vụ và VAT chỉ được tối đa 2 chữ số thập phân.')
     try {
-      await execute({ type: 'settings.update', settings })
+      await execute({
+        type: 'settings.update',
+        settings: { ...settings, billing: trimBank(settings.billing) },
+      })
       setMessage('Đã lưu cài đặt.')
     } catch (reason) {
       setMessage(
@@ -323,12 +341,12 @@ export default function AdminSettingsPage() {
       )
     }
   }
-  const showSave = tab !== 'closed'
+  const showSave = tab !== 'closed' && tab !== 'hours'
   return (
     <>
       <PageHeader
         title="Cài đặt"
-        description="Quy tắc đặt bàn, cọc, phí hóa đơn và ngày nghỉ của nhà hàng."
+        description="Giờ mở cửa, quy tắc đặt bàn, cọc, phí hóa đơn và ngày nghỉ của nhà hàng."
         actions={
           showSave && (
             <>
@@ -456,6 +474,44 @@ export default function AdminSettingsPage() {
                 />
               </label>
             </div>
+            <div className="a-setting-row">
+              <div>
+                <h3>Bếp làm món đặt trước (phút)</h3>
+                <p>
+                  Bếp bắt đầu làm món khách đặt trước sớm hơn giờ hẹn số phút này. Từ 10 đến 180.
+                </p>
+              </div>
+              <label className="a-compact-field">
+                <span className="a-sr-only">Số phút bếp làm món đặt trước</span>
+                <input
+                  className="a-input"
+                  type="number"
+                  min={10}
+                  max={180}
+                  step={1}
+                  value={settings.preorderLeadMinutes}
+                  onChange={(event) => update('preorderLeadMinutes', Number(event.target.value))}
+                />
+              </label>
+            </div>
+            <div className="a-setting-row">
+              <div>
+                <h3>Đón khách sớm (phút)</h3>
+                <p>Lễ tân được nhận khách sớm hơn giờ hẹn tối đa số phút này. Từ 0 đến 180.</p>
+              </div>
+              <label className="a-compact-field">
+                <span className="a-sr-only">Số phút được đón khách sớm</span>
+                <input
+                  className="a-input"
+                  type="number"
+                  min={0}
+                  max={180}
+                  step={1}
+                  value={settings.earlyCheckInMinutes}
+                  onChange={(event) => update('earlyCheckInMinutes', Number(event.target.value))}
+                />
+              </label>
+            </div>
           </SectionCard>
         )}
         {tab === 'billing' && (
@@ -511,7 +567,34 @@ export default function AdminSettingsPage() {
                 />
               </div>
             </SectionCard>
+            <SectionCard
+              icon="cash"
+              title="Chuyển khoản VietQR"
+              description="Thu ngân dùng tài khoản này để tạo mã QR chuyển khoản. Để trống số tài khoản nếu không nhận chuyển khoản. Bấm “Lưu cài đặt” để áp dụng."
+            >
+              {BANK_FIELDS.map((field) => (
+                <div className="a-setting-row" key={field.key}>
+                  <div>
+                    <h3>{field.label}</h3>
+                    <p>{field.hint}</p>
+                  </div>
+                  <input
+                    className="a-input"
+                    inputMode={field.numeric ? 'numeric' : undefined}
+                    maxLength={field.max}
+                    aria-label={field.label}
+                    value={settings.billing[field.key] ?? ''}
+                    onChange={(event) =>
+                      update('billing', { ...settings.billing, [field.key]: event.target.value })
+                    }
+                  />
+                </div>
+              ))}
+            </SectionCard>
           </>
+        )}
+        {tab === 'hours' && (
+          <OpeningHoursCard key={JSON.stringify(data?.restaurant?.weeklyHours ?? [])} />
         )}
         {tab === 'closed' && data?.closedDays && (
           <ClosedDaysCard
@@ -521,7 +604,11 @@ export default function AdminSettingsPage() {
           />
         )}
         {tab === 'general' && (
-          <SectionCard icon="edit" title="Chung" description="Định dạng thời gian và tiền tệ.">
+          <SectionCard
+            icon="edit"
+            title="Chung"
+            description="Định dạng thời gian, tiền tệ và email gửi khách."
+          >
             <div className="a-setting-row">
               <div>
                 <h3>Múi giờ</h3>
@@ -546,6 +633,21 @@ export default function AdminSettingsPage() {
                 listLabel="Đơn vị tiền tệ"
                 onChange={(next) => update('currency', next)}
               />
+            </div>
+            <div className="a-setting-row">
+              <div>
+                <h3>Gửi email cho khách</h3>
+                <p>Gửi email xác nhận, nhắc lịch và hủy đặt bàn cho khách có địa chỉ email.</p>
+              </div>
+              <label className="a-switch">
+                <input
+                  type="checkbox"
+                  aria-label="Gửi email cho khách"
+                  checked={settings.emailNotifications}
+                  onChange={(event) => update('emailNotifications', event.target.checked)}
+                />
+                <span aria-hidden="true" />
+              </label>
             </div>
           </SectionCard>
         )}

@@ -15,7 +15,6 @@ import {
 const quickLinks = [
   { page: 'users', label: 'Tài khoản', icon: 'users' },
   { page: 'roles', label: 'Phân quyền', icon: 'checkCircle' },
-  { page: 'restaurant', label: 'Thông tin nhà hàng', icon: 'utensils' },
   { page: 'settings', label: 'Cài đặt', icon: 'edit' },
 ] as const
 

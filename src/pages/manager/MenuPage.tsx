@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { money } from '../../api/manager/dates'
 import { useManagerUser } from '../../api/manager/auth'
 import { optionsOf } from '../../api/manager/labels'
+import { confirmPreorderImpact } from '../../api/manager/menuImpact'
 import type { IconName } from '../../components/billing/Icon'
 import type { MenuItem } from '../../api/manager/types'
 import {
@@ -131,11 +132,6 @@ export default function MenuPage() {
   }
   const save = (item: MenuItem, patch: Partial<MenuItem>, creating = false) =>
     execute({ type: 'menu.save', creating, item: { ...item, ...patch } })
-  const duplicate = (item: MenuItem) =>
-    run(async () => {
-      const id = await save(item, { id: '', name: `${item.name} (bản sao)`.slice(0, 150) }, true)
-      if (id) patchMenuMeta(id, { hidden: true })
-    }, `Đã sao chép “${item.name}” thành bản nháp.`)
 
   const headers = ['Món ăn', 'Danh mục', 'Giá bán', 'Trạng thái', canManage ? 'Thao tác' : '']
   let actions: (item: MenuItem) => ReactNode = () => null
@@ -158,11 +154,6 @@ export default function MenuPage() {
           >
             <Icon name="edit" size={16} />
           </Link>
-          <IconAction
-            icon="copy"
-            label={`Sao chép thành bản nháp ${item.name}`}
-            onClick={() => void duplicate(item)}
-          />
           {state !== 'ARCHIVED' && (
             <>
               <IconAction
@@ -389,7 +380,11 @@ export default function MenuPage() {
           onSubmit={() => {
             const item = archiving
             setArchiving(undefined)
-            void run(() => save(item, { status: 'DISCONTINUED' }), 'Đã lưu trữ món ăn.')
+            void run(async () => {
+              if (!(await confirmPreorderImpact(item.id, item.status, 'DISCONTINUED')))
+                throw new Error('Đã hủy, món ăn chưa được lưu trữ.')
+              await save(item, { status: 'DISCONTINUED' })
+            }, 'Đã lưu trữ món ăn.')
           }}
           footer={
             <>

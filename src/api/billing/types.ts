@@ -21,7 +21,6 @@ export type CashierPermission =
   | 'payments.confirm_transfer'
   | 'receipts.print'
   | 'transactions.view'
-  | 'discounts.apply'
   | 'discounts.request'
   | 'requests.create'
   | 'shifts.view'
@@ -52,6 +51,7 @@ export interface RestaurantTable {
 export interface TableSession {
   id: string
   tableId: string
+  billId?: string
   guests: number
   waiterId: string
   openedAt: string
@@ -84,9 +84,11 @@ export interface OrderItem {
 }
 
 /** Same values as the staff app's PaymentStatus for a bill. */
-export type BillStatus = 'UNPAID' | 'PAYMENT_REQUESTED' | 'PAID'
+export type BillStatus = 'UNPAID' | 'PAID'
 
 export type DiscountMode = 'PERCENT' | 'AMOUNT'
+/** What the cashier did with a deposit bigger than the bill. */
+export type SurplusChoice = 'REFUND_CASH' | 'VOLUNTARY'
 
 export interface BillDiscount {
   mode: DiscountMode
@@ -119,6 +121,8 @@ export interface Bill {
   id: string
   code: string
   sessionId: string
+  /** Table a merged bill is shown as (chosen by the waiter); absent means its first table. */
+  representativeTableId?: string
   status: BillStatus
   /** Incremented on every change; money commands must send the version they saw. */
   version: number
@@ -129,6 +133,10 @@ export interface Bill {
   discount?: BillDiscount
   /** Reservation deposit already counted against this bill, in đồng. */
   deposit?: number
+  /** Deposit paid beyond the bill total: money owed back to the guest (refunded by hand). */
+  depositRefund?: number
+  /** How the surplus was settled once the bill closed; absent when there was none. */
+  depositSurplusMethod?: SurplusChoice
   /** What is still to be collected, as the server computes it. */
   outstanding?: number
   /** Server-computed snapshot, refreshed whenever items or adjustments change. */
@@ -182,7 +190,13 @@ export interface Payment {
 }
 
 export type RequestType =
-  'DISCOUNT' | 'BILL_ADJUSTMENT' | 'PAYMENT_VOID' | 'MERGE_TABLE' | 'SPLIT_TABLE'
+  | 'DISCOUNT'
+  | 'BILL_ADJUSTMENT'
+  | 'PAYMENT_VOID'
+  | 'MERGE_TABLE'
+  | 'SPLIT_TABLE'
+  /** A waiter asks to cancel a dish the kitchen started, finished or served; cashier or manager decides. */
+  | 'CANCEL_ITEM'
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
 
 export interface CashierRequest {
@@ -198,7 +212,7 @@ export interface CashierRequest {
   amount: number
   /** PAYMENT_VOID */
   paymentId?: string
-  /** BILL_ADJUSTMENT: the line to remove from the bill. */
+  /** BILL_ADJUSTMENT / CANCEL_ITEM: the line to remove from the bill. */
   itemId?: string
   /** DISCOUNT */
   discount?: { mode: DiscountMode; value: number; amount: number }
@@ -225,6 +239,8 @@ export interface CashierShift {
   expectedCash?: number
   countedCash?: number
   closingNote?: string
+  /** Deposit surplus refunded in cash from this drawer so far (server value, open shifts only). */
+  cashRefunds?: number
 }
 
 /** A shift the manager assigned to a cashier (the manager module owns the schedule). */
@@ -237,8 +253,6 @@ export interface ScheduledShift {
 }
 
 export type CashierNotificationKind =
-  | 'PAYMENT_REQUEST'
-  | 'PAYMENT_REQUEST_WITHDRAWN'
   | 'TRANSFER_RECEIVED'
   | 'TRANSFER_FAILED'
   | 'REQUEST_DECIDED'
@@ -262,7 +276,6 @@ export interface CashierNotification {
 export type OutboxKind =
   | 'BILL_UPDATED'
   | 'PAYMENT'
-  | 'PAYMENT_RETURNED'
   | 'PAYMENT_VOIDED'
   | 'APPROVAL'
   | 'REQUEST_WITHDRAWN'
@@ -291,6 +304,8 @@ export interface BillingConfig {
   taxRate: number | null
   /** Which payment methods the restaurant can actually record. */
   methods: Record<PaymentMethod, boolean>
+  /** False while cashier shifts are turned off on the server: no shift screens, no "open a shift" step. */
+  shiftsEnabled: boolean
 }
 
 export interface MenuEntry {
@@ -308,9 +323,12 @@ export interface PendingDeposit {
   customerName: string
   phone: string
   startsAt: string
+  /** What is still owed: the whole deposit, or only the top-up when `topUp` is true. */
   amount: number
   dueAt: string
   requestedAt: string
+  /** Top-up for dishes reception added after confirming; older servers leave it out. */
+  topUp?: boolean
 }
 
 export interface CashierData {
@@ -350,9 +368,9 @@ export type CashierCommand =
       code: string
       phone?: string
     }
+  | { type: 'request-void'; paymentId: string; reason: string }
   | { type: 'withdraw-request'; requestId: string }
   | { type: 'decide-table-change'; requestId: string; approve: boolean; reason: string }
-  | { type: 'return-payment-request'; billId: string; billVersion: number; reason: string }
   | {
       type: 'pay-cash'
       billId: string
@@ -362,7 +380,7 @@ export type CashierCommand =
       idempotencyKey: string
     }
   | { type: 'create-payos-link'; billId: string; billVersion: number }
-  | { type: 'close-zero'; billId: string; billVersion: number }
+  | { type: 'close-zero'; billId: string; billVersion: number; surplus?: SurplusChoice }
   | { type: 'refresh-payment'; paymentId: string }
   | { type: 'cancel-payos-link'; billId: string }
   | { type: 'deposit-cash'; reservationId: string; tendered: number; idempotencyKey: string }

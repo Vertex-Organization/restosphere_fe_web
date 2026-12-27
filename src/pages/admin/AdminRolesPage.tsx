@@ -3,15 +3,17 @@ import { ADMIN_ROLES, type AdminRole, type AdminUser } from '../../api/admin/typ
 import { useAdminData } from '../../hooks/admin/AdminDataProvider'
 import { useAdminUser } from '../../api/admin/auth'
 import { ApiError } from '../../api/client'
-import { adminPath } from '../../routes/adminRouter'
+import { adminPath, useAdminUrl } from '../../routes/adminRouter'
 import {
   AdminLink,
   Button,
   Field,
   Icon,
+  Modal,
   PageHeader,
   RoleBadge,
   SectionCard,
+  StatusBadge,
 } from '../../components/admin/ui'
 import { SelectMenu } from '../../components/shared/SelectMenu'
 import { ROLE_LABELS } from '../../components/admin/constants'
@@ -26,17 +28,18 @@ const ROLE_ICONS = {
   ADMIN: 'checkCircle',
 } as const
 
-const ROLE_INFO: Record<AdminRole, { description: string; access: string }> = {
-  RECEPTIONIST: {
-    description: 'Tiếp nhận và điều phối đặt bàn',
-    access: 'Ứng dụng di động (Staff app)',
-  },
-  WAITER: { description: 'Phục vụ bàn và theo dõi đơn', access: 'Ứng dụng di động (Staff app)' },
-  KITCHEN: { description: 'Xử lý món ăn tại bếp', access: 'Kitchen Web' },
-  CASHIER: { description: 'Lập hóa đơn và xử lý thanh toán', access: 'Cashier Web' },
-  MANAGER: { description: 'Điều phối hoạt động nhà hàng', access: 'Manager Web' },
-  ADMIN: { description: 'Quản trị tài khoản và cấu hình hệ thống', access: 'Admin Web' },
+const ROLE_INFO: Record<AdminRole, { description: string; platform: 'Mobile' | 'Web' }> = {
+  RECEPTIONIST: { description: 'Tiếp nhận và điều phối đặt bàn', platform: 'Mobile' },
+  WAITER: { description: 'Phục vụ bàn và theo dõi đơn', platform: 'Mobile' },
+  KITCHEN: { description: 'Xử lý món ăn tại bếp', platform: 'Web' },
+  CASHIER: { description: 'Lập hóa đơn và xử lý thanh toán', platform: 'Web' },
+  MANAGER: { description: 'Điều phối hoạt động nhà hàng', platform: 'Web' },
+  ADMIN: { description: 'Quản trị tài khoản và cấu hình hệ thống', platform: 'Web' },
 }
+
+const assignPath = (role: AdminRole) => `${adminPath('roles/assign')}?role=${role}`
+const isAdminRole = (value: string | null): value is AdminRole =>
+  ADMIN_ROLES.includes(value as AdminRole)
 
 export default function AdminRolesPage({
   assigning,
@@ -52,6 +55,7 @@ export default function AdminRolesPage({
 function RolesOverview() {
   const { data } = useAdminData()
   const users = data?.users ?? EMPTY_USERS
+  const [openRole, setOpenRole] = useState<AdminRole | null>(null)
 
   return (
     <>
@@ -69,38 +73,104 @@ function RolesOverview() {
           const count = users.filter((user) => user.role === role).length
           const info = ROLE_INFO[role]
           return (
-            <article className="a-role-card" key={role}>
+            <article className="a-role-card a-role-card--clickable" key={role}>
               <div>
                 <span className={`a-role-mark a-role-mark--${role.toLowerCase()}`}>
                   <Icon name={ROLE_ICONS[role]} size={18} />
                 </span>
-                <RoleBadge role={role} />
+                <span className="a-badge a-role-platform">{info.platform}</span>
               </div>
-              <h2>{ROLE_LABELS[role]}</h2>
+              <h2>
+                <button
+                  type="button"
+                  className="a-role-card__open"
+                  onClick={() => setOpenRole(role)}
+                  aria-label={`Xem nhân viên vai trò ${ROLE_LABELS[role]}`}
+                >
+                  {ROLE_LABELS[role]}
+                </button>
+              </h2>
               <p>{info.description}</p>
               <footer>
                 <span>
                   <strong>{count}</strong> tài khoản
                 </span>
-                <span>{info.access}</span>
+                <AdminLink
+                  className="a-button a-button--secondary a-role-card__assign"
+                  to={assignPath(role)}
+                  aria-label={`Gán vai trò ${ROLE_LABELS[role]}`}
+                >
+                  + Gán
+                </AdminLink>
               </footer>
             </article>
           )
         })}
       </div>
-      <SectionCard title="Phạm vi phân quyền" icon="info">
-        <p>Chọn một trong các vai trò hệ thống để cấp quyền truy cập cho nhân viên.</p>
-      </SectionCard>
+      {openRole && (
+        <RoleMembersModal role={openRole} users={users} onClose={() => setOpenRole(null)} />
+      )}
     </>
+  )
+}
+
+function RoleMembersModal({
+  role,
+  users,
+  onClose,
+}: {
+  role: AdminRole
+  users: AdminUser[]
+  onClose: () => void
+}) {
+  const members = users.filter((user) => user.role === role)
+  return (
+    <Modal
+      title={`Nhân viên vai trò ${ROLE_LABELS[role]}`}
+      description={`${members.length} tài khoản · ${ROLE_INFO[role].platform}`}
+      onClose={onClose}
+      footer={
+        <AdminLink className="a-button a-button--primary" to={assignPath(role)}>
+          + Gán vai trò {ROLE_LABELS[role]}
+        </AdminLink>
+      }
+    >
+      {members.length ? (
+        <ul className="a-role-members">
+          {members.map((user) => (
+            <li key={user.id}>
+              <div className="a-person">
+                <strong>{user.fullName}</strong>
+                <small>{user.email}</small>
+              </div>
+              <StatusBadge status={user.status} />
+              <AdminLink
+                className="a-button a-button--secondary"
+                to={adminPath('users/detail', user.id)}
+                aria-label={`Xem chi tiết ${user.fullName}`}
+              >
+                Xem chi tiết
+              </AdminLink>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="a-role-members__empty">Chưa có tài khoản nào thuộc vai trò này.</p>
+      )}
+    </Modal>
   )
 }
 
 function AssignRolePage({ accountId }: { accountId: string }) {
   const { data, execute } = useAdminData()
   const me = useAdminUser()
+  const { params } = useAdminUrl()
+  const presetRole = params.get('role')
   const [query, setQuery] = useState('')
   const [userId, setUserId] = useState(accountId)
-  const [nextRole, setNextRole] = useState<AdminRole | ''>('')
+  const [nextRole, setNextRole] = useState<AdminRole | ''>(
+    isAdminRole(presetRole) ? presetRole : '',
+  )
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)

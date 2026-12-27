@@ -104,33 +104,23 @@
 }
 .sb-logo {
   position: absolute;
-  top: 20px;
+  top: 16px;
   left: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 6px 18px 6px 10px;
-  border: 1px solid rgb(201 165 107 / 42%);
-  border-radius: 999px;
-  background: var(--color-surface);
-  box-shadow: 0 8px 22px -10px rgb(0 0 0 / 72%);
+  display: block;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
   transform: translate(calc(-50% + var(--logo-x, 0px)), var(--logo-y, 0px));
   transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
 }
+/* The configured logo as it is: round, no frame; a transparent logo stays transparent. */
 .sb-logo img {
-  width: 72px;
-  height: auto;
-  filter: brightness(0) saturate(100%) invert(68%) sepia(29%) saturate(740%) hue-rotate(357deg)
-    brightness(95%) contrast(88%) drop-shadow(0 7px 18px rgb(0 0 0 / 35%));
-}
-.sb-logo-name {
-  color: var(--color-cream);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.13em;
-  white-space: nowrap;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 30%));
 }
 .sb-header-right {
   display: flex;
@@ -145,21 +135,35 @@
 }
 .sb-header-right .sb-pill:hover,
 .sb-header-right .sb-pill[aria-current] {
-  border-color: var(--color-cream);
+  border-color: var(--color-gold);
   background: var(--color-cream);
   color: var(--color-ink);
 }
+/* "Đặt tiệc" is the call to action: gold on every page, so it never sinks into a light
+   (cream) page the way a cream pill did. */
 .sb-header-right .sb-magnetic-link:last-child .sb-pill {
-  border-color: var(--color-cream);
-  background: var(--color-cream);
-  color: var(--color-ink);
-}
-.sb-header-right .sb-magnetic-link:last-child .sb-pill:hover,
-.sb-header-right .sb-magnetic-link:last-child .sb-pill[aria-current] {
   border-color: var(--color-gold);
   background: var(--color-gold);
   color: var(--color-ink);
 }
+.sb-header-right .sb-magnetic-link:last-child .sb-pill:hover,
+.sb-header-right .sb-magnetic-link:last-child .sb-pill[aria-current] {
+  border-color: var(--color-plum);
+  background: var(--color-plum);
+  color: var(--color-cream);
+}
+.sb-lookup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* Same height and baseline as the text-only pills beside it. */
+  height: 20px;
+  vertical-align: top;
+}
+.sb-lookup svg {
+  flex-shrink: 0;
+}
+
 .sb-intro {
   position: fixed;
   inset: 0;
@@ -401,15 +405,9 @@
     font-size: 11px;
   }
   .sb-logo {
-    min-height: 32px;
-    padding: 0 12px;
-  }
-  .sb-logo img {
-    display: none;
-  }
-  .sb-logo-name {
-    font-size: 10px;
-    letter-spacing: 0.08em;
+    top: 14px;
+    width: 56px;
+    height: 56px;
   }
   .sb-header-right {
     position: absolute;
@@ -426,6 +424,31 @@
     padding-inline: 16px;
     font-size: 13px;
   }
+  /* Phones: "Đặt tiệc" on top, the lookup pill under it (mirrors the stacked left side). */
+  .sb-header-right {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sb-header-right .sb-magnetic-link:has(.sb-lookup) {
+    order: 2;
+  }
+  /* A round icon button right under "Đặt tiệc", clear of the page title. */
+  .sb-header-right .sb-pill:has(.sb-lookup) {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  .sb-lookup-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .sb-footer-content {
     grid-template-columns: 1fr;
     gap: 48px;

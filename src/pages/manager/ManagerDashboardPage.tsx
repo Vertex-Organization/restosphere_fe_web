@@ -1,3 +1,4 @@
+import { APPROVAL_TYPE_LABEL } from '../../api/manager/approvals'
 import { businessDay, dateLabel, minutes, money, time } from '../../api/manager/dates'
 import {
   dashboard,
@@ -9,7 +10,6 @@ import { useManagerData } from '../../hooks/manager/ManagerDataProvider'
 import { useNow } from '../../hooks/kitchen/useNow'
 import { managerPath } from '../../routes/managerRouter'
 import { DataTable, Icon, Link, PageHeading, Panel, Status } from '../../components/manager/ui'
-import { describeTableChange, TABLE_CHANGE_TYPE_LABEL } from '../../api/tableChanges'
 
 type Attention = {
   id: string
@@ -38,24 +38,16 @@ export default function ManagerDashboardPage() {
 
   // Một danh sách duy nhất: mọi việc cần quản lý xử lý, việc gấp xếp trước.
   const attention: Attention[] = [
-    ...d.itemCancels
+    ...d.approvals
       .filter((c) => c.status === 'PENDING')
       .map((c) => ({
-        id: `cancel-${c.id}`,
-        kind: 'Hủy món',
+        id: `approval-${c.id}`,
+        kind: APPROVAL_TYPE_LABEL[c.type],
         title: c.targetLabel,
         detail: `${employeeName(d, c.requestedBy)} · ${time(c.requestedAt)}${c.reason ? ` · ${c.reason}` : ''}`,
         path: managerPath('approvals', c.id),
         tone: 'danger' as const,
       })),
-    ...s.pending.map((a) => ({
-      id: `change-${a.id}`,
-      kind: TABLE_CHANGE_TYPE_LABEL[a.type],
-      title: describeTableChange(a),
-      detail: `${a.requestedBy.name} · ${time(a.requestedAt)}`,
-      path: managerPath('approvals', a.id),
-      tone: 'info' as const,
-    })),
     ...s.lateOrders.map((o) => ({
       id: `order-${o.id}`,
       kind: 'Món chờ lâu',

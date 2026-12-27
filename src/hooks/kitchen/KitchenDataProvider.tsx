@@ -13,10 +13,6 @@ import { useKitchenAlerts } from './useKitchenAlerts'
 import { useKitchenStation } from './useKitchenStation'
 import { KitchenDataContext, type Feedback, type KitchenDataValue } from './kitchenDataContext'
 
-/** Polling interval. The backend has no push channel yet; when it gets
- * WebSocket/SSE, `kitchenService.subscribe` can drive refreshes instead. */
-const SUCCESS_VISIBLE_MS = 6000
-
 function messageOf(error: unknown) {
   if (error instanceof Error) return error.message
   return 'Không thể hoàn tất thao tác. Vui lòng thử lại.'
@@ -96,15 +92,6 @@ export function KitchenDataProvider({
     }
   }, [refresh])
 
-  useEffect(() => {
-    if (feedback?.tone !== 'success') return
-    const timer = window.setTimeout(
-      () => setFeedback((f) => (f?.id === feedback.id ? null : f)),
-      SUCCESS_VISIBLE_MS,
-    )
-    return () => window.clearTimeout(timer)
-  }, [feedback])
-
   const run = useCallback(
     async (command: KitchenCommand, keys: string[]) => {
       // A second click on the same item while the first request runs is ignored.
@@ -135,8 +122,9 @@ export function KitchenDataProvider({
             ? error.status === 0 || error.status >= 500
             : error instanceof KitchenError && error.code === 'NETWORK'
         setFeedback({ id: ++feedbackId.current, tone: 'error', text: messageOf(error), network })
-        if (command.type === 'read-notifications') void refresh()
         if (
+          command.type === 'read-notifications' ||
+          ((command.type === 'start' || command.type === 'complete') && command.items.length > 1) ||
           (error instanceof ApiError && [404, 409].includes(error.status)) ||
           (error instanceof KitchenError &&
             (error.code === 'CONFLICT' || error.code === 'NOT_FOUND'))

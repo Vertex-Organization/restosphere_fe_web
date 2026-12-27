@@ -1,6 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { useAdminData } from '../../hooks/admin/AdminDataProvider'
 import { ApiError } from '../../api/client'
+import { MAX_BUBBLES, weeklyHoursError } from '../../api/admin/restaurantRules'
+import { WeeklyHours } from './WeeklyHours'
 import { Button, DemoNotice, Field, Icon, PageHeader, SectionCard } from '../../components/admin/ui'
 
 // Mirrors the server limits so most mistakes are caught before the PUT.
@@ -9,7 +11,6 @@ const MAX_LENGTHS = [
   ['hotline', 'Hotline', 30],
   ['address', 'Địa chỉ', 255],
   ['description', 'Mô tả ngắn', 255],
-  ['openingHours', 'Giờ mở cửa', 255],
   ['email', 'Email liên hệ', 255],
 ] as const
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -38,12 +39,12 @@ function imageError(reason: unknown) {
   return reason instanceof Error ? reason.message : 'Không cập nhật được ảnh.'
 }
 
-function UploadField({ kind, label, url }: { kind: 'logo' | 'cover'; label: string; url: string }) {
+/** Busy, error and status state shared by every image control on this page. */
+function useImageAction() {
   const { execute } = useAdminData()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
-  const name = kind === 'logo' ? 'logo' : 'ảnh bìa'
   const run = async (action: () => Promise<void>, done: string) => {
     setBusy(true)
     setError('')
@@ -57,7 +58,11 @@ function UploadField({ kind, label, url }: { kind: 'logo' | 'cover'; label: stri
       setBusy(false)
     }
   }
-  const upload = (event: ChangeEvent<HTMLInputElement>) => {
+  const upload = (
+    event: ChangeEvent<HTMLInputElement>,
+    kind: 'logo' | 'cover' | 'bubble',
+    done: string,
+  ) => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
@@ -78,9 +83,25 @@ function UploadField({ kind, label, url }: { kind: 'logo' | 'cover'; label: stri
           contentType: file.type,
           data: await readBase64(file),
         }),
-      `Đã cập nhật ${name}.`,
+      done,
     )
   }
+  return { execute, busy, error, status, run, upload }
+}
+
+function ImageMessage({ error, status }: { error: string; status: string }) {
+  if (error)
+    return (
+      <small className="a-field-error" role="alert">
+        {error}
+      </small>
+    )
+  return status ? <small role="status">{status}</small> : null
+}
+
+function UploadField({ kind, label, url }: { kind: 'logo' | 'cover'; label: string; url: string }) {
+  const { execute, busy, error, status, run, upload } = useImageAction()
+  const name = kind === 'logo' ? 'logo' : 'ảnh bìa'
   const remove = () =>
     void run(() => execute({ type: 'restaurant.image.remove', kind }), `Đã gỡ ${name}.`)
   return (
@@ -97,7 +118,7 @@ function UploadField({ kind, label, url }: { kind: 'logo' | 'cover'; label: stri
             type="file"
             accept="image/png,image/jpeg,image/webp"
             disabled={busy}
-            onChange={upload}
+            onChange={(event) => upload(event, kind, `Đã cập nhật ${name}.`)}
           />
         </label>
         {url && (
@@ -105,14 +126,44 @@ function UploadField({ kind, label, url }: { kind: 'logo' | 'cover'; label: stri
             Gỡ ảnh
           </Button>
         )}
-        {error ? (
-          <small className="a-field-error" role="alert">
-            {error}
-          </small>
-        ) : status ? (
-          <small role="status">{status}</small>
-        ) : null}
+        <ImageMessage error={error} status={status} />
       </div>
+    </div>
+  )
+}
+
+/** Images that float in the guest site footer; none configured means the logo is used. */
+function BubbleImages({ urls }: { urls: string[] }) {
+  const { execute, busy, error, status, run, upload } = useImageAction()
+  const full = urls.length >= MAX_BUBBLES
+  const remove = (index: number) =>
+    void run(() => execute({ type: 'restaurant.bubble.remove', index }), 'Đã gỡ ảnh bong bóng.')
+  return (
+    <div className="a-bubbles">
+      <p>
+        Các hình tròn rơi ở chân trang web khách. Tối đa {MAX_BUBBLES} ảnh; ảnh vuông có nền trong
+        suốt hiển thị đẹp nhất. Chưa có ảnh nào thì trang khách dùng logo nhà hàng.
+      </p>
+      <ul className="a-bubble-list">
+        {urls.map((url, index) => (
+          <li key={`${index}-${url}`}>
+            <img src={url} alt={`Ảnh bong bóng ${index + 1}`} />
+            <Button tone="quiet" disabled={busy} onClick={() => remove(index)}>
+              Gỡ
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <label className={`a-button a-button--secondary${full ? ' is-disabled' : ''}`}>
+        {busy ? 'Đang tải…' : full ? `Đã đủ ${MAX_BUBBLES} ảnh` : 'Thêm ảnh bong bóng'}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          disabled={busy || full}
+          onChange={(event) => upload(event, 'bubble', 'Đã thêm ảnh bong bóng.')}
+        />
+      </label>
+      <ImageMessage error={error} status={status} />
     </div>
   )
 }
@@ -120,11 +171,16 @@ function UploadField({ kind, label, url }: { kind: 'logo' | 'cover'; label: stri
 export default function AdminRestaurantPage() {
   const { data, execute } = useAdminData()
   const source = data?.restaurant
-  const [form, setForm] = useState(() => source)
+  const [form, setForm] = useState(() =>
+    source ? { ...source, weeklyHours: source.weeklyHours ?? [] } : source,
+  )
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   if (!form || !source) return null
-  const change = (key: keyof typeof form, value: string) => {
+  const change = (
+    key: Exclude<keyof typeof form, 'bubbleImageUrls' | 'weeklyHours'>,
+    value: string,
+  ) => {
     setForm((current) => (current ? { ...current, [key]: value } : current))
     setMessage('')
     setError('')
@@ -147,6 +203,12 @@ export default function AdminRestaurantPage() {
         return
       }
     }
+    const weeklyHours = form.weeklyHours ?? []
+    const hoursError = weeklyHours.length ? weeklyHoursError(weeklyHours) : ''
+    if (hoursError) {
+      setError(hoursError)
+      return
+    }
     for (const [key, label, max] of MAX_LENGTHS) {
       if (form[key].length > max) {
         setError(`${label} tối đa ${max} ký tự.`)
@@ -154,7 +216,11 @@ export default function AdminRestaurantPage() {
       }
     }
     try {
-      await execute({ type: 'restaurant.update', restaurant: form })
+      // Without a week the server keeps the old opening-hours text as it is.
+      await execute({
+        type: 'restaurant.update',
+        restaurant: { ...form, weeklyHours: weeklyHours.length ? weeklyHours : undefined },
+      })
       setMessage('Đã lưu thông tin nhà hàng.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không lưu được thông tin.')
@@ -169,7 +235,7 @@ export default function AdminRestaurantPage() {
           <>
             <Button
               onClick={() => {
-                setForm(source)
+                setForm({ ...source, weeklyHours: source.weeklyHours ?? [] })
                 setMessage('')
                 setError('')
               }}
@@ -233,21 +299,34 @@ export default function AdminRestaurantPage() {
                 />
               </Field>
             </div>
-            <Field label="Giờ mở cửa">
-              <input
-                className="a-input"
-                value={form.openingHours}
-                onChange={(event) => change('openingHours', event.target.value)}
-                placeholder="Để trống khi chưa có dữ liệu"
-              />
-            </Field>
           </div>
+        </SectionCard>
+        <SectionCard
+          icon="clock"
+          title="Giờ mở cửa"
+          description="Theo từng ngày trong tuần. Trang đặt bàn của khách và lễ tân chỉ nhận giờ trong khung này."
+        >
+          <WeeklyHours
+            days={form.weeklyHours ?? []}
+            onChange={(weeklyHours) => {
+              setForm((current) => (current ? { ...current, weeklyHours } : current))
+              setMessage('')
+              setError('')
+            }}
+          />
         </SectionCard>
         <SectionCard icon="board" title="Hình ảnh" description="PNG, JPG hoặc WebP, tối đa 5 MB.">
           <div className="a-upload-grid">
             <UploadField kind="logo" label="Logo nhà hàng" url={source.logoUrl} />
             <UploadField kind="cover" label="Ảnh bìa" url={source.coverUrl} />
           </div>
+        </SectionCard>
+        <SectionCard
+          icon="board"
+          title="Ảnh bong bóng chân trang"
+          description="Lưu ngay khi tải lên, hiển thị ở trang khách."
+        >
+          <BubbleImages urls={source.bubbleImageUrls ?? []} />
         </SectionCard>
         <SectionCard
           icon="users"

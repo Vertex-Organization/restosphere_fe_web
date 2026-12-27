@@ -107,6 +107,7 @@
   list-style: none;
 }
 
+.m-floor-map[data-zone='A'] .m-floor-map-tables,
 .m-floor-map[data-zone='B'] .m-floor-map-tables {
   grid-template-rows: repeat(2, minmax(0, 1fr));
 }
@@ -182,6 +183,33 @@
 
 .m-floor-no-results {
   color: var(--k-text-2);
+}
+
+.m-floor-position-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.m-floor-position {
+  min-height: 44px;
+  width: 100%;
+  border: 2px dashed #574b3c;
+  border-radius: 6px;
+  background: #fff6dc;
+  color: #282d27;
+  touch-action: none;
+  cursor: grab;
+}
+
+.m-floor-position[aria-pressed='true'] {
+  outline: 3px solid var(--k-primary);
+}
+
+.m-floor-position:focus-visible {
+  outline: 3px solid #185abd;
+  outline-offset: 2px;
 }
 
 @container (max-width: 750px) {

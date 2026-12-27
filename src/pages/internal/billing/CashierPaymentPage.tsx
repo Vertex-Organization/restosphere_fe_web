@@ -1,12 +1,16 @@
 import { useRef, useState } from 'react'
 import { METHOD_LABEL } from '../../../api/billing/labels'
-import { cashSuggestions, formatAmount, formatVnd } from '../../../api/billing/money'
+import { cashSuggestions, computeTotals, formatAmount, formatVnd } from '../../../api/billing/money'
 import {
   billView,
+  depositRefundText,
   discountBlock,
   hasPermission,
+  billTableTitle,
   needsMemberPhone,
   paymentBlock,
+  shiftsEnabled,
+  surplusChoiceError,
   type BillView,
 } from '../../../api/billing/selectors'
 import type {
@@ -15,9 +19,12 @@ import type {
   CashierStaff,
   Payment,
   PaymentMethod,
+  SurplusChoice,
 } from '../../../api/billing/types'
 import { BillLines, BillTotals } from '../../../components/billing/BillParts'
 import { Icon, type IconName } from '../../../components/billing/Icon'
+import { MergedTables } from '../../../components/billing/MergedTables'
+import { MoneyConfirmDialog } from '../../../components/billing/MoneyConfirmDialog'
 import { QrCode } from '../../../components/billing/QrCode'
 import {
   Alert,
@@ -68,7 +75,8 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
       </div>
     )
 
-  const { bill, table } = view
+  const { bill } = view
+  const tableCodes = billTableTitle(view)
   const done = doneId ? data.payments.find((p) => p.id === doneId) : undefined
   const effective = view.pending ? 'PAYOS' : method
 
@@ -122,13 +130,7 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
           </Alert>
         )}
         {effective === 'CASH' && (
-          <CashForm
-            key={`${bill.id}:${bill.version}`}
-            data={data}
-            view={view}
-            user={user}
-            onDone={setDoneId}
-          />
+          <CashForm key={bill.id} data={data} view={view} user={user} onDone={setDoneId} />
         )}
         {effective === 'PAYOS' && <PayosPanel data={data} view={view} user={user} />}
       </>
@@ -142,7 +144,10 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
           <Icon name="chevronLeft" />
           Quầy
         </Link>
-        <h2 className="c-page-title">Thanh toán · Bàn {table.code}</h2>
+        <h2 className="c-page-title">
+          Thanh toán · Bàn {view.representative.code}
+          <MergedTables view={view} />
+        </h2>
         <span className="c-bill-code">{bill.code}</span>
       </div>
 
@@ -153,9 +158,9 @@ export default function CashierPaymentPage({ billId }: { billId: string }) {
 
         <aside className="c-card c-pay-summary" aria-label="Hóa đơn">
           <div className="c-summary-head">
-            <b>Bàn {table.code}</b>
+            <b>Bàn {tableCodes}</b>
             <span>
-              {view.session.guests} khách · {view.dishCount} món
+              {view.guests} khách · {view.dishCount} món
             </span>
             <Link to={cashierPaths.bill(bill.id)} className="k-btn k-btn--ghost c-bill-more">
               Chi tiết
@@ -212,8 +217,10 @@ function DiscountSection({
 }) {
   const { run, isPending } = useCashierSnapshot()
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const { bill } = view
   const busy = isPending(`discount:${bill.id}`)
+  const totalAfterRemoval = computeTotals(view.items, undefined, config).total
   const canRemove =
     !!bill.discount &&
     !view.pending &&
@@ -240,13 +247,40 @@ function DiscountSection({
               type="button"
               className="k-btn k-btn--outline c-mini-btn"
               disabled={busy}
-              onClick={() => void remove()}
+              onClick={() => setConfirming(true)}
             >
               Gỡ
             </button>
           ) : null
         }
       />
+      {confirming && (
+        <MoneyConfirmDialog
+          title="Gỡ mã giảm giá"
+          confirmLabel={`Gỡ giảm giá, tổng ${formatVnd(totalAfterRemoval)}`}
+          busyLabel="Đang gỡ…"
+          busy={busy}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => {
+            void remove().then(() => setConfirming(false))
+          }}
+        >
+          <dl className="c-totals">
+            <div>
+              <dt>Giảm giá sẽ gỡ</dt>
+              <dd>−{formatVnd(bill.totals.discount)}</dd>
+            </div>
+            <div>
+              <dt>Tổng hiện tại</dt>
+              <dd>{formatVnd(bill.totals.total)}</dd>
+            </div>
+            <div className="c-totals-sum">
+              <dt>Tổng sau khi gỡ</dt>
+              <dd>{formatVnd(totalAfterRemoval)}</dd>
+            </div>
+          </dl>
+        </MoneyConfirmDialog>
+      )}
       <DiscountCodeBox view={view} user={user} error={error} onError={setError} />
     </>
   )
@@ -384,14 +418,31 @@ function ZeroDuePanel({
 }) {
   const { run, isPending } = useCashierSnapshot()
   const [error, setError] = useState('')
+  const [surplus, setSurplus] = useState<SurplusChoice>()
+  const [confirming, setConfirming] = useState(false)
   const busy = isPending(`pay:${view.bill.id}`)
   const block = paymentBlock(data, view, user)
   const blocked = block && block.code !== 'NOTHING_DUE' ? block : null
+  const refund = view.bill.depositRefund
+  const choiceError = surplusChoiceError(refund, surplus)
+  const refundCash = refund && surplus === 'REFUND_CASH' ? refund : 0
+
+  const ask = () => {
+    if (busy || blocked) return
+    if (choiceError) return setError(choiceError)
+    setConfirming(true)
+  }
 
   const close = async () => {
     if (busy || blocked) return
+    if (choiceError) return setError(choiceError)
     const outcome = await run(
-      { type: 'close-zero', billId: view.bill.id, billVersion: view.bill.version },
+      {
+        type: 'close-zero',
+        billId: view.bill.id,
+        billVersion: view.bill.version,
+        ...(refund ? { surplus } : {}),
+      },
       [`pay:${view.bill.id}`],
     )
     if (!outcome) return
@@ -411,6 +462,42 @@ function ZeroDuePanel({
           {blocked.text}
         </Alert>
       )}
+      {!!refund && (
+        <fieldset className="c-surplus">
+          <legend className="k-label">{depositRefundText(refund)}</legend>
+          <label className="c-surplus-option">
+            <input
+              type="radio"
+              name={`surplus-${view.bill.id}`}
+              checked={surplus === 'REFUND_CASH'}
+              disabled={busy}
+              onChange={() => {
+                setSurplus('REFUND_CASH')
+                setError('')
+              }}
+            />
+            Hoàn tiền mặt cho khách ({formatVnd(refund)})
+          </label>
+          <label className="c-surplus-option">
+            <input
+              type="radio"
+              name={`surplus-${view.bill.id}`}
+              checked={surplus === 'VOLUNTARY'}
+              disabled={busy}
+              onChange={() => {
+                setSurplus('VOLUNTARY')
+                setError('')
+              }}
+            />
+            Khách tự nguyện để lại, không hoàn
+          </label>
+          <p className="k-hint">
+            {shiftsEnabled(data)
+              ? 'Hoàn tiền mặt sẽ trừ vào két của ca này. Không hoàn qua payOS.'
+              : 'Hoàn tiền mặt cho khách tại quầy. Không hoàn qua payOS.'}
+          </p>
+        </fieldset>
+      )}
       {error && (
         <Alert tone="danger" icon="alert">
           {error}
@@ -419,12 +506,44 @@ function ZeroDuePanel({
       <button
         type="button"
         className="k-btn k-btn--primary c-confirm"
-        disabled={busy || !!blocked}
+        disabled={busy || !!blocked || !!choiceError}
         aria-busy={busy}
-        onClick={() => void close()}
+        onClick={ask}
       >
         {busy ? 'Đang đóng…' : 'Đóng hóa đơn'}
       </button>
+      {confirming && (
+        <MoneyConfirmDialog
+          title="Đóng hóa đơn"
+          confirmLabel={refundCash ? `Hoàn ${formatVnd(refundCash)} và đóng` : 'Đóng hóa đơn'}
+          busyLabel="Đang đóng…"
+          busy={busy}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => {
+            void close().then(() => setConfirming(false))
+          }}
+        >
+          {refundCash ? (
+            <dl className="c-totals">
+              <div className="c-totals-sum">
+                <dt>Hoàn tiền mặt cho khách</dt>
+                <dd>{formatVnd(refundCash)}</dd>
+              </div>
+            </dl>
+          ) : refund ? (
+            <p>
+              Khách để lại phần cọc dư {formatVnd(refund)}, không hoàn. Đóng hóa đơn này?
+            </p>
+          ) : view.bill.deposit ? (
+            <p>
+              Tiền cọc {formatVnd(view.bill.deposit)} đã đủ trả hóa đơn, không cần thu thêm. Đóng
+              hóa đơn này?
+            </p>
+          ) : (
+            <p>Hóa đơn 0đ, không cần thu tiền. Đóng hóa đơn này?</p>
+          )}
+        </MoneyConfirmDialog>
+      )}
     </div>
   )
 }
@@ -443,6 +562,7 @@ function CashForm({
   const { run, isPending } = useCashierSnapshot()
   const [tendered, setTendered] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const attempt = useRef<string | null>(null)
   const tenderInput = useRef<HTMLInputElement>(null)
   const busy = isPending(`pay:${view.bill.id}`)
@@ -459,12 +579,17 @@ function CashForm({
     setTendered(value)
   }
 
-  const submit = async () => {
+  const ask = () => {
     if (busy || block) return
     if (!entered) {
       tenderInput.current?.focus()
       return setError('Nhập số tiền khách đưa.')
     }
+    setConfirming(true)
+  }
+
+  const submit = async () => {
+    if (busy || block || !entered) return
     attempt.current ??= newAttemptKey(view.bill.id)
     const outcome = await run(
       {
@@ -496,72 +621,99 @@ function CashForm({
     )
 
   return (
-    <form
-      className="c-tender"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault()
-        void submit()
-      }}
-    >
-      <div className="c-tender-row">
+    <>
+      <form
+        className="c-tender c-tender--cash"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          ask()
+        }}
+      >
         <MoneyInput
           label="Khách đưa"
           value={tendered}
-          onChange={edit}
+          onChange={(value) => edit(value || null)}
           large
           autoFocus
           inputRef={tenderInput}
-          placeholder="0"
+          placeholder="Nhập số tiền khách đưa"
         />
-        {full && (
-          <div className="c-change" aria-live="polite">
-            <span>Tiền thừa trả khách</span>
-            <b>{formatVnd(change)}</b>
-          </div>
+        <div className="c-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
+          {cashSuggestions(remaining).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="c-quick-btn"
+              aria-pressed={tendered === value}
+              onClick={() => edit(value)}
+            >
+              {value === remaining ? 'Đủ tiền' : formatAmount(value)}
+            </button>
+          ))}
+        </div>
+        <p className={full ? 'c-cash-note c-cash-note--change' : 'c-cash-note'} aria-live="polite">
+          {!!entered &&
+            (full
+              ? `Trả lại khách ${formatVnd(change)}`
+              : `Còn thiếu ${formatVnd(remaining - entered)}`)}
+        </p>
+        {error && (
+          <Alert tone="danger" icon="alert">
+            {error}
+          </Alert>
         )}
-      </div>
-      <div className="c-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
-        {cashSuggestions(remaining).map((value) => (
-          <button
-            key={value}
-            type="button"
-            className="c-quick-btn"
-            aria-pressed={tendered === value}
-            onClick={() => edit(value)}
-          >
-            {value === remaining ? 'Đủ tiền' : formatAmount(value)}
-          </button>
-        ))}
-      </div>
-      {!entered && <p className="k-hint">Nhập số tiền khách đưa</p>}
-      {!!entered && !full && (
-        <Alert tone="warning" icon="info">
-          Thiếu {formatVnd(remaining - entered)}. Thu {formatVnd(entered)} tiền mặt, phần còn lại
-          thu tiếp bằng payOS.
-        </Alert>
+        <button
+          type="submit"
+          className="k-btn k-btn--primary c-confirm"
+          disabled={busy || !entered}
+          aria-busy={busy}
+        >
+          {busy ? (
+            'Đang ghi nhận…'
+          ) : (
+            <>
+              {full || !entered ? 'Xác nhận thu' : 'Thu'} {formatVnd(entered ? collect : remaining)}
+              <Icon name="check" />
+            </>
+          )}
+        </button>
+      </form>
+      {confirming && (
+        <MoneyConfirmDialog
+          title="Xác nhận thu tiền mặt"
+          confirmLabel={`Thu ${formatVnd(collect)}`}
+          busyLabel="Đang ghi nhận…"
+          busy={busy}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => {
+            void submit().then(() => setConfirming(false))
+          }}
+        >
+          <dl className="c-totals">
+            <div>
+              <dt>Khách đưa</dt>
+              <dd>{formatVnd(entered)}</dd>
+            </div>
+            <div className="c-totals-sum">
+              <dt>Số tiền thu</dt>
+              <dd>{formatVnd(collect)}</dd>
+            </div>
+            {full ? (
+              <div>
+                <dt>Trả lại khách</dt>
+                <dd>{formatVnd(change)}</dd>
+              </div>
+            ) : (
+              <div>
+                <dt>Còn thiếu sau lần thu này</dt>
+                <dd>{formatVnd(remaining - entered)}</dd>
+              </div>
+            )}
+          </dl>
+        </MoneyConfirmDialog>
       )}
-      {error && (
-        <Alert tone="danger" icon="alert">
-          {error}
-        </Alert>
-      )}
-      <button
-        type="submit"
-        className="k-btn k-btn--primary c-confirm"
-        disabled={busy || !entered}
-        aria-busy={busy}
-      >
-        {busy ? (
-          'Đang ghi nhận…'
-        ) : (
-          <>
-            {full || !entered ? 'Xác nhận thu' : 'Thu'} {formatVnd(entered ? collect : remaining)}
-            <Icon name="check" />
-          </>
-        )}
-      </button>
-    </form>
+    </>
   )
 }
 
@@ -773,7 +925,7 @@ function PaymentResult({
         {settled ? (
           <>
             Hóa đơn {view.bill.code} đã thanh toán đủ. Phiên phục vụ đã đóng và bàn{' '}
-            {view.table.code} đã được trả.
+            {billTableTitle(view)} đã được trả.
           </>
         ) : (
           <>

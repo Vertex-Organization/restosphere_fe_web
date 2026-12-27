@@ -1,12 +1,10 @@
 import { notificationTitle } from '../kitchen/labels'
 import { notificationLine } from '../kitchen/notifications'
 import { formatVnd } from './money'
-import { billView } from './selectors'
+import { billTableTitle, billView } from './selectors'
 import type { CashierData, CashierNotification } from './types'
 
 const SHORT_KIND_LABEL: Record<string, string> = {
-  PAYMENT_REQUEST: 'Thanh toán',
-  PAYMENT_REQUEST_WITHDRAWN: 'Rút yêu cầu',
   TRANSFER_RECEIVED: 'Đã nhận CK',
   TRANSFER_FAILED: 'CK lỗi',
   REQUEST_DECIDED: 'Kết quả',
@@ -30,9 +28,7 @@ export function cashierNotificationParts(n: NotificationSource, data: CashierDat
     return { table: '', detail: notificationLine(notificationTitle(n.kind, n.title), n.body) }
   }
   const payment = n.paymentId ? data.payments.find((p) => p.id === n.paymentId) : undefined
-  const table = `Bàn ${view.table.code}`
+  const table = `Bàn ${billTableTitle(view)}`
   if (payment) return { table, detail: formatVnd(payment.amount) }
-  if (n.kind === 'PAYMENT_REQUEST' || n.kind === 'PAYMENT_REQUEST_WITHDRAWN')
-    return { table, detail: formatVnd(view.bill.totals.total) }
   return { table, detail: n.body }
 }

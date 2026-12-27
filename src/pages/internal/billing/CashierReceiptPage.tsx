@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { METHOD_LABEL } from '../../../api/billing/labels'
 import { formatAmount, formatVnd, isBillable } from '../../../api/billing/money'
-import { billView, hasPermission, staffName } from '../../../api/billing/selectors'
+import { billView, hasPermission, billTableTitle, staffName } from '../../../api/billing/selectors'
 import type { PaymentMethod } from '../../../api/billing/types'
 import { Icon } from '../../../components/billing/Icon'
 import { QrCode } from '../../../components/billing/QrCode'
@@ -37,7 +37,7 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
     )
   }
 
-  const { bill, table, session } = view
+  const { bill } = view
   const paid = bill.status === 'PAID'
   if (!hasPermission(user, paid ? 'receipts.print' : 'bills.prepare')) {
     return (
@@ -49,20 +49,26 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
     )
   }
 
-  // Same dish at the same price from several rounds prints as one line.
-  const lines = new Map<string, { name: string; quantity: number; unitPrice: number }>()
-  for (const item of view.items) {
-    if (!isBillable(item)) continue
-    const key = `${item.menuItemId}:${item.unitPrice}`
-    const line = lines.get(key)
-    if (line) line.quantity += item.quantity
-    else
-      lines.set(key, {
-        name: item.name,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-      })
-  }
+  // Same dish at the same price from several rounds prints as one line; a merged bill's dishes
+  // belong to the bill, so they are not split by table.
+  const sections = [view.representative].map((table) => {
+    const lines = new Map<string, { name: string; quantity: number; unitPrice: number }>()
+    for (const round of view.rounds) {
+      for (const item of round.items) {
+        if (!isBillable(item)) continue
+        const key = `${item.menuItemId}:${item.unitPrice}`
+        const line = lines.get(key)
+        if (line) line.quantity += item.quantity
+        else
+          lines.set(key, {
+            name: item.name,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+          })
+      }
+    }
+    return { table, lines: [...lines] }
+  })
   const succeeded = view.payments.filter((p) => p.status === 'SUCCEEDED')
   const groups: {
     method: PaymentMethod
@@ -138,7 +144,7 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
           <div>
             <dt>Bàn</dt>
             <dd>
-              {table.code} · {session.guests} khách
+              {billTableTitle(view)} · {view.guests} khách
             </dd>
           </div>
           <div>
@@ -158,14 +164,18 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
         </dl>
 
         <ul className="c-r-items">
-          {[...lines.values()].map((line) => (
-            <li key={`${line.name}:${line.unitPrice}`}>
-              <span className="c-r-item">{line.name}</span>
-              <span className="c-r-calc">
-                {line.quantity} × {formatAmount(line.unitPrice)}
-              </span>
-              <span className="c-r-amt">{formatAmount(line.quantity * line.unitPrice)}</span>
-            </li>
+          {sections.map(({ table, lines }) => (
+            <Fragment key={table.id}>
+              {lines.map(([key, line]) => (
+                <li key={key}>
+                  <span className="c-r-item">{line.name}</span>
+                  <span className="c-r-calc">
+                    {line.quantity} × {formatAmount(line.unitPrice)}
+                  </span>
+                  <span className="c-r-amt">{formatAmount(line.quantity * line.unitPrice)}</span>
+                </li>
+              ))}
+            </Fragment>
           ))}
         </ul>
 
@@ -203,6 +213,12 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
             <div>
               <dt>Đã cọc</dt>
               <dd>-{formatAmount(bill.deposit)}</dd>
+            </div>
+          )}
+          {!paid && !!bill.depositRefund && (
+            <div className="c-r-refund">
+              <dt>Cọc dư cần hoàn</dt>
+              <dd>{formatAmount(bill.depositRefund)}</dd>
             </div>
           )}
         </dl>
@@ -246,6 +262,16 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
                   <dd>{formatAmount(bill.deposit)}</dd>
                 </div>
               )}
+              {!!bill.depositRefund && (
+                <div className="c-r-refund">
+                  <dt>
+                    {bill.depositSurplusMethod === 'VOLUNTARY'
+                      ? 'Cọc dư, khách tự nguyện để lại'
+                      : 'Cọc dư đã hoàn tiền mặt'}
+                  </dt>
+                  <dd>{formatAmount(bill.depositRefund)}</dd>
+                </div>
+              )}
               <div className="c-r-paid-total">
                 <dt>Đã thanh toán</dt>
                 <dd>{formatVnd(settled)}</dd>
@@ -254,12 +280,14 @@ export default function CashierReceiptPage({ billId }: { billId: string }) {
           </section>
         ) : view.paid > 0 ? (
           <dl className="c-r-pay">
-            {view.counterPaid > 0 && (
-              <div>
-                <dt>Đã thanh toán</dt>
-                <dd>{formatAmount(view.counterPaid)}</dd>
-              </div>
-            )}
+            {groups
+              .filter((g) => g.amount > 0)
+              .map((g) => (
+                <div key={g.method}>
+                  <dt>Đã thu · {METHOD_LABEL[g.method]}</dt>
+                  <dd>{formatAmount(g.amount)}</dd>
+                </div>
+              ))}
             <div>
               <dt>Còn phải thu</dt>
               <dd>{formatAmount(view.remaining)}</dd>

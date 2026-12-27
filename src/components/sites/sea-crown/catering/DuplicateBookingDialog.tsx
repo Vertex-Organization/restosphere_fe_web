@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Language } from '../siteData'
 import { BOOKING_COPY } from './bookingCopy'
 import type { RememberedBooking } from './bookingMemory'
+import { handOverSearch } from './changeHandoff'
 
 type DuplicateBookingDialogProps = {
   open: boolean
@@ -9,24 +10,36 @@ type DuplicateBookingDialogProps = {
   detail: string
   /** Known only when the other booking was made from this tab; never fetched by phone. */
   booking?: RememberedBooking
-  sending: boolean
+  /** The phone the guest typed; the search page opens with its bookings. */
+  phone: string
   language: Language
-  onBookAnyway: () => void
   onClose: () => void
 }
 
-/** Centred warning shown before a second overlapping booking on the same phone is created. */
+/** The other booking's "HH:mm dd/MM/yyyy", read from the server's reason. */
+function slotOf(detail: string, language: Language) {
+  const match = /(\d{2}:\d{2}) (\d{2})\/(\d{2})\/(\d{4})/.exec(detail)
+  if (!match) return null
+  const [, time, day, month, year] = match
+  const weekday = new Date(`${year}-${month}-${day}T12:00:00`).toLocaleDateString(
+    language === 'vi' ? 'vi-VN' : 'en-GB',
+    { weekday: 'long' },
+  )
+  return { time, date: `${day}/${month}/${year}`, weekday }
+}
+
+/** Centred notice when the phone already holds a booking in the chosen slot; a second one is refused. */
 export function DuplicateBookingDialog({
   open,
   detail,
   booking,
-  sending,
+  phone,
   language,
-  onBookAnyway,
   onClose,
 }: DuplicateBookingDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const t = BOOKING_COPY[language]
+  const slot = slotOf(detail, language)
 
   useEffect(() => {
     const element = dialog.current
@@ -64,30 +77,40 @@ export function DuplicateBookingDialog({
             </svg>
           </span>
           <h2 id="bk-dup-title">{t.duplicateTitle}</h2>
-          <p id="bk-dup-text">{language === 'vi' && detail ? detail : t.duplicateText}</p>
-          {booking ? (
-            <div className="bk-dup-code">
-              <span>{t.bookingCodeLabel}</span>
-              <strong>{booking.code}</strong>
+          {slot ? (
+            <div className="bk-dup-slot" aria-label={t.duplicateExisting}>
+              <span className="bk-dup-slot-label">{t.duplicateExisting}</span>
+              <div className="bk-dup-slot-row">
+                <div>
+                  <span>{t.duplicateTimeLabel}</span>
+                  <strong>{slot.time}</strong>
+                </div>
+                <div>
+                  <span>{t.duplicateDateLabel}</span>
+                  <strong>{slot.date}</strong>
+                  <em>{slot.weekday}</em>
+                </div>
+              </div>
+              {booking && (
+                <p className="bk-dup-slot-code">
+                  {t.bookingCodeLabel}: <strong>{booking.code}</strong>
+                </p>
+              )}
             </div>
           ) : (
-            <p className="bk-dup-hint">{t.duplicateLookupHint}</p>
+            <p>{language === 'vi' && detail ? detail : t.duplicateText}</p>
           )}
+          <p id="bk-dup-text" className="bk-dup-rule">
+            {t.duplicateRule}
+          </p>
           <div className="bk-dup-actions">
             <a
               className="sb-catering-submit"
-              href={`/${language}/reservation-status${booking ? `?code=${encodeURIComponent(booking.code)}` : ''}`}
+              href={`/${language}/reservation-status`}
+              onClick={() => handOverSearch(booking?.code ?? phone)}
             >
               {t.duplicateView}
             </a>
-            <button
-              type="button"
-              className="bk-dup-secondary"
-              disabled={sending}
-              onClick={onBookAnyway}
-            >
-              {sending ? t.submitting : t.duplicateBookAnyway}
-            </button>
             <button type="button" className="bk-link" onClick={onClose}>
               {t.duplicateBack}
             </button>

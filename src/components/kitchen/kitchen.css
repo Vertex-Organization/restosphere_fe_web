@@ -1070,6 +1070,7 @@ html.kds-html {
 }
 .k-dish-row-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
@@ -1238,6 +1239,50 @@ dialog.k-reject-dialog {
   color: #8f2a25;
   font-weight: 600;
 }
+/* A dish with a pending cancel request is flagged red so the kitchen notices it. */
+.k-dish-row--cancel-pending {
+  background: #fde9e7;
+  --k-row-accent: var(--k-danger, #b42318);
+}
+.k-dish-row--cancel-pending::before {
+  width: 7px;
+}
+.k-cancel-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #8a1c13;
+}
+.k-cancel-note b {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 4px;
+  background: #b42318;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.k-cancel-note q {
+  quotes: none;
+  font-weight: 700;
+  color: #5f130d;
+}
+.k-cancel-note > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-dish-row--cancel-pending .k-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .k-priority-tag {
   display: inline-block;
   align-self: flex-start;
@@ -1383,4 +1428,7 @@ dialog.k-reject-dialog {
   align-items: center;
   gap: 4px 8px;
   min-width: 0;
+}
+.k-history-cover {
+  margin-left: 6px;
 }

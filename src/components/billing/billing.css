@@ -546,6 +546,70 @@
   --tile: var(--k-success);
   --tile-text: var(--k-success);
 }
+.c-tile--merged {
+  border: 3px solid var(--k-primary);
+  background: color-mix(in srgb, var(--k-primary) 10%, var(--k-surface));
+}
+.c-tile--merged:hover {
+  border-color: var(--k-primary);
+}
+.c-tile-merge-tag {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--k-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.c-merged {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.c-merged-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-text-2);
+  font: inherit;
+  font-size: 0.8em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.c-merged-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.c-merged-toggle:focus-visible {
+  outline: 2px solid var(--k-primary);
+  outline-offset: 2px;
+}
+.c-merged-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.c-merged-code {
+  padding: 1px 7px;
+  border: 1px solid var(--k-border);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.c-merged-code--rep {
+  border-color: var(--k-primary);
+  color: var(--k-primary);
+}
 .c-tile-top {
   display: flex;
   align-items: baseline;
@@ -553,12 +617,29 @@
   gap: 6px;
 }
 .c-tile-table {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 17px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
+.c-tile-top--merged {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.c-tile-top--merged .c-tile-table {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .c-tile-time {
+  flex-shrink: 0;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--k-text-2);
@@ -1045,7 +1126,7 @@
 .c-checkout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  align-items: stretch;
+  align-items: start;
   gap: 12px;
 }
 .c-pay {
@@ -1208,6 +1289,33 @@
   background: var(--k-primary-soft);
   color: var(--k-primary);
   border-color: var(--k-primary);
+}
+.c-tender--cash .c-quick {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+.c-tender--cash input.k-input:focus {
+  border-color: var(--k-primary);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--k-primary);
+}
+.c-tender--cash input.k-input[aria-invalid='true']:focus {
+  border-color: var(--k-danger);
+  box-shadow: 0 0 0 1px var(--k-danger);
+}
+.c-tender--cash input.k-input::placeholder {
+  color: var(--k-text-3, #7d8c90);
+  font-size: 15px;
+  font-weight: 400;
+}
+.c-cash-note {
+  min-height: 20px;
+  color: var(--k-danger-text);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.c-cash-note--change {
+  color: var(--k-success);
 }
 .c-confirm {
   width: 100%;
@@ -1392,7 +1500,7 @@
   color: var(--k-text-2);
 }
 .c-summary-lines {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 40px;
   max-height: 340px;
   overflow-y: auto;
@@ -2567,6 +2675,11 @@
   display: flex;
   margin: 10px auto 4px;
 }
+.c-deposit-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .c-discount-code {
   display: flex;
   flex-direction: column;
@@ -2602,4 +2715,23 @@
   font-size: 10.5px;
   font-weight: 600;
   line-height: 1.5;
+}
+
+/* Deposit surplus: the cashier settles it before the bill can close. */
+.c-surplus {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--k-border);
+  border-radius: var(--k-radius-sm);
+}
+.c-surplus-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.c-r-refund {
+  font-weight: 600;
 }

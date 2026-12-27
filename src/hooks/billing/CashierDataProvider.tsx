@@ -15,11 +15,6 @@ import {
   type Feedback,
   type RunResult,
 } from './cashierDataContext'
-import { useCashierAlerts } from './useCashierAlerts'
-
-/** Polling interval. The backend has no push channel yet; when it gets
- * WebSocket/SSE, `cashierService.subscribe` can drive refreshes instead. */
-const SUCCESS_VISIBLE_MS = 6000
 
 function messageOf(error: unknown) {
   if (error instanceof Error) return error.message
@@ -40,8 +35,6 @@ export function CashierDataProvider({
   const pendingRef = useRef(new Set<string>())
   const loading = useRef(false)
   const feedbackId = useRef(0)
-  const { notifyMode, setNotifyMode, notifyVolume, setNotifyVolume, previewSound } =
-    useCashierAlerts(data)
 
   // Only accept data at least as new as what is shown, so a slow poll cannot
   // undo a payment that was just recorded.
@@ -91,15 +84,6 @@ export function CashierDataProvider({
     }
   }, [refresh])
 
-  useEffect(() => {
-    if (feedback?.tone !== 'success') return
-    const timer = window.setTimeout(
-      () => setFeedback((f) => (f?.id === feedback.id ? null : f)),
-      SUCCESS_VISIBLE_MS,
-    )
-    return () => window.clearTimeout(timer)
-  }, [feedback])
-
   const run = useCallback(
     async (
       command: CashierCommand,
@@ -129,7 +113,7 @@ export function CashierDataProvider({
       } catch (error) {
         const network =
           error instanceof ApiError
-            ? error.status === 0 || error.status >= 500
+            ? error.status === 0
             : error instanceof CashierError && error.code === 'NETWORK'
         const text = messageOf(error)
         setFeedback({ id: ++feedbackId.current, tone: 'error', text, network })
@@ -159,26 +143,8 @@ export function CashierDataProvider({
       isPending: (key) => pending.has(key),
       feedback,
       dismissFeedback: () => setFeedback(null),
-      notifyMode,
-      setNotifyMode,
-      notifyVolume,
-      setNotifyVolume,
-      previewSound,
     }),
-    [
-      user,
-      data,
-      loadError,
-      refresh,
-      run,
-      pending,
-      feedback,
-      notifyMode,
-      setNotifyMode,
-      notifyVolume,
-      setNotifyVolume,
-      previewSound,
-    ],
+    [user, data, loadError, refresh, run, pending, feedback],
   )
 
   return <CashierDataContext.Provider value={value}>{children}</CashierDataContext.Provider>

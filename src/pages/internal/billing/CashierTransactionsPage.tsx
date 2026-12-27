@@ -1,13 +1,13 @@
 import { useDeferredValue, useState } from 'react'
 import { METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
-import { hasPermission, staffName } from '../../../api/billing/selectors'
+import { hasPermission, billTableTitle, billView, staffName } from '../../../api/billing/selectors'
 import { HISTORY_PAGE_SIZE, takePage } from '../../../api/kitchen/paging'
 import type { PaymentMethod, PaymentStatus } from '../../../api/billing/types'
 import { Icon } from '../../../components/billing/Icon'
 import { DayField } from '../../../components/kitchen/DayField'
 import { SelectMenu } from '../../../components/kitchen/SelectMenu'
-import { PaymentStatusBadge } from '../../../components/billing/ui'
+import { Badge, PaymentStatusBadge } from '../../../components/billing/ui'
 import { formatDate, formatTime, localDayKey, searchable } from '../../../components/kitchen/format'
 import { KitchenLink as Link } from '../../../components/kitchen/KitchenLink'
 import { useCashierSnapshot } from '../../../hooks/billing/cashierDataContext'
@@ -45,9 +45,12 @@ export default function CashierTransactionsPage() {
 
   const bills = new Map(data.bills.map((b) => [b.id, b]))
   const tableOf = (billId: string) => {
-    const session = data.sessions.find((s) => s.id === bills.get(billId)?.sessionId)
-    return data.tables.find((t) => t.id === session?.tableId)?.code ?? '—'
+    const view = bills.has(billId) ? billView(data, billId) : null
+    return view ? billTableTitle(view) : '—'
   }
+  const depositCodes = new Map(data.pendingDeposits.map((d) => [d.reservationId, d.code]))
+  const depositCodeOf = (reservationId?: string) =>
+    reservationId ? depositCodes.get(reservationId) : undefined
   const rows = data.payments
     .map((payment) => ({
       payment,
@@ -61,7 +64,7 @@ export default function CashierTransactionsPage() {
       return (
         !needle ||
         searchable(
-          `${bill?.code ?? ''} ${table} ${payment.transferContent ?? ''} ${payment.bankReference ?? ''}`,
+          `${bill?.code ?? depositCodeOf(payment.reservationId) ?? ''} ${table} ${payment.transferContent ?? ''} ${payment.bankReference ?? ''}`,
         ).includes(needle)
       )
     })
@@ -166,9 +169,13 @@ export default function CashierTransactionsPage() {
                 }}
               >
                 <td>
-                  <Link to={cashierPaths.bill(payment.billId)} className="k-link k-mono">
-                    {bill?.code}
-                  </Link>
+                  {bill ? (
+                    <Link to={cashierPaths.bill(payment.billId)} className="k-link k-mono">
+                      {bill.code}
+                    </Link>
+                  ) : payment.reservationId ? (
+                    <DepositLabel code={depositCodeOf(payment.reservationId)} />
+                  ) : null}
                 </td>
                 <td className="k-strong">{table}</td>
                 <td className="k-mono">
@@ -217,5 +224,15 @@ export default function CashierTransactionsPage() {
         </div>
       )}
     </div>
+  )
+}
+
+function DepositLabel({ code }: { code?: string }) {
+  if (!code) return <Badge tone="primary">Cọc đặt bàn</Badge>
+  return (
+    <span className="c-deposit-ref">
+      <Badge tone="primary">Cọc</Badge>
+      <span className="k-mono">{code}</span>
+    </span>
   )
 }

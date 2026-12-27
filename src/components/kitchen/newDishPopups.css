@@ -1,0 +1,153 @@
+/* "New dishes" on the kitchen board: a column of photo tiles that drops down from
+ * the top-right corner, one tile per dish, and clears itself after two seconds. */
+
+.k-newdish-stack {
+  position: fixed;
+  top: var(--k-newdish-top, 72px);
+  right: var(--k-newdish-right, 20px);
+  z-index: 60;
+  pointer-events: none;
+}
+.k-newdish {
+  display: flex;
+  /* Room around the cards so the scroll box does not clip their motion or shadow. */
+  box-sizing: border-box;
+  max-height: calc(100vh - var(--k-newdish-top, 72px) + 50px);
+  margin: -50px -20px 0 -40px;
+  padding: 50px 20px 20px 40px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: none;
+}
+.k-newdish:focus-visible {
+  outline: none;
+}
+.k-newdish:focus-visible .k-newdish-tile {
+  outline: 2px solid var(--k-text);
+  outline-offset: 2px;
+}
+
+.k-newdish-tile {
+  display: flex;
+  flex: none;
+  pointer-events: auto;
+  align-items: center;
+  gap: 12px;
+  width: min(280px, calc(100vw - 40px));
+  padding: 6px 14px 6px 6px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1d8579, var(--k-primary));
+  color: #fff;
+  box-shadow:
+    0 2px 4px rgba(24, 52, 59, 0.12),
+    0 14px 28px -8px rgba(22, 107, 99, 0.55);
+  animation:
+    k-newdish-drop 560ms cubic-bezier(0.25, 1.35, 0.45, 1) both,
+    k-newdish-leave 240ms ease-in forwards;
+  animation-delay: var(--drop, 0ms), var(--leave, 1500ms);
+}
+.k-newdish-photo {
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.15);
+}
+.k-newdish-photo--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.k-newdish-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-newdish-qty {
+  flex: none;
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  animation: k-newdish-badge 360ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation-delay: calc(var(--drop, 0ms) + 260ms);
+}
+/* Many dishes at once: smaller cards so the whole column fits on screen. */
+.k-newdish--compact {
+  gap: 4px;
+}
+.k-newdish--compact .k-newdish-tile {
+  gap: 10px;
+  width: min(240px, calc(100vw - 40px));
+  padding: 4px 12px 4px 4px;
+  border-radius: 10px;
+}
+.k-newdish--compact .k-newdish-photo {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+.k-newdish--compact .k-newdish-name {
+  font-size: 13px;
+}
+.k-newdish--compact .k-newdish-qty {
+  font-size: 20px;
+}
+
+/* Falls from above, lands with a small squash, settles. */
+@keyframes k-newdish-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-48px) scale(0.85);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(4px) scaleX(1.06) scaleY(0.94);
+  }
+  80% {
+    transform: translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes k-newdish-badge {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Leaves to the right one by one, top tile first. */
+@keyframes k-newdish-leave {
+  to {
+    opacity: 0;
+    transform: translateX(36px) scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-newdish-tile,
+  .k-newdish-qty {
+    animation: none;
+  }
+}

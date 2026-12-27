@@ -1,5 +1,4 @@
-import type { TableChangeRequest } from '../tableChanges'
-import type { ItemCancelRequest } from './itemCancels'
+import type { ApprovalRequest } from './approvals'
 
 export type Permission =
   | 'tables.edit'
@@ -22,6 +21,9 @@ export interface Area {
   name: string
   active: boolean
   sortOrder: number
+  floorZone?: number | null
+  /** Region on the floor image in percent; null until the floor plan is saved. */
+  plan?: { x: number; y: number; w: number; h: number } | null
 }
 export type TableStatus = 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'OUT_OF_SERVICE'
 export interface RestaurantTable {
@@ -32,6 +34,24 @@ export interface RestaurantTable {
   status: TableStatus
   sessionId?: string
   hasActiveReservation?: boolean
+  floorSlot?: number | null
+  /** Placement on the floor image in percent (center, size); null = legacy slot. */
+  plan?: TablePlacement | null
+}
+export interface TablePlacement {
+  x: number
+  y: number
+  w: number
+  h: number
+  rotation: number
+  shape: 'RECT' | 'ROUND'
+}
+/** Body of PUT /manager/floor-plan. */
+export interface FloorPlanSave {
+  areas: { id: string; name: string; x: number; y: number; w: number; h: number }[]
+  tables: (TablePlacement & { id: string; areaId: string; code: string; seats: number })[]
+  created: (TablePlacement & { areaId: string; code: string; seats: number })[]
+  deleted: string[]
 }
 export interface TableSession {
   id: string
@@ -194,14 +214,15 @@ export interface ManagerData {
   shifts: Shift[]
   categories: MenuCategory[]
   menu: MenuItem[]
-  tableChanges: TableChangeRequest[]
-  itemCancels: ItemCancelRequest[]
+  approvals: ApprovalRequest[]
   notifications: ManagerNotification[]
   bills: Bill[]
   payments: Payment[]
   history: AuditEvent[]
   outbox: OutboxMessage[]
   me?: ManagerUser
+  /** Uploaded floor image; null or missing = the built-in one. */
+  floorPlanUrl?: string | null
 }
 export interface ManagerReport {
   from: string
@@ -225,11 +246,15 @@ export interface ManagerReport {
   }
 }
 export type ManagerCommand =
+  | { type: 'table.move'; id: string; areaId: string; floorSlot: number }
   | { type: 'area.update'; area: Area }
   | { type: 'area.create'; name: string; active: boolean; sortOrder: number }
   | { type: 'area.delete'; id: string }
   | { type: 'table.create'; code: string; seats: number; areaId: string }
   | { type: 'table.delete'; id: string }
+  | { type: 'floorPlan.save'; plan: FloorPlanSave }
+  | { type: 'floorPlan.image.upload'; contentType: string; data: string }
+  | { type: 'floorPlan.image.remove' }
   | { type: 'reservation.move'; id: string; tableId: string; reason: string }
   | {
       type: 'table.update'
@@ -245,5 +270,5 @@ export type ManagerCommand =
   | { type: 'menu.delete'; id: string }
   | { type: 'category.save'; category: MenuCategory; creating: boolean }
   | { type: 'category.delete'; id: string }
-  | { type: 'itemCancel.decide'; id: string; approve: boolean; reason: string }
+  | { type: 'approval.decide'; id: string; approve: boolean; reason: string }
   | { type: 'notification.read'; id?: string }

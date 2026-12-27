@@ -21,6 +21,15 @@ export interface AdminUser {
   initials: string
 }
 
+/** One weekday of the opening hours; dayOfWeek is ISO (1 = Monday, 7 = Sunday). */
+export interface OpeningHoursDay {
+  dayOfWeek: number
+  open: boolean
+  /** HH:mm; a close at or before the open runs past midnight. Empty when closed. */
+  openTime: string
+  closeTime: string
+}
+
 export interface RestaurantProfile {
   name: string
   description: string
@@ -33,6 +42,13 @@ export interface RestaurantProfile {
   tiktok: string
   logoUrl: string
   coverUrl: string
+  /** Footer bubble images of the guest site, at most 6. */
+  bubbleImageUrls: string[]
+  /**
+   * Monday first; empty when no hours are configured. When sent, the server derives openingHours
+   * from it as the summary the guest site shows.
+   */
+  weeklyHours?: OpeningHoursDay[]
 }
 
 export interface AdminSettings {
@@ -54,6 +70,10 @@ export interface AdminSettings {
   timezone: string
   currency: string
   emailNotifications: boolean
+  /** Minutes before the booked time at which the kitchen starts preordered dishes (10 to 180). */
+  preorderLeadMinutes: number
+  /** How many minutes before the booked time the front desk may check guests in (0 to 180). */
+  earlyCheckInMinutes: number
 }
 
 export interface ReservationRules {
@@ -116,8 +136,14 @@ export type AdminCommand =
       type: 'user.create'
       user: { fullName: string; email: string; phone?: string; role: AdminRole; password: string }
     }
-  | { type: 'restaurant.image.upload'; kind: 'logo' | 'cover'; contentType: string; data: string }
+  | {
+      type: 'restaurant.image.upload'
+      kind: 'logo' | 'cover' | 'bubble'
+      contentType: string
+      data: string
+    }
   | { type: 'restaurant.image.remove'; kind: 'logo' | 'cover' }
+  | { type: 'restaurant.bubble.remove'; index: number }
   | { type: 'restaurant.update'; restaurant: RestaurantProfile }
   | { type: 'settings.update'; settings: AdminSettings }
   | { type: 'reservationRules.update'; rules: ReservationRules }

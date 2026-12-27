@@ -62,6 +62,14 @@ const paths = {
       <path d="M12 7v5l3 2" />
     </>
   ),
+  calendar: (
+    <>
+      <rect x="3" y="4.5" width="18" height="16.5" rx="2" />
+      <path d="M3 9.5h18" />
+      <path d="M8 2.5v4" />
+      <path d="M16 2.5v4" />
+    </>
+  ),
   check: <path d="M20 6 9 17l-5-5" />,
   checkCircle: (
     <>

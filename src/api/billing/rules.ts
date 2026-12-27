@@ -61,19 +61,8 @@ export function tableCodeOf(data: CashierData, bill: Bill) {
   return data.tables.find((t) => t.id === session?.tableId)?.code ?? '—'
 }
 
-export function recompute(data: CashierData, bill: Bill, at: string) {
-  const previousTotal = bill.totals.total
+export function recompute(data: CashierData, bill: Bill) {
   bill.totals = computeTotals(sessionItems(data, bill.sessionId), bill.discount, data.config)
-  if (bill.status === 'PAYMENT_REQUESTED' && bill.totals.total !== previousTotal) {
-    const session = data.sessions.find((s) => s.id === bill.sessionId)
-    outbox(data, at, {
-      kind: 'BILL_UPDATED',
-      audience: 'WAITER',
-      staffId: session?.waiterId,
-      title: `Hóa đơn Bàn ${tableCodeOf(data, bill)} đã cập nhật`,
-      body: `${bill.code} · Tổng mới: ${formatVnd(bill.totals.total)}`,
-    })
-  }
 }
 
 export function touch(bill: Bill, at: string, by: string, text: string) {
@@ -221,35 +210,9 @@ export function applyCashierCommand(
       if (block) throw new CashierError('INVALID', block)
       const bill = view.bill
       delete bill.discount
-      recompute(data, bill, at)
+      recompute(data, bill)
       touch(bill, at, actor.id, 'Gỡ giảm giá')
       return finish(data, `Đã gỡ giảm giá ${bill.code} · Tổng ${formatVnd(bill.totals.total)}`)
-    }
-
-    case 'return-payment-request': {
-      requirePermission(actor, 'bills.prepare')
-      const view = findView(data, command.billId)
-      checkVersion(view.bill, command.billVersion)
-      if (view.bill.status !== 'PAYMENT_REQUESTED')
-        throw new CashierError('CONFLICT', 'Chỉ trả lại yêu cầu khi hóa đơn đang chờ thanh toán.')
-      if (view.payments.some((p) => p.status === 'PENDING' || p.status === 'SUCCEEDED'))
-        throw new CashierError('CONFLICT', 'Hóa đơn có giao dịch đang xử lý hoặc đã thu tiền.')
-      const reason = cleanText(command.reason, 'Lý do trả lại yêu cầu', 5)
-      view.bill.status = 'UNPAID'
-      touch(view.bill, at, actor.id, `Thu ngân trả lại yêu cầu thanh toán: ${reason}`)
-      const session = data.sessions.find((s) => s.id === view.bill.sessionId)
-      outbox(data, at, {
-        kind: 'PAYMENT_RETURNED',
-        audience: 'WAITER',
-        staffId: session?.waiterId,
-        title: `Thu ngân trả lại yêu cầu thanh toán · Bàn ${view.table.code}`,
-        body: `${view.bill.code} · ${reason}`,
-      })
-      return finish(
-        data,
-        `Đã trả lại yêu cầu thanh toán cho phục vụ · Bàn ${view.table.code}`,
-        view.bill.id,
-      )
     }
 
     case 'withdraw-request': {
@@ -372,8 +335,9 @@ export function applyCashierCommand(
       const view = findView(data, command.billId)
       checkVersion(view.bill, command.billVersion)
       const block = paymentBlock(data, view, actor)
+      if (block?.code === 'EMPTY_BILL') throw new CashierError('CONFLICT', block.text)
       if (block && block.code !== 'NOTHING_DUE') requirePayable(data, view, actor)
-      if (view.bill.status !== 'PAYMENT_REQUESTED' || view.remaining !== 0)
+      if (view.bill.status === 'PAID' || view.remaining !== 0)
         throw new CashierError('INVALID', 'Chỉ đóng hóa đơn khi số còn phải thu bằng 0đ.')
       touch(view.bill, at, actor.id, 'Đóng hóa đơn 0đ, không cần thu tiền')
       settleIfPaid(data, view.bill, at, actor.id)
@@ -400,6 +364,9 @@ export function applyCashierCommand(
 
     case 'decide-table-change':
       throw new CashierError('INVALID', 'Ghép/tách bàn chỉ duyệt được qua máy chủ.')
+
+    case 'request-void':
+      throw new CashierError('INVALID', 'Yêu cầu hủy giao dịch chỉ gửi được qua máy chủ.')
 
     case 'apply-discount-code':
       throw new CashierError('INVALID', 'Mã giảm giá chỉ áp dụng được qua máy chủ.')

@@ -88,6 +88,13 @@ export const adminService: AdminService = {
       })
       return adminService.load()
     }
+    if (command.type === 'restaurant.bubble.remove') {
+      await authenticatedRequest<RestaurantProfile>(
+        `admin/restaurant/images/bubble/${command.index}`,
+        { method: 'DELETE' },
+      )
+      return adminService.load()
+    }
     if (command.type === 'reservationRules.update') {
       await authenticatedRequest<ReservationRules>('admin/settings/reservation-rules', {
         method: 'PUT',

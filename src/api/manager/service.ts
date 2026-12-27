@@ -1,7 +1,6 @@
 import { authenticatedRequest } from '../auth'
 import { withoutTechnicalIds } from '../client'
-import { list as listTableChanges } from '../tableChanges'
-import { decideItemCancel, listItemCancels } from './itemCancels'
+import { decideApproval, listApprovals } from './approvals'
 import { managerPath, type ManagerPage } from '../../routes/managerRouter'
 import { businessDay } from './dates'
 import type {
@@ -129,6 +128,8 @@ interface ManagerTableDto {
   status: RestaurantTable['status']
   sessionId: string | null
   hasActiveReservation: boolean
+  floorSlot: number | null
+  plan: RestaurantTable['plan']
 }
 
 interface ReservationDto {
@@ -315,6 +316,8 @@ const toTable = ({
   status,
   sessionId,
   hasActiveReservation,
+  floorSlot,
+  plan,
 }: ManagerTableDto): RestaurantTable => ({
   id,
   code,
@@ -323,6 +326,8 @@ const toTable = ({
   status,
   sessionId: sessionId ?? undefined,
   hasActiveReservation,
+  floorSlot,
+  plan: plan ?? null,
 })
 const toCategory = ({ id, name, visible, sortOrder, group }: CategoryDto): MenuCategory => ({
   id,
@@ -474,10 +479,10 @@ export const managerService = {
       reservations,
       employees,
       shifts,
-      tableChanges,
-      itemCancels,
+      approvals,
       notifications,
       orders,
+      floorPlan,
     ] = await Promise.all([
       authenticatedRequest<MeDto>('manager/me'),
       authenticatedRequest<SessionDto[]>('manager/sessions'),
@@ -490,10 +495,10 @@ export const managerService = {
       authenticatedRequest<ReservationDto[]>('manager/reservations'),
       authenticatedRequest<EmployeeDto[]>('manager/employees'),
       authenticatedRequest<Shift[]>('manager/shifts'),
-      listTableChanges(),
-      listItemCancels(),
+      listApprovals(),
       authenticatedRequest<NotificationDto[]>('manager/notifications'),
       authenticatedRequest<OrderDto[]>('manager/orders'),
+      authenticatedRequest<{ imageUrl: string | null }>('manager/floor-plan'),
     ])
     return {
       schema: 1,
@@ -502,6 +507,7 @@ export const managerService = {
       bills: [],
       outbox: [],
       me: toMe(me),
+      floorPlanUrl: floorPlan.imageUrl,
       sessions: sessions.map(toSession),
       payments: payments.map(toPayment),
       history: history.map(toActivity),
@@ -512,8 +518,7 @@ export const managerService = {
       reservations: reservations.map(toReservation),
       employees: employees.map(toEmployee),
       shifts,
-      tableChanges,
-      itemCancels,
+      approvals,
       notifications: notifications.map(toNotification),
       orders: orders.map(toOrder),
     }
@@ -607,6 +612,33 @@ export const managerService = {
       )
       return managerService.load()
     }
+    if (command.type === 'table.move') {
+      const { id, areaId, floorSlot } = command
+      await authenticatedRequest<unknown>(`tables/${encodeURIComponent(id)}/position`, {
+        method: 'PATCH',
+        body: JSON.stringify({ areaId, floorSlot }),
+      })
+      return managerService.load()
+    }
+    if (command.type === 'floorPlan.save') {
+      await authenticatedRequest<unknown>('manager/floor-plan', {
+        method: 'PUT',
+        body: JSON.stringify(command.plan),
+      })
+      return managerService.load()
+    }
+    if (command.type === 'floorPlan.image.upload') {
+      await authenticatedRequest<unknown>('manager/floor-plan/image', {
+        method: 'POST',
+        body: JSON.stringify({ contentType: command.contentType, data: command.data }),
+        signal: AbortSignal.timeout(60000),
+      })
+      return managerService.load()
+    }
+    if (command.type === 'floorPlan.image.remove') {
+      await authenticatedRequest<unknown>('manager/floor-plan/image', { method: 'DELETE' })
+      return managerService.load()
+    }
     if (command.type === 'table.update') {
       const { id, code, areaId, seats, inactive } = command
       await authenticatedRequest<unknown>(`tables/${encodeURIComponent(id)}`, {
@@ -615,8 +647,8 @@ export const managerService = {
       })
       return managerService.load()
     }
-    if (command.type === 'itemCancel.decide') {
-      await decideItemCancel(command.id, command.approve, command.reason)
+    if (command.type === 'approval.decide') {
+      await decideApproval(command.id, command.approve, command.reason)
       return managerService.load()
     }
     if (command.type === 'notification.read') {

@@ -2,7 +2,13 @@ import { useState } from 'react'
 import { describeTableChange, isTableChange } from '../../../api/billing/tableChanges'
 import { METHOD_LABEL, REQUEST_TYPE_LABEL } from '../../../api/billing/labels'
 import { formatVnd } from '../../../api/billing/money'
-import { billView, isHandledToday, isRequestStale, staffName } from '../../../api/billing/selectors'
+import {
+  billView,
+  isHandledToday,
+  isRequestStale,
+  billTableTitle,
+  staffName,
+} from '../../../api/billing/selectors'
 import type { CashierData, CashierRequest, RequestType } from '../../../api/billing/types'
 import { minutesBetween } from '../../../api/kitchen/selectors'
 import { ago } from '../../../components/billing/format'
@@ -28,6 +34,7 @@ const TYPE_LOOK: Record<RequestType, { icon: IconName; tone: string }> = {
   PAYMENT_VOID: { icon: 'undo', tone: 'danger' },
   MERGE_TABLE: { icon: 'users', tone: 'info' },
   SPLIT_TABLE: { icon: 'users', tone: 'info' },
+  CANCEL_ITEM: { icon: 'xCircle', tone: 'danger' },
 }
 
 const inTab = (r: CashierRequest, tab: Tab, now: number, olderShown: boolean) => {
@@ -45,6 +52,10 @@ function headline(data: CashierData, r: CashierRequest) {
   if (r.type === 'BILL_ADJUSTMENT') {
     const item = data.items.find((i) => i.id === r.itemId)
     return item ? `Bỏ ${item.quantity}× ${item.name}` : 'Bỏ một món khỏi hóa đơn'
+  }
+  if (r.type === 'CANCEL_ITEM') {
+    const item = data.items.find((i) => i.id === r.itemId)
+    return item ? `Hủy ${item.quantity}× ${item.name}` : 'Hủy một món'
   }
   const payment = data.payments.find((p) => p.id === r.paymentId)
   return payment
@@ -65,7 +76,10 @@ export default function CashierRequestsPage({ selectedId }: { selectedId: string
     !olderShown &&
     data.requests.some((r) => r.status !== 'PENDING' && !isHandledToday(r, now))
 
-  const tableOf = (billId: string) => billView(data, billId)?.table.code ?? '—'
+  const tableOf = (billId: string) => {
+    const view = billView(data, billId)
+    return view ? billTableTitle(view) : '—'
+  }
   const counts = Object.fromEntries(
     TABS.map((t) => [t.id, data.requests.filter((r) => inTab(r, t.id, now, olderShown)).length]),
   ) as Record<Tab, number>
@@ -168,11 +182,13 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
   const look = TYPE_LOOK[r.type]
   const decided = r.status === 'APPROVED' || r.status === 'REJECTED'
   const tableChange = isTableChange(r)
+  // Table changes and a waiter's dish cancel are decided by a cashier or a manager.
+  const staffDecided = tableChange || r.type === 'CANCEL_ITEM'
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const deciding = isPending(`request:${r.id}`)
-  const canDecide = tableChange && r.status === 'PENDING' && r.requestedBy !== user.id
+  const canDecide = staffDecided && r.status === 'PENDING' && r.requestedBy !== user.id
 
   const decide = async (approve: boolean) => {
     if (deciding) return
@@ -213,7 +229,7 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
         <div className="c-facts">
           <div>
             <span>Bàn</span>
-            <b>{view.table.code}</b>
+            <b>{billTableTitle(view)}</b>
           </div>
           <div>
             <span>Hóa đơn</span>
@@ -258,9 +274,9 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
         </li>
         {r.status === 'PENDING' && (
           <li className="c-tl c-tl--current">
-            <b>{tableChange ? 'Chờ duyệt' : 'Chờ Quản lý duyệt'}</b>
+            <b>{staffDecided ? 'Chờ duyệt' : 'Chờ Quản lý duyệt'}</b>
             <span>
-              {tableChange
+              {staffDecided
                 ? 'Thu ngân hoặc Quản lý duyệt, không tự duyệt yêu cầu của mình.'
                 : 'Thu ngân không tự duyệt yêu cầu của mình.'}
             </span>
@@ -270,10 +286,10 @@ function RequestDetail({ request: r }: { request: CashierRequest }) {
           <li className={r.status === 'APPROVED' ? 'c-tl c-tl--done' : 'c-tl c-tl--rejected'}>
             <b>
               {r.status === 'APPROVED'
-                ? tableChange
+                ? staffDecided
                   ? 'Đã duyệt'
                   : 'Quản lý đã duyệt'
-                : tableChange
+                : staffDecided
                   ? 'Đã từ chối'
                   : 'Quản lý từ chối'}
             </b>

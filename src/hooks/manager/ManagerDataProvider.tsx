@@ -88,11 +88,6 @@ export function ManagerDataProvider({ children }: { children: ReactNode }) {
       setBusy(false)
     }
   }
-  useEffect(() => {
-    if (!notice) return
-    const timer = window.setTimeout(() => setNotice(''), 5000)
-    return () => clearTimeout(timer)
-  }, [notice])
   return (
     <Context.Provider
       value={{ data, error, busy, notice, refresh, execute, dismiss: () => setNotice('') }}

@@ -122,7 +122,7 @@ export default function ReportsPage() {
     <>
       <PageHeading
         title="Doanh thu & báo cáo"
-        description="Doanh thu đã thu từ giao dịch thành công; chưa bao gồm dữ liệu chi phí."
+        description="Doanh thu tính theo thời điểm nhận tiền, từ giao dịch thành công; chưa bao gồm dữ liệu chi phí."
         actions={
           user.permissions.includes('reports.export') &&
           tab !== 'operations' && (
@@ -225,7 +225,12 @@ export default function ReportsPage() {
                   hint: 'Chỉ hóa đơn có thanh toán thành công',
                   icon: 'receipt',
                 },
-                { label: 'Giá trị hóa đơn trung bình', value: money(s.averageBill), icon: 'list' },
+                {
+                  label: 'Giá trị hóa đơn trung bình',
+                  value: money(s.averageBill),
+                  hint: 'Chỉ tính tiền của hóa đơn đã thanh toán đủ',
+                  icon: 'list',
+                },
                 { label: 'Lượt khách đã thanh toán', value: s.guests, icon: 'users' },
                 {
                   label: 'Cọc bị giữ',

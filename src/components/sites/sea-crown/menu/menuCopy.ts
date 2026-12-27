@@ -9,7 +9,7 @@ export const COPY = {
     eyebrow: "THE SEA'S CROWN · FINE SEAFOOD",
     title: 'Thực đơn hải sản',
     intro:
-      'Hải sản tươi sống và thức uống tinh tuyển. Chạm vào một món để xem cách chế biến, khẩu phần và thành phần gây dị ứng.',
+      'Hải sản tươi sống và thức uống tinh tuyển. Chạm vào một món để xem mô tả, giá và lưu ý dị ứng.',
     search: 'Tìm món',
     searchPlaceholder: 'Tìm cua, tôm, lẩu, trà…',
     food: 'Món ăn',
@@ -44,6 +44,9 @@ export const COPY = {
     spice: 'Độ cay',
     pairs: 'Gợi ý dùng kèm',
     close: 'Đóng',
+    priceLabel: 'Giá',
+    servesLabel: 'Khẩu phần',
+    book: 'Đặt bàn',
     priceNote: 'Giá tham khảo, có thể thay đổi theo mùa.',
     allergyNote: 'Vui lòng báo nhân viên nếu bạn bị dị ứng; bếp dùng chung dụng cụ cho nhiều món.',
     print: 'Bản in',
@@ -54,7 +57,7 @@ export const COPY = {
     eyebrow: "THE SEA'S CROWN · FINE SEAFOOD",
     title: 'Our Seafood Menu',
     intro:
-      'Live seafood and signature drinks. Select a dish to see cooking styles, portions and allergens.',
+      'Live seafood and signature drinks. Select a dish to see its description, price and allergy notes.',
     search: 'Search dishes',
     searchPlaceholder: 'Search crab, prawns, hotpot, tea…',
     food: 'Food',
@@ -89,6 +92,9 @@ export const COPY = {
     spice: 'Spice',
     pairs: 'Goes well with',
     close: 'Close',
+    priceLabel: 'Price',
+    servesLabel: 'Serves',
+    book: 'Book a table',
     priceNote: 'Indicative prices that may change with the season.',
     allergyNote:
       'Please tell our team about any allergies; our kitchen shares equipment between dishes.',

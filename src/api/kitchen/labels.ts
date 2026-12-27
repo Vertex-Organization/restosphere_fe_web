@@ -53,6 +53,8 @@ const KNOWN_NOTIFICATION_LABELS: Record<NotificationKind, string> = {
   INCIDENT_REPLY: 'Phản hồi sự cố',
   PRIORITY: 'Yêu cầu ưu tiên',
   MENU_REQUEST: 'Yêu cầu thực đơn',
+  CANCEL_ITEM_REQUEST: 'Xin hủy món',
+  CANCEL_ITEM_REJECTED: 'Không hủy món',
 }
 
 /** Kinds the backend adds later still get a label instead of `undefined`. */
@@ -73,8 +75,9 @@ const NOTIFICATION_TITLES: Record<string, string> = {
   MENU_REQUEST: 'Kết quả yêu cầu thực đơn',
   READY: 'Món đã xong',
   ITEM_REJECTED: 'Bếp từ chối món',
-  PAYMENT_REQUEST: 'Yêu cầu thanh toán',
-  PAYMENT_REQUEST_WITHDRAWN: 'Phục vụ rút yêu cầu thanh toán',
+  ITEM_CANCELLED: 'Món đã bị hủy',
+  CANCEL_ITEM_REQUEST: 'Phục vụ xin hủy món, chờ duyệt',
+  CANCEL_ITEM_REJECTED: 'Không hủy món, tiếp tục làm',
   TRANSFER_RECEIVED: 'Đã nhận chuyển khoản',
   TRANSFER_FAILED: 'Chuyển khoản lỗi',
   REQUEST_DECIDED: 'Kết quả yêu cầu',
@@ -90,6 +93,13 @@ const API_DETAIL_MESSAGES: Record<string, string> = {
   'a shift is already open': 'Bạn đang có ca mở',
   'resolve pending transfers first': 'Còn chuyển khoản chờ xác nhận, xử lý trước khi đóng ca',
   'item changed; refresh': 'Món vừa thay đổi, tải lại trang',
+  'open a cashier shift first': 'Mở ca thu ngân trước khi thu tiền',
+  'unserved dishes remain': 'Còn món chưa phục vụ, đối soát với phục vụ trước khi thu',
+  'bill changed; refresh before retrying': 'Hóa đơn vừa thay đổi, kiểm tra lại số tiền rồi thu lại',
+  'insufficient cash tendered': 'Số tiền khách đưa chưa đủ',
+  'payment exceeds outstanding amount': 'Số tiền thu lớn hơn số còn phải thu',
+  'bill is not open for payment': 'Hóa đơn không còn mở để thu tiền',
+  'bill is already paid': 'Hóa đơn đã thanh toán đủ',
 }
 
 /** Readable reason for a 400/409 rejection: translated when known, otherwise the server detail. */
