@@ -1,15 +1,9 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { managerService } from '../../api/manager/service'
 import { updateManagerProfile } from '../../api/manager/auth'
 import type { ManagerCommand, ManagerData } from '../../api/manager/types'
+import { reloadQueue } from '../../api/realtime/reloadQueue'
+import { useLiveReload } from '../realtime/useLiveReload'
 
 interface Store {
   data: ManagerData | null
@@ -26,34 +20,24 @@ export function ManagerDataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
-  const loading = useRef<Promise<void> | null>(null)
   useEffect(() => {
     if (data?.me) updateManagerProfile(data.me)
   }, [data])
-  const refresh = useCallback((): Promise<void> => {
-    if (loading.current) return loading.current
-    const request = managerService.load().then(
-      (next) => {
-        setData(next)
-        setError('')
-      },
-      (e: unknown) => {
-        setError(e instanceof Error ? e.message : 'Không tải được dữ liệu.')
-      },
-    )
-    loading.current = request
-    void request.finally(() => {
-      if (loading.current === request) loading.current = null
-    })
-    return request
-  }, [])
-  useEffect(() => {
-    void refresh()
-    const unsubscribe = managerService.subscribe(() => {
-      void refresh()
-    })
-    return unsubscribe
-  }, [refresh])
+  const [queue] = useState(() =>
+    reloadQueue(() =>
+      managerService.load().then(
+        (next) => {
+          setData(next)
+          setError('')
+        },
+        (e: unknown) => {
+          setError(e instanceof Error ? e.message : 'Không tải được dữ liệu.')
+        },
+      ),
+    ),
+  )
+  const refresh = queue.request
+  useLiveReload('manager', queue, { pauseWhenHidden: true })
   const execute = async (command: ManagerCommand) => {
     if (!data) throw new Error('Dữ liệu chưa sẵn sàng.')
     setBusy(true)
@@ -63,7 +47,7 @@ export function ManagerDataProvider({ children }: { children: ReactNode }) {
         const { id, item } = await managerService.mutateMenu(command)
         // Apply the acknowledged mutation after any older refresh. A new refresh can fail
         // independently without asking the manager to retry a write that already succeeded.
-        await loading.current
+        await queue.settled()
         setData((current) => {
           if (!current) return current
           const exists = current.menu.some((entry) => entry.id === id)

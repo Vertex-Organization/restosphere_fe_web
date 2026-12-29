@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { markNotificationsRead } from '../../api/billing/unread'
 import { kitchenService } from '../../api/kitchen/service'
-import { isPollDue, POLL_VISIBLE_MS } from '../../api/kitchen/polling'
+import { reloadQueue } from '../../api/realtime/reloadQueue'
 import { ApiError } from '../../api/client'
 import {
   KitchenError,
@@ -12,6 +12,7 @@ import {
 import { useKitchenAlerts } from './useKitchenAlerts'
 import { useKitchenStation } from './useKitchenStation'
 import { KitchenDataContext, type Feedback, type KitchenDataValue } from './kitchenDataContext'
+import { useLiveReload } from '../realtime/useLiveReload'
 
 function messageOf(error: unknown) {
   if (error instanceof Error) return error.message
@@ -30,7 +31,6 @@ export function KitchenDataProvider({
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set())
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const pendingRef = useRef(new Set<string>())
-  const loading = useRef(false)
   const feedbackId = useRef(0)
   const { station, setStation } = useKitchenStation()
   const {
@@ -50,47 +50,20 @@ export function KitchenDataProvider({
   }, [])
 
   // State is only set in the promise callbacks, once the response arrives.
-  const refresh = useCallback((): Promise<void> => {
-    if (loading.current) return Promise.resolve()
-    loading.current = true
-    return kitchenService
-      .load()
-      .then(
+  const [queue] = useState(() =>
+    reloadQueue(() =>
+      kitchenService.load().then(
         (next) => {
           accept(next)
           setLoadError(null)
           setFeedback((f) => (f?.network ? null : f))
         },
         (error: unknown) => setLoadError(messageOf(error)),
-      )
-      .finally(() => {
-        loading.current = false
-      })
-  }, [accept])
-
-  useEffect(() => {
-    let lastLoad = Date.now()
-    const load = () => {
-      lastLoad = Date.now()
-      void refresh()
-    }
-    load()
-    const timer = window.setInterval(() => {
-      if (isPollDue(document.hidden, Date.now() - lastLoad)) load()
-    }, POLL_VISIBLE_MS)
-    const unsubscribe = kitchenService.subscribe(() => {
-      void refresh()
-    })
-    const onVisible = () => {
-      if (!document.hidden) load()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      window.clearInterval(timer)
-      unsubscribe()
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [refresh])
+      ),
+    ),
+  )
+  const refresh = queue.request
+  useLiveReload('kitchen', queue)
 
   const run = useCallback(
     async (command: KitchenCommand, keys: string[]) => {
