@@ -27,12 +27,10 @@ import type {
 } from './types'
 
 export interface CashierService {
-  /** Current billing state. Called on start and by polling. */
+  /** Current billing state. Called on start and by live reloads. */
   load(): Promise<CashierData>
   /** Applies one command; rejects with CashierError (CONFLICT when the bill changed meanwhile). */
   execute(actor: CashierStaff, command: CashierCommand): Promise<CommandResult>
-  /** Notifies when data changed elsewhere (another tab, push channel…). */
-  subscribe(listener: () => void): () => void
 }
 
 const STATUS_CODES: Record<number, 'FORBIDDEN' | 'CONFLICT' | 'INVALID' | 'NOT_FOUND'> = {
@@ -506,5 +504,4 @@ export const cashierService: CashierService = {
     }
     return { data: await load(), summary, ...(ref ? { ref } : {}) }
   },
-  subscribe: () => () => {},
 }

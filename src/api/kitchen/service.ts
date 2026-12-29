@@ -23,12 +23,10 @@ import type {
 } from './types'
 
 export interface KitchenService {
-  /** Current kitchen state. Called on start and by polling. */
+  /** Current kitchen state. Called on start and by live reloads. */
   load(): Promise<KitchenData>
   /** Applies one command; rejects with KitchenError (CONFLICT when the item changed meanwhile). */
   execute(actor: StaffMember, command: KitchenCommand): Promise<CommandResult>
-  /** Notifies when data changed elsewhere (another tab, push channel…). */
-  subscribe(listener: () => void): () => void
 }
 
 type KitchenOrderDto = KitchenOrder & { items?: KitchenOrderItem[] }
@@ -279,5 +277,4 @@ export const kitchenService: KitchenService = {
     const data = await load()
     return { data, summary: itemActionSummary(command, data, summary) }
   },
-  subscribe: () => () => {},
 }

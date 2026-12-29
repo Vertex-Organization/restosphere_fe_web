@@ -122,6 +122,13 @@ async function refreshSession(): Promise<Session> {
   return refreshing
 }
 
+/** Token for connections that do not go through `authenticatedRequest`, such as the WebSocket. */
+export async function getAccessToken(): Promise<string> {
+  if (!session) throw new ApiError(401, 'Vui lòng đăng nhập lại.')
+  const current = session.expiresAt <= Date.now() + 30000 ? await refreshSession() : session
+  return current.accessToken
+}
+
 export async function authenticatedRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const version = sessionVersion
   const request = (current: Session) => {

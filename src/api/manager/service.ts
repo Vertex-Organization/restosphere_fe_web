@@ -661,10 +661,4 @@ export const managerService = {
     const unreachable: never = command
     throw new Error(`Lệnh quản lý không được hỗ trợ: ${JSON.stringify(unreachable)}`)
   },
-  subscribe(listener: () => void) {
-    const timer = window.setInterval(() => {
-      if (!document.hidden) listener()
-    }, 5000)
-    return () => window.clearInterval(timer)
-  },
 }

@@ -9,6 +9,7 @@ export default defineConfig(({ command, mode }) => {
     '/api': {
       target: env.VITE_API_PROXY_TARGET || 'http://localhost:8080',
       changeOrigin: true,
+      ws: true,
       // Tunnel access sends an Origin the backend CORS does not list; drop it
       // so the proxied call is treated as same-origin.
       configure: (apiProxy) => {
@@ -30,6 +31,7 @@ export default defineConfig(({ command, mode }) => {
       // and leaves open tabs with `504 Outdated Optimize Dep` responses.
       noDiscovery: true,
       include: [
+        '@stomp/stompjs',
         'react',
         'react-dom',
         'react-dom/client',
