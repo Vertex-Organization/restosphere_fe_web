@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { menuPlacement, revealOption, type MenuPlacement } from '../shared/menuPlacement'
 import { formatCount } from './format'
 
 export interface SelectOption<T extends string> {
@@ -28,7 +29,7 @@ export function SelectMenu<T extends string>({
 }: Props<T>) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const [position, setPosition] = useState({ left: 0, top: 0, width: 0 })
+  const [place, setPlace] = useState<MenuPlacement>()
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -43,7 +44,10 @@ export function SelectMenu<T extends string>({
 
   const openMenu = () => {
     const rect = button.current?.getBoundingClientRect()
-    if (rect) setPosition({ left: rect.left, top: rect.bottom + 4, width: rect.width })
+    if (rect) {
+      const view = { width: window.innerWidth, height: window.innerHeight }
+      setPlace(menuPlacement(rect, options.length, view))
+    }
     setActive(
       Math.max(
         0,
@@ -55,18 +59,23 @@ export function SelectMenu<T extends string>({
 
   useEffect(() => {
     if (!open) return
-    list.current?.focus()
+    list.current?.focus({ preventScroll: true })
+    const selected = list.current?.querySelector('[aria-selected="true"]')
+    if (selected) revealOption(list.current, [...list.current!.children].indexOf(selected))
     const onPointer = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false)
     }
     const dismiss = () => setOpen(false)
+    const onScroll = (event: Event) => {
+      if (event.target !== list.current) setOpen(false)
+    }
     document.addEventListener('pointerdown', onPointer)
     window.addEventListener('resize', dismiss)
-    window.addEventListener('scroll', dismiss, true)
+    window.addEventListener('scroll', onScroll, true)
     return () => {
       document.removeEventListener('pointerdown', onPointer)
       window.removeEventListener('resize', dismiss)
-      window.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('scroll', onScroll, true)
     }
   }, [open])
 
@@ -75,24 +84,29 @@ export function SelectMenu<T extends string>({
     close(true)
   }
 
+  const moveTo = (index: number) => {
+    setActive(index)
+    revealOption(list.current, index)
+  }
+
   const onListKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
     const last = options.length - 1
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault()
-        setActive((index) => Math.min(last, index + 1))
+        moveTo(Math.min(last, active + 1))
         break
       case 'ArrowUp':
         event.preventDefault()
-        setActive((index) => Math.max(0, index - 1))
+        moveTo(Math.max(0, active - 1))
         break
       case 'Home':
         event.preventDefault()
-        setActive(0)
+        moveTo(0)
         break
       case 'End':
         event.preventDefault()
-        setActive(last)
+        moveTo(last)
         break
       case 'Enter':
       case ' ':
@@ -140,7 +154,7 @@ export function SelectMenu<T extends string>({
           tabIndex={-1}
           aria-label={listLabel}
           aria-activedescendant={optionId(active)}
-          style={{ left: position.left, top: position.top, minWidth: position.width || undefined }}
+          style={{ ...place, boxSizing: 'border-box', overflowY: 'auto' }}
           onKeyDown={onListKeyDown}
         >
           {options.map((option, index) => (

@@ -4,6 +4,7 @@ import type { Language } from '../siteData'
 import { BOOKING_COPY } from './bookingCopy'
 import { CrabLoader } from './CrabLoader'
 import { buildZoneView, type ZoneLoadStep, type ZoneView } from './zone3d/scene'
+import type { TableSpot } from './zone3d/tableView'
 import { placedTables, ZONE_PLANS, zoneKindOf } from './zoneScenes'
 
 type ZoneViewerProps = {
@@ -20,8 +21,8 @@ type ZoneViewerProps = {
 
 /**
  * A 3D view of one seating zone, built from the floor plan: walls, greenery and lights where the
- * plan has them, and the zone's real number of tables and seats. The guest drags to look around
- * (360°) or jumps between a few fixed camera angles.
+ * plan has them, and the zone's real number of tables and seats. The guest clicks a table to
+ * see it up close, moves between a few fixed camera angles, or lets the view turn by itself.
  */
 export default function ZoneViewer({
   language,
@@ -45,7 +46,9 @@ export default function ZoneViewer({
   const dialog = useRef<HTMLDialogElement>(null)
   const mount = useRef<HTMLDivElement>(null)
   const view = useRef<ZoneView | null>(null)
+  // The chosen camera angle, or the table the guest clicked instead.
   const [angle, setAngle] = useState(0)
+  const [table, setTable] = useState<TableSpot | null>(null)
   const [rotating, setRotating] = useState(false)
   const [webgl] = useState(hasWebGL)
   const [night, setNight] = useState(startNight)
@@ -117,7 +120,7 @@ export default function ZoneViewer({
         setTimeout(done, OPEN_MS + 300)
       } else done()
     }
-    // Lock the page behind the dialog, so scrolling to zoom never scrolls the booking page.
+    // Lock the page behind the dialog, so scrolling over it never moves the booking page.
     const root = document.documentElement
     const previous = [root.style.overflow, document.body.style.overflow]
     root.style.overflow = 'hidden'
@@ -139,14 +142,25 @@ export default function ZoneViewer({
     if (!host || !webgl || !opened) return
     let alive = true
     let built: ZoneView | null = null
-    buildZoneView(host, kind, plan, zone, nightNow.current, () => setReady(true), setStep).then(
-      (v) => {
-        if (!alive) return v.dispose()
-        built = v
-        view.current = v
-        v.setNight(nightNow.current)
-      },
-    )
+    const showTable = (chosen: TableSpot) => {
+      setTable(chosen)
+      setRotating(false)
+    }
+    buildZoneView(
+      host,
+      kind,
+      plan,
+      zone,
+      nightNow.current,
+      () => setReady(true),
+      setStep,
+      showTable,
+    ).then((v) => {
+      if (!alive) return v.dispose()
+      built = v
+      view.current = v
+      v.setNight(nightNow.current)
+    })
     return () => {
       alive = false
       built?.dispose()
@@ -215,6 +229,9 @@ export default function ZoneViewer({
           ) : (
             !ready && <CrabLoader language={language} step={step} />
           )}
+          <p className="bk-zone-table" role="status">
+            {table && t.zoneViewTable(table.code, table.seats)}
+          </p>
         </div>
         <div className="bk-zone-controls">
           <div className="bk-zone-angles" role="tablist" aria-label={t.zoneViewTitle}>
@@ -223,11 +240,12 @@ export default function ZoneViewer({
                 key={a.label.en}
                 type="button"
                 role="tab"
-                aria-selected={angle === i}
-                className={`bk-zone-angle${angle === i ? ' is-active' : ''}`}
+                aria-selected={!table && angle === i}
+                className={`bk-zone-angle${!table && angle === i ? ' is-active' : ''}`}
                 onClick={() => {
                   setRotating(false)
                   view.current?.setAutoRotate(false)
+                  setTable(null)
                   setAngle(i)
                   view.current?.goTo(i)
                 }}
