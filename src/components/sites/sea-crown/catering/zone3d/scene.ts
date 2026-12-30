@@ -8,6 +8,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   GARDEN_SCALE as K,
   PLAN_SIZE,
@@ -66,16 +67,22 @@ export async function buildZoneView(
 ): Promise<ZoneView> {
   const lite =
     window.matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700
+  // No antialias on the canvas itself: the composer below draws into its own multisampled target.
   const renderer = new THREE.WebGLRenderer({
-    antialias: !lite,
+    antialias: false,
     powerPreference: 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, lite ? 1.5 : 2))
+  // Above 1.5 the extra pixels cost far more than they add once AO and bloom run on each of them.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = plan.outdoor ? 1 : 1.05
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  // Nothing in a zone moves except the camera, so the shadows are drawn once (and again when the
+  // light changes for day or night) instead of every frame: each point-light shadow alone is six
+  // extra passes over the whole scene.
+  renderer.shadowMap.autoUpdate = false
   host.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
@@ -150,6 +157,7 @@ export async function buildZoneView(
   leaves.commit(scene)
   const rig = addLights(scene, plan, lamps, lite)
   surroundings(scene, kit, kind)
+  mergeStatic(scene, new Set<THREE.Object3D>([sky, moon]))
   onProgress('lights')
   await pause()
   const hdr = await nightHdr
@@ -194,6 +202,7 @@ export async function buildZoneView(
     kit.city.emissiveIntensity = n ? 0.35 : 0
     kit.softGlow.emissiveIntensity = n ? 0.55 : 0.2
     bloom.strength = n ? (lite ? 0.3 : 0.38) : 0.03
+    renderer.shadowMap.needsUpdate = true
   }
 
   // Post-processing: ambient occlusion (desktop), bloom on lamps, tone mapping at the end.
@@ -1842,6 +1851,44 @@ function buildHall(
     scene.add(
       mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.22, 16), kit.glow, x, 2.24, 0.12, false),
     )
+  }
+}
+
+/**
+ * Merges the zone's many small static meshes into one mesh per material, so a frame costs a few
+ * hundred draw calls instead of thousands. Instanced, transparent, mirrored and multi-material
+ * meshes, and anything in `keep` (shown or hidden by day and night), are left as they are.
+ */
+function mergeStatic(scene: THREE.Scene, keep: Set<THREE.Object3D>) {
+  scene.updateMatrixWorld(true)
+  const groups = new Map<string, THREE.Mesh[]>()
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || keep.has(o)) return
+    const m = o.material
+    if (Array.isArray(m) || m.transparent || (m as THREE.MeshPhysicalMaterial).transmission > 0)
+      return
+    if (!o.visible || o.matrixWorld.determinant() < 0 || o.geometry.morphAttributes.position) return
+    const g = o.geometry
+    const shape = Object.keys(g.attributes).sort().join(',') + (g.index ? ':i' : ':n')
+    const key = `${m.uuid}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}|${shape}`
+    const list = groups.get(key)
+    if (list) list.push(o)
+    else groups.set(key, [o])
+  })
+  for (const list of groups.values()) {
+    if (list.length < 2) continue
+    const merged = mergeGeometries(
+      list.map((o) => o.geometry.clone().applyMatrix4(o.matrixWorld)),
+      false,
+    )
+    if (!merged) continue
+    const first = list[0]
+    const mesh = new THREE.Mesh(merged, first.material)
+    mesh.castShadow = first.castShadow
+    mesh.receiveShadow = first.receiveShadow
+    mesh.renderOrder = first.renderOrder
+    list.forEach((o) => o.removeFromParent())
+    scene.add(mesh)
   }
 }
 
