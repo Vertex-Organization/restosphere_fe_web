@@ -129,7 +129,9 @@ export const BOOKING_COPY = {
     viewArea: 'Xem ảnh khu →',
     zoneViewTitle: 'Không gian',
     zoneViewHint:
-      'Kéo để xoay 360°, cuộn để phóng to; camera dừng lại khi chạm tường. Bàn ghế dựng theo số bàn thực tế của khu.',
+      'Bấm vào một bàn để xem gần, hoặc bấm các nút để đổi góc nhìn. Bàn ghế dựng theo số bàn thực tế của khu.',
+    zoneViewTable: (code: string | undefined, seats: number) =>
+      `${code ? `Bàn ${code}` : 'Bàn'} · ${seats} chỗ`,
     zoneViewRotate: 'Tự xoay',
     zoneViewTime: 'Thời điểm',
     zoneViewFull: 'Xem toàn màn hình',
@@ -306,7 +308,9 @@ export const BOOKING_COPY = {
     viewArea: 'View zone photos →',
     zoneViewTitle: 'Space',
     zoneViewHint:
-      'Drag to look around 360°, scroll to zoom; the camera stops at walls. Tables follow the zone’s real table count.',
+      'Click a table to see it up close, or use the buttons to change the view. Tables follow the zone’s real table count.',
+    zoneViewTable: (code: string | undefined, seats: number) =>
+      `${code ? `Table ${code}` : 'Table'} · ${seats} seats`,
     zoneViewRotate: 'Auto-rotate',
     zoneViewTime: 'Time of day',
     zoneViewFull: 'Full screen',
