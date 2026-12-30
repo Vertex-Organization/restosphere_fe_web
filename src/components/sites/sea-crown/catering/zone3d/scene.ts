@@ -57,6 +57,10 @@ const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 24))
 
 // Kept between views, so the next zone opens at the quality this device can handle.
 let knownLevel: number | null = null
+const FOV = 50
+const HALF_FOV = THREE.MathUtils.degToRad(FOV / 2)
+// Narrower than this, the camera's angle opens up instead of cutting off the sides.
+const UPRIGHT_ASPECT = 1
 // How long the view rests before it is drawn in full quality again.
 const SETTLE_MS = 180
 // How long the lighter picture takes to fade into the full one.
@@ -86,8 +90,9 @@ export async function buildZoneView(
     antialias: false,
     powerPreference: 'high-performance',
   })
-  // Above 1.5 the extra pixels cost far more than they add once AO and bloom run on each of them.
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+  // Above 1.5 the extra pixels cost far more than they add once AO and bloom run on each of them. A
+  // phone's small, dense screen shows jagged edges below 2, and has fewer pixels to draw.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, lite ? 2 : 1.5))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = plan.outdoor ? 1 : 1.05
@@ -149,7 +154,7 @@ export async function buildZoneView(
   let isNight = night
   const nightHdr = new HDRLoader().loadAsync(NIGHT_HDRI).catch(() => null)
 
-  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 200)
+  const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.1, 200)
   // Not attached to the canvas: the guest moves the view only with the buttons, never by dragging
   // or scrolling.
   const controls = new OrbitControls(camera)
@@ -225,7 +230,7 @@ export async function buildZoneView(
   // Post-processing: ambient occlusion (desktop), bloom on lamps, tone mapping at the end.
   const target = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.HalfFloatType,
-    samples: lite ? 0 : 4,
+    samples: 4,
   })
   const full = new EffectComposer(renderer, target)
   full.addPass(new RenderPass(scene, camera))
@@ -367,7 +372,9 @@ export async function buildZoneView(
     }
   }
   const goTo = (index: number) => {
-    const a = plan.angles[index] ?? plan.angles[0]
+    const angle = plan.angles[index] ?? plan.angles[0]
+    const upright = host.clientHeight > host.clientWidth
+    const a = (upright && angle.upright) || angle
     flyTo(a.eye, a.target)
   }
   goTo(0)
@@ -431,6 +438,9 @@ export async function buildZoneView(
     full.setSize(width, height)
     sizeLight()
     camera.aspect = width / height
+    // On an upright phone, look wider so the sides of the zone stay in the picture.
+    const wide = Math.max(1, UPRIGHT_ASPECT / camera.aspect)
+    camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(HALF_FOV) * wide))
     camera.updateProjectionMatrix()
     redraw()
   }

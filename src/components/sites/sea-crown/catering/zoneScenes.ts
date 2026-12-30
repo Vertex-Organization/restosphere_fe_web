@@ -83,6 +83,8 @@ export type ZoneAngle = {
   label: Record<Language, string>
   eye: [number, number, number]
   target: [number, number, number]
+  /** The same view framed for a picture taller than wide (a phone held upright). */
+  upright?: { eye: [number, number, number]; target: [number, number, number] }
 }
 
 /** Floor plan of one zone, in metres: x to the right, z downwards on the plan, y up. */
@@ -117,6 +119,7 @@ export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
         label: { vi: 'Toàn cảnh', en: 'Overview' },
         eye: [6.67, 7.83, 16.24],
         target: [6.96, 0.43, 4.64],
+        upright: { eye: [6.96, 9.4, 11.8], target: [6.96, 0, 4.9] },
       },
       {
         label: { vi: 'Từ cửa sảnh', en: 'From the hall door' },
@@ -132,6 +135,7 @@ export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
         label: { vi: 'Nhìn từ trên', en: 'From above' },
         eye: [6.96, 18.85, 5.0],
         target: [6.96, 0.0, 4.93],
+        upright: { eye: [6.96, 15, 5.0], target: [6.96, 0, 4.93] },
       },
     ],
   },
@@ -148,6 +152,7 @@ export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
         label: { vi: 'Toàn cảnh', en: 'Overview' },
         eye: [5.22, 7.54, 16.82],
         target: [5.65, 0.43, 5.22],
+        upright: { eye: [6, 9.2, 12.2], target: [6, 0, 5.4] },
       },
       {
         label: { vi: 'Từ lối bậc đá', en: 'From the stepping stones' },
@@ -163,6 +168,7 @@ export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
         label: { vi: 'Nhìn từ trên', en: 'From above' },
         eye: [5.73, 18.85, 5.44],
         target: [5.73, 0.0, 5.37],
+        upright: { eye: [5.73, 13, 5.44], target: [5.73, 0, 5.37] },
       },
     ],
   },
@@ -179,6 +185,7 @@ export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
         label: { vi: 'Toàn cảnh', en: 'Overview' },
         eye: [-0.4, 5.4, 12.6],
         target: [10.5, 0.5, 4.6],
+        upright: { eye: [25.5, 13, 5.3], target: [13, 0, 5.3] },
       },
       {
         label: { vi: 'Từ cửa chính', en: 'From the main door' },
@@ -199,6 +206,7 @@ export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
         label: { vi: 'Nhìn từ trên', en: 'From above' },
         eye: [11.5, 22, 5.35],
         target: [11.5, 0, 5.3],
+        upright: { eye: [11.43, 17.5, 5.3], target: [11.5, 0, 5.3] },
       },
     ],
   },
