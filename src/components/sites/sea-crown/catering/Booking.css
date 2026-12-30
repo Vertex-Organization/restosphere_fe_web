@@ -1483,11 +1483,6 @@
   overflow: hidden;
   border-radius: 14px;
   background: #0d0b09;
-  cursor: grab;
-}
-
-.bk-zone-stage:active {
-  cursor: grabbing;
 }
 
 .bk-zone-stage canvas {
@@ -1496,6 +1491,25 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.bk-zone-table {
+  position: absolute;
+  z-index: 2;
+  bottom: 12px;
+  left: 12px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(13 11 9 / 78%);
+  color: #f3ecd8;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.bk-zone-table:empty {
+  display: none;
 }
 
 .bk-zone-status {

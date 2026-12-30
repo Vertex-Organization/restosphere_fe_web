@@ -19,6 +19,9 @@ import {
   type ZoneTables,
 } from '../zoneScenes'
 import { chair } from './chair'
+import { gardenSpots } from './gardenSpots'
+import { tableView, type TableSpot } from './tableView'
+import { frameWatch, LOWEST_LEVEL, motionRatio, startLevel } from './motionQuality'
 import { fabricTextures, leafTexture, stoneTileTextures, walnutTextures } from './textures'
 
 /**
@@ -52,6 +55,15 @@ export type ZoneLoadStep = 'textures' | 'furniture' | 'garden' | 'lights'
 // Lets the browser paint (the loading animation) between heavy steps.
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 24))
 
+// Kept between views, so the next zone opens at the quality this device can handle.
+let knownLevel: number | null = null
+// How long the view rests before it is drawn in full quality again.
+const SETTLE_MS = 180
+// How long the lighter picture takes to fade into the full one.
+const FADE_MS = 260
+// Ambient occlusion darkens the full picture a little; the lighter one is dimmed to match.
+const LIGHT_EXPOSURE = 0.87
+
 /**
  * Builds the view in steps, yielding between them so the page stays responsive and the loader
  * keeps moving; resolves once the scene is ready to draw.
@@ -64,6 +76,8 @@ export async function buildZoneView(
   night: boolean,
   onReady: () => void,
   onProgress: (step: ZoneLoadStep) => void,
+  /** The guest clicked a table, and the view is on its way there. */
+  onTable: (table: TableSpot) => void,
 ): Promise<ZoneView> {
   const lite =
     window.matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700
@@ -78,11 +92,15 @@ export async function buildZoneView(
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = plan.outdoor ? 1 : 1.05
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  // Not PCFSoftShadowMap: three.js dropped it and swaps it for this one while drawing, which makes
+  // the first frame compile every shader a second time.
+  renderer.shadowMap.type = THREE.PCFShadowMap
   // Nothing in a zone moves except the camera, so the shadows are drawn once (and again when the
   // light changes for day or night) instead of every frame: each point-light shadow alone is six
   // extra passes over the whole scene.
   renderer.shadowMap.autoUpdate = false
+  // Glass shows a second drawing of the whole room behind it; half size is enough for that.
+  renderer.transmissionResolutionScale = 0.5
   host.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
@@ -132,13 +150,12 @@ export async function buildZoneView(
   const nightHdr = new HDRLoader().loadAsync(NIGHT_HDRI).catch(() => null)
 
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 200)
-  const controls = new OrbitControls(camera, renderer.domElement)
+  // Not attached to the canvas: the guest moves the view only with the buttons, never by dragging
+  // or scrolling.
+  const controls = new OrbitControls(camera)
   controls.enableDamping = true
   controls.dampingFactor = 0.08
-  controls.enableZoom = true
   controls.maxPolarAngle = Math.PI * 0.495
-  controls.minDistance = 1
-  controls.maxDistance = plan.outdoor ? 22 : 34
   controls.autoRotateSpeed = 0.7
 
   onProgress('textures')
@@ -151,7 +168,7 @@ export async function buildZoneView(
   const leaves = new LeafField(kit)
   if (kind === 'hall') buildHall(scene, plan, kit, lamps, leaves)
   else buildGarden(scene, plan, kit, kind, lamps, leaves)
-  placeTables(scene, plan, kit, kind, area)
+  const tables = placeTables(scene, plan, kit, kind, area)
   onProgress('garden')
   await pause()
   leaves.commit(scene)
@@ -210,18 +227,79 @@ export async function buildZoneView(
     type: THREE.HalfFloatType,
     samples: lite ? 0 : 4,
   })
-  const composer = new EffectComposer(renderer, target)
-  composer.addPass(new RenderPass(scene, camera))
+  const full = new EffectComposer(renderer, target)
+  full.addPass(new RenderPass(scene, camera))
   let gtao: GTAOPass | null = null
   if (!lite) {
     gtao = new GTAOPass(scene, camera, 1, 1)
     gtao.blendIntensity = 0.85
     gtao.updateGtaoMaterial({ radius: 0.5, distanceFallOff: 1, thickness: 1.5 })
-    composer.addPass(gtao)
+    full.addPass(gtao)
   }
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), lite ? 0.3 : 0.38, 0.5, 0.86)
-  composer.addPass(bloom)
-  composer.addPass(new OutputPass())
+  full.addPass(bloom)
+  full.addPass(new OutputPass())
+
+  // The lighter picture for slow graphics cards while the view moves: fewer pixels, no ambient
+  // occlusion or multisampling, and glass that does not redraw the room. Made when first needed.
+  let level = knownLevel ?? 0
+  const makeLight = () => {
+    const lightTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+    const lightBloom = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom.strength, 0.5, 0.86)
+    const composer = new EffectComposer(renderer, lightTarget)
+    composer.addPass(new RenderPass(scene, camera))
+    composer.addPass(lightBloom)
+    composer.addPass(new OutputPass())
+    return { composer, target: lightTarget, bloom: lightBloom }
+  }
+  let light: ReturnType<typeof makeLight> | null = null
+  const sizeLight = () => {
+    light?.composer.setPixelRatio(motionRatio(level, renderer.getPixelRatio()))
+    light?.composer.setSize(host.clientWidth || 800, host.clientHeight || 450)
+  }
+  const glasses: THREE.Mesh[] = []
+  scene.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material === kit.crystal) glasses.push(o)
+  })
+  const draw = (moving: boolean) => {
+    if (!moving || level === 0) {
+      full.render()
+      return
+    }
+    if (!light) {
+      light = makeLight()
+      sizeLight()
+    }
+    light.bloom.strength = bloom.strength
+    glasses.forEach((g) => (g.material = kit.crystalLight))
+    const exposure = renderer.toneMappingExposure
+    renderer.toneMappingExposure = exposure * LIGHT_EXPOSURE
+    light.composer.render()
+    renderer.toneMappingExposure = exposure
+    glasses.forEach((g) => (g.material = kit.crystal))
+  }
+  // Going from the lighter picture to the full one: a copy of the lighter one lies on top and fades
+  // out, so the view sharpens gently instead of jumping.
+  const veil = document.createElement('canvas')
+  veil.setAttribute('aria-hidden', 'true')
+  veil.style.cssText = 'position:absolute;pointer-events:none;opacity:0'
+  host.appendChild(veil)
+  const sharpen = () => {
+    const canvas = renderer.domElement
+    draw(true)
+    veil.width = canvas.width
+    veil.height = canvas.height
+    Object.assign(veil.style, {
+      left: `${canvas.offsetLeft}px`,
+      top: `${canvas.offsetTop}px`,
+      width: `${canvas.offsetWidth}px`,
+      height: `${canvas.offsetHeight}px`,
+    })
+    veil.getContext('2d')?.drawImage(canvas, 0, 0)
+    draw(false)
+    veil.getAnimations().forEach((a) => a.cancel())
+    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: 'ease-out' })
+  }
   applyTime()
 
   // The camera cannot pass through walls: below the roof line it stays inside the zone (and the
@@ -258,10 +336,8 @@ export async function buildZoneView(
     fit(pos.y, aim.y, 0.35, ceiling)
     if (t < 1) pos.lerpVectors(aim, pos, Math.max(0, t))
   }
-  // `drawn` is how far from the target the camera was last drawn. OrbitControls also updates
-  // inside its own wheel, pinch and drag handlers, from that drawn position: a drag keeps the
-  // distance, so the orbit gets `reach` back; a zoom changes it, and that becomes the new reach.
-  // Zooming therefore starts from what the guest sees and stops at a wall.
+  // `drawn` is how far from the target the camera was last drawn; `reach` is the distance the orbit
+  // keeps even where a wall pulled the drawn camera in.
   let reach = 0
   let drawn = 0
   const offset = new THREE.Vector3()
@@ -273,10 +349,9 @@ export async function buildZoneView(
     toTarget: THREE.Vector3
     start: number
   } | null = null
-  const goTo = (index: number) => {
-    const a = plan.angles[index] ?? plan.angles[0]
-    const to = new THREE.Vector3(...a.eye)
-    const toTarget = new THREE.Vector3(...a.target)
+  const flyTo = (eye: [number, number, number], aim: [number, number, number]) => {
+    const to = new THREE.Vector3(...eye)
+    const toTarget = new THREE.Vector3(...aim)
     if (!camera.position.lengthSq()) {
       camera.position.copy(to)
       controls.target.copy(toTarget)
@@ -291,17 +366,70 @@ export async function buildZoneView(
       start: performance.now(),
     }
   }
-  controls.addEventListener('start', () => {
-    flight = null
-  })
+  const goTo = (index: number) => {
+    const a = plan.angles[index] ?? plan.angles[0]
+    flyTo(a.eye, a.target)
+  }
   goTo(0)
+
+  // Clicking a table flies to it. The tables' own meshes are merged with the rest of the zone, so
+  // each table gets a box, with its chairs inside, that is only used to find what was clicked.
+  const boxes = tables.map((t) => {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.9, 1.1, t.d + 0.9))
+    box.position.set(t.x, 0.55, t.z)
+    box.rotation.y = t.turn
+    box.updateMatrixWorld()
+    disposables.push(box.geometry)
+    return box
+  })
+  const ray = new THREE.Raycaster()
+  const tableAt = (event: MouseEvent): TableSpot | undefined => {
+    const box = renderer.domElement.getBoundingClientRect()
+    const point = new THREE.Vector2(
+      ((event.clientX - box.left) / box.width) * 2 - 1,
+      1 - ((event.clientY - box.top) / box.height) * 2,
+    )
+    ray.near = 0
+    ray.far = Infinity
+    ray.setFromCamera(point, camera)
+    const hit = ray.intersectObjects(boxes, false)[0]
+    return hit && tables[boxes.indexOf(hit.object as (typeof boxes)[number])]
+  }
+  // Nothing solid between the eye and the table; what stands on the table itself does not count.
+  const sees = (eye: [number, number, number], aim: [number, number, number]) => {
+    const origin = new THREE.Vector3(...eye)
+    const path = new THREE.Vector3(...aim).sub(origin)
+    ray.near = 0
+    ray.far = path.length() - 1
+    ray.set(origin, path.normalize())
+    return !ray.intersectObjects(scene.children, true).length
+  }
+  const inset = plan.outdoor ? 0.9 : 0.5
+  const standing = {
+    x1: inset,
+    x2: plan.floor.w - inset,
+    z1: inset,
+    z2: plan.floor.d - inset,
+  }
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    renderer.domElement.style.cursor = tableAt(event) ? 'pointer' : ''
+  })
+  renderer.domElement.addEventListener('click', (event) => {
+    const table = tableAt(event)
+    if (!table) return
+    controls.autoRotate = false
+    const { eye, target: aim } = tableView(table, camera.position, standing, sees)
+    flyTo(eye, aim)
+    onTable(table)
+  })
 
   const resize = () => {
     const width = host.clientWidth || 800
     const height = host.clientHeight || 450
     renderer.setSize(width, height)
-    composer.setPixelRatio(renderer.getPixelRatio())
-    composer.setSize(width, height)
+    full.setPixelRatio(renderer.getPixelRatio())
+    full.setSize(width, height)
+    sizeLight()
     camera.aspect = width / height
     camera.updateProjectionMatrix()
     redraw()
@@ -311,6 +439,22 @@ export async function buildZoneView(
   observer.observe(host)
 
   let frame = 0
+  // Time of the last moving frame, and whether the picture on screen is the lighter one.
+  let lastMove = 0
+  let rough = false
+  const watch = frameWatch()
+  // Where the camera and its target were in the last picture, and which way the camera was turned
+  // (seen from straight above, the view turns without the camera moving).
+  const shownEye = new THREE.Vector3()
+  const shownAim = new THREE.Vector3()
+  const shownTurn = new THREE.Quaternion()
+  // When the view stops turning, it glides on by less than a pixel a frame for a while. A slow card
+  // does not redraw for that, so the full picture comes as soon as the glide is no longer visible.
+  const visiblyMoved = () => {
+    const shift = camera.position.distanceTo(shownEye) + controls.target.distanceTo(shownAim)
+    const angle = Math.max(shift / drawn, camera.quaternion.angleTo(shownTurn))
+    return angle > (rough ? 0.0008 : 0.002)
+  }
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick)
     if (flight) {
@@ -323,8 +467,7 @@ export async function buildZoneView(
       // Give the orbit back the distance a wall took away last frame.
       offset.subVectors(camera.position, controls.target)
       const len = offset.length()
-      if (Math.abs(len - drawn) > 1e-4) reach = len
-      else if (len > 1e-6 && Math.abs(len - reach) > 1e-6) {
+      if (len > 1e-6 && Math.abs(len - reach) > 1e-6) {
         camera.position.copy(controls.target).addScaledVector(offset, reach / len)
       }
     }
@@ -336,16 +479,65 @@ export async function buildZoneView(
     }
     drawn = camera.position.distanceTo(controls.target)
     // Draw only while something changes, so an idle view costs no battery.
-    if (!moved && !flight && !dirty) return
+    const moving = !!flight || (level > 0 ? visiblyMoved() : moved)
+    if (moving) {
+      if (now - lastMove < 1000 && level < LOWEST_LEVEL && watch.tooSlow(now - lastMove)) {
+        knownLevel = ++level
+        sizeLight()
+        watch.reset()
+      } else if (now - lastMove >= 1000) watch.reset()
+      lastMove = now
+    } else if (!dirty && !(rough && now - lastMove > SETTLE_MS)) return
     dirty = false
-    composer.render()
+    shownEye.copy(camera.position)
+    shownAim.copy(controls.target)
+    shownTurn.copy(camera.quaternion)
+    if (rough && !moving) {
+      rough = false
+      sharpen()
+      return
+    }
+    rough = moving && level > 0
+    if (rough) veil.getAnimations().forEach((a) => a.cancel())
+    draw(moving)
     if (!ready && (nightEnv || !isNight)) {
       ready = true
       onReady()
     }
   }
-  // Compile shaders off the main thread where the browser allows it, then start drawing.
-  await renderer.compileAsync(scene, camera).catch(() => {})
+  // Compile shaders off the main thread where the browser allows it, then start drawing. They must
+  // be compiled for the composer's target: shaders for the canvas itself differ (tone mapping and
+  // color space), and the first frame would freeze the page compiling every one of them again.
+  const compile = () => {
+    renderer.setRenderTarget(target)
+    const compiled = renderer.compileAsync(scene, camera).catch(() => {})
+    renderer.setRenderTarget(null)
+    return compiled
+  }
+  const compiled = compile()
+  if (glasses.length) {
+    glasses.forEach((g) => (g.material = kit.crystalLight))
+    await Promise.all([compiled, compile()])
+    glasses.forEach((g) => (g.material = kit.crystal))
+  } else await compiled
+  if (knownLevel === null) {
+    // The first frame at a level sets it up; the second shows how fast this graphics card is.
+    // Reading a pixel back waits until the card has really finished.
+    const gl = renderer.getContext()
+    const timed = () => {
+      const start = performance.now()
+      draw(true)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+      return performance.now() - start
+    }
+    knownLevel = level = startLevel((l) => {
+      level = l
+      sizeLight()
+      timed()
+      return timed()
+    })
+    sizeLight()
+  }
   frame = requestAnimationFrame(tick)
 
   return {
@@ -362,18 +554,21 @@ export async function buildZoneView(
     dispose: () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
-      controls.dispose()
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Line) object.geometry.dispose()
       })
       disposables.forEach((d) => d.dispose())
       gtao?.dispose()
       bloom.dispose()
-      composer.dispose()
+      full.dispose()
       target.dispose()
+      light?.bloom.dispose()
+      light?.composer.dispose()
+      light?.target.dispose()
       pmrem.dispose()
       renderer.dispose()
       renderer.domElement.remove()
+      veil.remove()
     },
   }
 }
@@ -448,6 +643,14 @@ function makeKit(lite: boolean) {
           roughness: 0.02,
           ior: 1.5,
         }),
+    // Stands in for `crystal` while the view moves on a slow graphics card.
+    crystalLight: new THREE.MeshStandardMaterial({
+      color: 0xe8f0f2,
+      transparent: true,
+      opacity: 0.25,
+      roughness: 0.05,
+      metalness: 0.2,
+    }),
     wine: new THREE.MeshPhysicalMaterial({ color: 0x5a0710, roughness: 0.1, clearcoat: 1 }),
     wall: new THREE.MeshStandardMaterial({ color: 0x463a31, roughness: 0.88 }),
     plaster: new THREE.MeshStandardMaterial({ color: 0x3a312a, roughness: 0.92 }),
@@ -901,50 +1104,42 @@ function placeTables(
   kit: Kit,
   kind: ZoneKind,
   area: ZoneTables,
-) {
+): TableSpot[] {
   const lite = !(kit.crystal instanceof THREE.MeshPhysicalMaterial)
   const placed = area.placed ?? []
   if (placed.length) {
     const [cx, cz] = ZONE_CORNER[kind]
     const at = placed.map((p) => [(p.x / 100) * PLAN_SIZE.w - cx, (p.y / 100) * PLAN_SIZE.d - cz])
-    // The plan draws tables as small icons, so real-size tables and chairs need more room than the
-    // icons take. In a garden (planters all round) keep the plan's arrangement but fit it into the
-    // seating area, so no chair ends up in a planter.
     if (plan.outdoor) {
-      // Gardens: the real tables (seats and shape) set out freely in airy rows, not as on the plan.
-      const n = placed.length
-      const cols = n <= 4 ? 2 : 3
-      const rows = Math.ceil(n / cols)
-      const s = plan.seating
-      placed.forEach((p, i) => {
-        const row = Math.floor(i / cols)
-        const inRow = row === rows - 1 ? n - row * cols : cols
-        const col = i % cols
-        const long = p.shape === 'RECT'
-        const group = table(kit, p.seats, lite, p.shape, long ? 1.4 : 1.1, long ? 0.8 : 1.1)
-        group.position.set(
-          s.x + (inRow === 1 ? s.w / 2 : (s.w / (inRow - 1)) * col),
-          0,
-          s.z + (rows === 1 ? s.d / 2 : (s.d / (rows - 1)) * row),
-        )
+      // Gardens are drawn larger than the plan (GARDEN_SCALE), and so are the distances between
+      // their tables; the tables themselves keep their real size.
+      const spots = gardenSpots(
+        at.map(([x, z]) => ({ x: x * K, z: z * K })),
+        plan.seating,
+      )
+      return placed.map((p, i) => {
+        const [w, d] = p.shape === 'RECT' ? [1.4, 0.8] : [1.1, 1.1]
+        const group = table(kit, p.seats, lite, p.shape, w, d)
+        const { x, z } = spots[i]
+        group.position.set(x, 0, z)
+        group.rotation.y = -THREE.MathUtils.degToRad(p.rotation)
         scene.add(group)
+        return { code: p.code, seats: p.seats, x, z, w, d, turn: group.rotation.y }
       })
-      return
     }
-    const fit = (x: number, z: number) => [x, z]
-    placed.forEach((p, i) => {
+    return placed.map((p, i) => {
       const w = (p.w / 100) * PLAN_SIZE.w
       const d = (p.h / 100) * PLAN_SIZE.d
       const group = table(kit, p.seats, lite, p.shape, w, d)
       const holder = new THREE.Group()
       holder.add(group)
-      const [x, z] = fit(at[i][0], at[i][1])
+      const [x, z] = at[i]
       holder.position.set(x, 0, z)
       // The plan turns clockwise on screen (y down); seen from above that is a negative y turn.
       holder.rotation.y = -THREE.MathUtils.degToRad(p.rotation)
       scene.add(holder)
+      return { code: p.code, seats: p.seats, x, z, w, d, turn: holder.rotation.y }
     })
-    return
   }
   const tables = area.tables ?? 0
   const capacity = area.capacity ?? 0
@@ -953,20 +1148,17 @@ function placeTables(
   const n = seats.length
   const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt((n * w) / d))))
   const rows = Math.ceil(n / cols)
-  seats.forEach((count, i) => {
+  return seats.map((count, i) => {
     const row = Math.floor(i / cols)
     const inRow = row === rows - 1 ? n - row * cols : cols
     const col = i % cols
-    const group = table(
-      kit,
-      count,
-      lite,
-      count <= 4 ? 'ROUND' : 'RECT',
-      count <= 4 ? 1.1 : 0.64 * Math.ceil(count / 2) + 0.3,
-      count <= 4 ? 1.1 : 0.95,
-    )
+    const round = count <= 4
+    const tw = round ? 1.1 : 0.64 * Math.ceil(count / 2) + 0.3
+    const td = round ? 1.1 : 0.95
+    const group = table(kit, count, lite, round ? 'ROUND' : 'RECT', tw, td)
     group.position.set(x + (w / inRow) * (col + 0.5), 0, z + (d / rows) * (row + 0.5))
     scene.add(group)
+    return { seats: count, x: group.position.x, z: group.position.z, w: tw, d: td, turn: 0 }
   })
 }
 

@@ -91,8 +91,8 @@ export type ZonePlan = {
   /** The zone's floor. */
   floor: { x: number; z: number; w: number; d: number }
   /**
-   * Where table centres may stand, clear of planters and walls with room for the chairs. In a
-   * garden the plan's arrangement is fitted into it; the hall uses the plan's spots as they are.
+   * Where table centres may stand, clear of planters and walls with room for the chairs. A garden
+   * table the plan puts outside it is moved to its edge; the hall uses the plan's spots as they are.
    */
   seating: { x: number; z: number; w: number; d: number }
   description: Record<Language, string>
@@ -101,7 +101,7 @@ export type ZonePlan = {
 
 // 1 m = 50 px of the floor plan image (1657 × 949 px), so the whole plan is about 33 × 19 m.
 // The two gardens are drawn 1.45× larger than the plan (and the plot around them with them), so
-// real-size tables and chairs have room to breathe; their tables are set out freely.
+// real-size tables and chairs have room to breathe.
 export const GARDEN_SCALE = 1.45
 export const ZONE_PLANS: Record<ZoneKind, ZonePlan> = {
   gardenA: {
